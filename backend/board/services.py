@@ -78,12 +78,7 @@ def slot_is_free(*, user: Any, data: MoveEventInput | CreateEventInput) -> None:
 
 
 def move_event(*, user: Any, data: MoveEventInput) -> Event:
-    """Put an event in a day and hour of the grid, or send it back to the backlog.
-
-    The docstring is not decoration: it becomes the tool description the model
-    reads, and the spec toolset warns at startup about any operation that lacks
-    one, because an undescribed tool is one a model calls at the wrong time.
-    """
+    """Put an event in a day and hour of the grid, or send it back to the backlog."""
     event = owned_event(user, data.event_id)
     event.day = data.day
     event.start_hour = data.start_hour

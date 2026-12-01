@@ -22,6 +22,7 @@ from django_spec_agents.contrib.store.default_conversation_store import (
 )
 from django_spec_agents.contrib.store.default_step_store import DefaultStepStore
 from django_spec_agents.policy.audit.logging_audit_logger import LoggingAuditLogger
+from django_spec_agents.spec_tools import SpecToolset
 
 from agent.auth import token_user
 from agent.child_sessions import child_sessions, drain, inbound_queue, run_store, runner
@@ -30,6 +31,7 @@ from agent.model import build_demo_model, build_reviewer_model
 from agent.tools import registry as tool_registry
 from agent.transcribe import ScriptedTranscriptionBackend
 from board.models import Routine, Skill
+from board.specs import descriptions as spec_descriptions
 from board.specs import registry as spec_registry
 
 INSTRUCTIONS = """
@@ -74,7 +76,9 @@ agent = AGUIServer(
     instructions=INSTRUCTIONS,
     # The board's operations, declared once in board/specs.py, reaching the
     # agent as tools with no MCP hop in the path.
-    service_specs=spec_registry,
+    # Pre-built so each tool carries its description: a registry source would
+    # reach the model with none.
+    service_specs=SpecToolset(spec_registry, descriptions=spec_descriptions),
     # A sub-agent, the planner, which this agent can hand a question to. The
     # wrapper is what makes the hand-off visible: see `agent/delegation.py`.
     #

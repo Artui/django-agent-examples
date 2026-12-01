@@ -37,7 +37,12 @@ dependencies = [
     # is how the `fields` selection `list_events` declares reaches
     # `SelectableEventSerializer` under the agent as `?fields=` does over HTTP.
     # `test_selection_retry.py` holds both halves.
-    "django-spec-rest>=0.6.0",
+    #
+    # Raised to the release whose DRF permission check raises stage-carrying
+    # denials: `has_permission` is the caller stage, `has_object_permission` the
+    # target stage. The agent's spec toolset hands the model a caller-stage
+    # refusal as a refused call and still ends the run on a target-stage one.
+    "django-spec-rest>=0.18.0",
     # Declared because `board/serializers.py` imports `DataclassSerializer`
     # directly: the board's operation *inputs* are dataclasses, so one declaration
     # validates an HTTP body and reflects into the schema the agent sees. It also
@@ -301,7 +306,11 @@ dependencies = [
     # shared; and it mounts a task's steer, answer and cancel routes on a mount
     # with a run store, which both agent mounts pass, ready for a delegation with
     # task control. The planner's has none, so no task row offers them yet.
-    "django-ag-ui[specs,harness,mcp]>=0.91.0",
+    #
+    # Raised with the runtime below, which it requires: a spec
+    # tool refused at the caller stage returns to the model as a refused call,
+    # and the model sees a choice's stored value, not its display.
+    "django-ag-ui[specs,harness,mcp]>=0.92.0",
     # Declared because `agent/delegation.py` imports `SubAgent` and `SubAgents`
     # from it directly: the planner sub-agent both agent mounts delegate to is a
     # pydantic-ai-harness capability, which django-ag-ui's `SubAgentObserver`
@@ -428,7 +437,13 @@ dependencies = [
     # Raised with the transport, which requires it: it writes the report frame
     # and the wake line the transport marks, so a child's report reaches the
     # parent chat as a card.
-    "django-spec-agents>=0.28.0",
+    #
+    # Raised to the runtime whose spec toolset returns a caller- or scope-stage
+    # permission denial, and a deactivated run user, to the model as a refused
+    # call. It also keeps a choice's stored value in the agent projection, and it
+    # takes a tool description only from the spec unless `docstring_descriptions=`
+    # opts the docstring in, which this gallery leaves off.
+    "django-spec-agents>=0.29.0",
     # The spec kernel, declared because both spec sets are written in it:
     # `board/specs.py` with DRF in its seats, and `agent/mcp_server.py` with the
     # kernel's own validator, presenters and permission checks, over the same
@@ -441,7 +456,10 @@ dependencies = [
     # checking here: the floor job pins every declared dependency at its floor,
     # so declaring the kernel moves that job's kernel from the newest release to
     # this one for every test, the board's included.
-    "django-service-specs>=0.34.2",
+    #
+    # Raised to the kernel that warns when a provider is untyped at spec build and
+    # whose output schema carries a choice's display as `oneOf` const and title.
+    "django-service-specs>=0.39.0",
     # The MCP server `/mcp-agent/` bridges, declared because
     # `agent/mcp_server.py` builds one; the transport's [mcp] extra pulls it too.
     # The floor is the release that extra's bridge requires. `test_mcp_bridge.py`
@@ -450,7 +468,11 @@ dependencies = [
     # past the filter (`always_listed`), the `-32006` the bridge turns into an
     # ended run, and the page envelope a read arrives in are all there at the
     # floor.
-    "django-spec-mcp>=0.14.0",
+    #
+    # Raised to the release whose docstring fallback for a tool description is
+    # off by default (`SPEC_MCP['DOCSTRING_DESCRIPTIONS']`), so an undescribed
+    # spec warns and each spec here carries its own description.
+    "django-spec-mcp>=0.18.0",
     # The admin surface: the same board through django.contrib.admin, with the
     # agent in the admin sidebar and the vendored web-component bundle.
     #
@@ -664,7 +686,11 @@ dependencies = [
     #     with no setting; the sidebar's task controls draw only for a
     #     delegation with task control, and the planner here delegates without
     #     one, so the surface owes no host wiring.
-    "django-admin-agent>=0.64.0",
+    #   - A release that vendors nothing. It floors the transport and runtime on
+    #     the releases that return a caller-stage refusal to the model as a
+    #     refused call; the bundle and the frontends' ranges stay, and the surface
+    #     owes no host wiring.
+    "django-admin-agent>=0.65.0",
     # Declared because `agent/tools.py` and `agent/scripted.py` import it
     # directly: `RunContext` and `ToolReturn` for the server-side tools, and
     # `FunctionModel` plus the message parts for the scripted stand-in. It arrives

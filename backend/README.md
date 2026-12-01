@@ -73,9 +73,10 @@ Two consequences worth knowing:
   whatever the model decided to call. The `SpecRegistry` refuses to register a
   spec that leaves it unset, so `board/specs.py` fails at import, which is the
   behaviour you want to meet at deploy time.
-- **A service's docstring is the tool description.** The spec toolset warns at
-  startup about an operation without one, because a model picks tools almost
-  entirely by description.
+- **A tool's description is declared, not read from a docstring.** The board
+  mount's spec toolset takes one per operation (`descriptions` in
+  `board/specs.py`) and warns at startup about an operation without one, because
+  a model picks tools almost entirely by description.
 
 A read-shaping argument is declared there too. `list_events` declares a `fields`
 parameter in its spec's `shapes`, because over HTTP the query string supplies
@@ -167,7 +168,7 @@ places, and `tests/test_mcp_bridge.py` holds each over the wire:
 
 - **The labels.** The catalog at `/mcp-agent/tools/` carries the `title` and
   `description` the server registered, where `/agent/tools/` carries a
-  prettified name and the service's docstring.
+  prettified name and the description declared for the spec.
 - **The gate.** The mount names no tool in `require_approval`. The bridge marks
   `create_event` destructive from the annotations the server lists, and the tool
   guard defers it on that alone.
