@@ -708,14 +708,15 @@ dependencies = [
     # than this, so the resolve never lands below it today; the line is here so
     # a copy of this file does not admit the exposed range if that stops being
     # true. Raised to 2.66 with the transport, for the three adapter-path
-    # advisories that release fixes, which the transport note above names. The
-    # ceiling is there because a major is a different library.
+    # advisories that release fixes, which the transport note above names, then
+    # to 2.69, the floor django-ag-ui 0.92.0 requires. The ceiling is there
+    # because a major is a different library.
     #
     # No extra either, and that is load-bearing rather than tidy: naming
     # `[ag-ui]` here would bring back the cap the transport note above describes,
     # and the resolver would settle below that cap again without reporting a
     # conflict.
-    "pydantic-ai-slim>=2.66,<3",
+    "pydantic-ai-slim>=2.69,<3",
     # Declared because `agent/tools.py` builds a `StateSnapshotEvent` itself --
     # the AG-UI wire type that carries shared state back to the page. Rule 1
     # again: it is django-ag-ui's dependency, and this backend's import.
