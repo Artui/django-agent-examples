@@ -106,3 +106,15 @@ registry.register("list_events", list_events_spec, tags=("read",))
 registry.register("move_event", move_event_spec, tags=("write",))
 registry.register("reorder_event", reorder_event_spec, tags=("write",))
 registry.register("create_event", create_event_spec, tags=("write",))
+
+# What the model reads to pick a tool. A spec's docstring is written for the next
+# developer, so the agent's toolset takes these and never falls back to it.
+descriptions = {
+    "list_events": "Every event on the signed-in user's board, scheduled and in the backlog.",
+    "create_event": (
+        "Add an event to the board: scheduled when given a day and an hour, "
+        "otherwise in the backlog."
+    ),
+    "move_event": "Put an event in a day and hour of the grid, or send it back to the backlog.",
+    "reorder_event": "Reorder the backlog so an event sits directly before another backlog event.",
+}
