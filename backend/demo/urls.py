@@ -18,6 +18,7 @@ from django.urls import include, path
 from django_ag_ui import AgentsDirectory
 
 from agent.admin_server import agent as admin_agent
+from agent.answers_server import answers
 from agent.mcp_server import agent as mcp_agent
 from agent.server import agent as spa_agent
 from demo.demo_login import demo_login
@@ -33,6 +34,8 @@ urlpatterns = [
     path("admin-agent/", admin_agent.urls),
     path("mcp-agent/", mcp_agent.urls),
     path("agents-home/", agents_home.urls),
+    # Kept out of the directory: an answer is not a conversation, so no inbox lists it.
+    path("answers/", answers.urls),
 ]
 
 # The agent endpoint streams, so this project runs under an ASGI server — and a
