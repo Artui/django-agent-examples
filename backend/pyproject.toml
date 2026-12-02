@@ -443,7 +443,10 @@ dependencies = [
     # call. It also keeps a choice's stored value in the agent projection, and it
     # takes a tool description only from the spec unless `docstring_descriptions=`
     # opts the docstring in, which this gallery leaves off.
-    "django-spec-agents>=0.29.0",
+    #
+    # Raised to the runtime that names the tool a row's link points at, with the
+    # row's values as its arguments; `tests/test_spec_portability.py` holds it.
+    "django-spec-agents>=0.32.0",
     # The spec kernel, declared because both spec sets are written in it:
     # `board/specs.py` with DRF in its seats, and `agent/mcp_server.py` with the
     # kernel's own validator, presenters and permission checks, over the same
@@ -459,7 +462,10 @@ dependencies = [
     #
     # Raised to the kernel that warns when a provider is untyped at spec build and
     # whose output schema carries a choice's display as `oneOf` const and title.
-    "django-service-specs>=0.39.0",
+    #
+    # Raised to the kernel that exports the portable names and the opt-in
+    # schema fragment merge the transports below apply.
+    "django-service-specs>=0.40.0",
     # The MCP server `/mcp-agent/` bridges, declared because
     # `agent/mcp_server.py` builds one; the transport's [mcp] extra pulls it too.
     # The floor is the release that extra's bridge requires. `test_mcp_bridge.py`
@@ -472,7 +478,18 @@ dependencies = [
     # Raised to the release whose docstring fallback for a tool description is
     # off by default (`SPEC_MCP['DOCSTRING_DESCRIPTIONS']`), so an undescribed
     # spec warns and each spec here carries its own description.
-    "django-spec-mcp>=0.18.0",
+    #
+    # Raised to the release that serves a `SpecSource` as a tool and answers a
+    # question no elicitation form can render with its schema, not an internal error.
+    "django-spec-mcp>=0.19.0",
+    # The same specs as server-rendered pages: `tests/test_spec_portability.py`
+    # mounts one registry on every transport, and this is the HTML one. The
+    # floor labels a list page's rows without a label marking and advertises
+    # the spec's shapes as a form.
+    "django-spec-html>=0.18.0",
+    # The same specs as management commands, the CLI transport of that test.
+    # The floor takes an object parameter as one option holding JSON text.
+    "django-spec-cli>=0.9.0",
     # The admin surface: the same board through django.contrib.admin, with the
     # agent in the admin sidebar and the vendored web-component bundle.
     #
@@ -725,7 +742,10 @@ dependencies = [
     # routine firing spec to django-spec-tasks, whose row is the record of each
     # firing; `[django-tasks]` is the Django Tasks backport, which Django below
     # 6.0 needs for `django.tasks`.
-    "django-spec-tasks[django-tasks]>=0.2.0",
+    #
+    # Raised to the release that saves a file result to storage under the run
+    # and accepts a file parameter as a storage key.
+    "django-spec-tasks[django-tasks]>=0.3.0",
     # The database backend for Django Tasks, and its `db_worker`: a queue with
     # no broker, in the same SQLite file as the board. Neither django-tasks nor
     # Django ships a durable backend. No `[compat]` extra: it caps Django below 6.
