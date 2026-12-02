@@ -57,7 +57,7 @@ ASGI is not optional — the agent endpoint streams.
 | `POST /mcp-agent/` | An AG-UI endpoint whose tools come from an MCP server, not the specs. |
 | `GET /mcp-agent/tools/` | Its label catalog, read off the server's registrations. |
 | `GET`, `POST /answers/answers/explain-event/` | The reader's own answer about one of their events; read tools only. |
-| `GET`, `POST /answers/answers/event-brief/` | One shared brief per event and version, for the owner's organisation. |
+| `GET`, `POST /answers/team/answers/event-brief/` | One shared brief per event and version, for the owner's organisation; its own mount, no tools. |
 | `GET /demo-login/` | Demo only, DEBUG only: signs the seeded user in. |
 
 ## One declaration, two transports

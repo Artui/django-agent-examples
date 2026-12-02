@@ -1,13 +1,4 @@
-"""Six mounts, three of them agents, and the directory that lists them.
-
-`/api/` and `/agent/` serve the single-page apps: token auth, no cookie, JSON and
-SSE. `/admin/` and `/admin-agent/` serve the admin: a session principal, CSRF on,
-server-rendered pages. Both agent mounts are the same class underneath and neither
-knows about the other — which is what makes running them side by side worth doing.
-`/mcp-agent/` is the SPA mount's auth on the other route a spec reaches an agent
-by: the board's read and booking served by an MCP server and bridged in process.
-`/agents-home/` is the directory and inbox over all three, read by the React home.
-"""
+"""Eight mounts: the SPA, admin and MCP agents, their directory, and two answers mounts."""
 
 from __future__ import annotations
 
@@ -18,7 +9,7 @@ from django.urls import include, path
 from django_ag_ui import AgentsDirectory
 
 from agent.admin_server import agent as admin_agent
-from agent.answers_server import answers
+from agent.answers_server import answers, team_answers
 from agent.mcp_server import agent as mcp_agent
 from agent.server import agent as spa_agent
 from demo.demo_login import demo_login
@@ -35,6 +26,7 @@ urlpatterns = [
     path("mcp-agent/", mcp_agent.urls),
     path("agents-home/", agents_home.urls),
     # Kept out of the directory: an answer is not a conversation, so no inbox lists it.
+    path("answers/team/", team_answers.urls),
     path("answers/", answers.urls),
 ]
 

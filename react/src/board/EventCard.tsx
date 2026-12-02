@@ -9,6 +9,7 @@ import { beginDrag, endDrag } from "./dragging";
 defineAnswer();
 
 const ANSWERS = "/answers/";
+const TEAM_ANSWERS = "/answers/team/";
 const HEADERS = authHeaders();
 
 type AnswerProps = DetailedHTMLProps<HTMLAttributes<HTMLElement>, HTMLElement> & {
@@ -76,7 +77,7 @@ export function EventCard({ event, selected, onSelect, compact = false }: Props)
             Explain
           </ag-ui-answer>
           <ag-ui-answer
-            src={ANSWERS}
+            src={TEAM_ANSWERS}
             skill="event-brief"
             subject={String(event.id)}
             version={event.updated_at}

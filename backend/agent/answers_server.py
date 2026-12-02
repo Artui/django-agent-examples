@@ -42,7 +42,12 @@ BRIEF = "Brief a reader on event {label}, from its public details only."
 INSTRUCTIONS = (
     "You answer one question about one event on a scheduling board, in two or three "
     "sentences. Read the board with list_events when you need it. You cannot change the "
-    "board, so never offer to. For a brief, use only the event's details you are given."
+    "board, so never offer to."
+)
+BRIEF_INSTRUCTIONS = (
+    "You brief a team on one event on a scheduling board, in two or three sentences. "
+    "You have no tools: use only the event's details you are given, and never offer "
+    "to change the board."
 )
 _FENCED = re.compile(r"value:\n(.*?)\n\nThe operator instructions", re.DOTALL)
 _SUBJECT_ID = re.compile(r"\(#(\d+)\)")
@@ -94,7 +99,7 @@ def may_regenerate(request: HttpRequest) -> bool:
 
 
 def _pick(events: QuerySet[Event], subject_id: str) -> Event | None:
-    return events.filter(pk=int(subject_id)).first() if subject_id.isdigit() else None
+    return events.filter(pk=int(subject_id)).first() if subject_id.isdecimal() else None
 
 
 def _label(event: Event) -> str:
@@ -178,18 +183,32 @@ answers = AnswersServer(
     instructions=INSTRUCTIONS,
     service_specs=read_specs,
     read_only_tools=["week_overview"],
+    skills=[AnswerSkill("explain-event", prompt=EXPLAIN, subject=own_event)],
+    conversation_store=ScopedConversationStore(
+        DefaultConversationStore(), scope="answers"
+    ),
+    run_store=run_store,
+    get_user=token_user,
+    csrf_exempt=True,
+)
+
+team_answers = AnswersServer(
+    ToolRegistry(),
+    id="team-answers",
+    name="Team answers",
+    model=answer_model if is_offline() else build_demo_model(),
+    instructions=BRIEF_INSTRUCTIONS,
     skills=[
-        AnswerSkill("explain-event", prompt=EXPLAIN, subject=own_event),
         AnswerSkill(
             "event-brief",
             prompt=BRIEF,
             subject=shared_reader_gate,
             shared_subject=public_event,
             can_regenerate=may_regenerate,
-        ),
+        )
     ],
     conversation_store=ScopedConversationStore(
-        DefaultConversationStore(), scope="answers"
+        DefaultConversationStore(), scope="team-answers"
     ),
     run_store=run_store,
     get_user=token_user,

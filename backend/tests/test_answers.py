@@ -16,9 +16,11 @@ from board.models import Event, Membership, Organisation
 from tests.wire import AUTH, run, user_message
 
 MOUNT = "/answers/"
+TEAM = "/answers/team/"
 DEMO_TOKEN = "demo-token-not-a-secret"
 COLLEAGUE_TOKEN = "colleague-token"
 STRANGER_TOKEN = "stranger-token"
+LONER_TOKEN = "loner-token"
 WRITES = {"move_event", "reorder_event", "create_event", "write_week_note"}
 
 
@@ -107,14 +109,60 @@ async def test_the_answer_run_is_offered_only_read_tools(monkeypatch: Any) -> No
 
 
 @pytest.mark.django_db(transaction=True)
+async def test_moving_the_event_makes_the_next_brief_a_new_run() -> None:
+    event = await _seed()
+    await _post("event-brief", event.pk, mount=TEAM)
+    before = await _get("event-brief", event.pk, mount=TEAM)
+
+    moved = await AsyncClient().post(
+        "/api/events/move/",
+        data=json.dumps({"event_id": event.pk, "day": "2026-12-04", "start_hour": 14}),
+        content_type="application/json",
+        headers=AUTH,
+    )
+    assert moved.status_code == 200, moved.content[:300]
+    stale = await AsyncClient().get(
+        _url("event-brief", TEAM), {"subject": event.pk}, headers=AUTH
+    )
+    status, events = await _post("event-brief", event.pk, mount=TEAM)
+    after = await _get("event-brief", event.pk, mount=TEAM)
+
+    assert stale.status_code == 404
+    assert status == 200 and "RUN_STARTED" in _types(events)
+    assert after["thread_id"] != before["thread_id"] and "14:00" in after["text"]
+    assert await _runs() == 2
+
+
+@pytest.mark.django_db(transaction=True)
+async def test_the_shared_brief_run_is_offered_no_tools(monkeypatch: Any) -> None:
+    from agent.answers_server import answer_model
+
+    offered: list[set[str]] = []
+    original = answer_model.stream_function
+
+    def spy(messages: Any, info: Any) -> Any:
+        offered.append({tool.name for tool in info.function_tools})
+        return original(messages, info)
+
+    monkeypatch.setattr(answer_model, "stream_function", spy)
+    event = await _seed()
+
+    await _post("event-brief", event.pk, mount=TEAM)
+
+    assert offered and not set().union(*offered), offered
+
+
+@pytest.mark.django_db(transaction=True)
 async def test_two_readers_of_the_shared_brief_cost_one_run() -> None:
     event = await _seed()
 
-    status, events = await _post("event-brief", event.pk)
+    status, events = await _post("event-brief", event.pk, mount=TEAM)
     assert status == 200 and "RUN_STARTED" in _types(events)
-    owner = await _get("event-brief", event.pk)
-    colleague = await _get("event-brief", event.pk, token=COLLEAGUE_TOKEN)
-    reposted, stored = await _post("event-brief", event.pk, token=COLLEAGUE_TOKEN)
+    owner = await _get("event-brief", event.pk, mount=TEAM)
+    colleague = await _get("event-brief", event.pk, token=COLLEAGUE_TOKEN, mount=TEAM)
+    reposted, stored = await _post(
+        "event-brief", event.pk, token=COLLEAGUE_TOKEN, mount=TEAM
+    )
 
     assert colleague["thread_id"] == owner["thread_id"]
     assert colleague["text"] == owner["text"] and "Room A" in owner["text"]
@@ -127,21 +175,16 @@ async def test_two_readers_of_the_shared_brief_cost_one_run() -> None:
 @pytest.mark.django_db(transaction=True)
 async def test_a_reader_the_gate_refuses_gets_404_on_every_route() -> None:
     event = await _seed()
-    await _post("event-brief", event.pk)
-    stranger = {"authorization": f"Token {STRANGER_TOKEN}"}
+    await _post("event-brief", event.pk, mount=TEAM)
+    stranger = _auth(STRANGER_TOKEN)
     client = AsyncClient()
 
     read = await client.get(
-        _url("event-brief"), {"subject": event.pk}, headers=stranger
+        _url("event-brief", TEAM), {"subject": event.pk}, headers=stranger
     )
-    posted = await client.post(
-        _url("event-brief"),
-        data=json.dumps({"subject": str(event.pk)}),
-        content_type="application/json",
-        headers=stranger,
-    )
+    posted = await _raw_post("event-brief", str(event.pk), STRANGER_TOKEN, TEAM)
     follow = await client.get(
-        f"{_url('event-brief')}events/",
+        f"{_url('event-brief', TEAM)}events/",
         {"subject": event.pk, "after": 0},
         headers=stranger,
     )
@@ -152,6 +195,43 @@ async def test_a_reader_the_gate_refuses_gets_404_on_every_route() -> None:
     assert [read.status_code, posted.status_code, follow.status_code] == [404, 404, 404]
     assert explain.status_code == 404
     assert await _runs() == 1
+
+
+@pytest.mark.django_db(transaction=True)
+async def test_a_post_to_explain_by_a_reader_without_the_event_runs_nothing() -> None:
+    event = await _seed()
+
+    for token in (STRANGER_TOKEN, COLLEAGUE_TOKEN):
+        refused = await _raw_post("explain-event", str(event.pk), token)
+        assert refused.status_code == 404, token
+
+    assert await _runs() == 0
+
+
+@pytest.mark.django_db(transaction=True)
+async def test_an_owner_outside_every_organisation_reads_their_own_brief() -> None:
+    await _seed()
+    loner = await get_user_model().objects.aget(username="loner")
+    mine = await Event.objects.acreate(owner=loner, title="Solo", room="Room B")
+
+    status, events = await _post("event-brief", mine.pk, token=LONER_TOKEN, mount=TEAM)
+    brief = await _get("event-brief", mine.pk, token=LONER_TOKEN, mount=TEAM)
+
+    assert status == 200 and "RUN_STARTED" in _types(events)
+    assert "Solo" in brief["text"] and "Room B" in brief["text"]
+    assert await _runs() == 1
+
+
+@pytest.mark.django_db(transaction=True)
+async def test_a_subject_of_superscript_digits_is_a_404_not_a_500() -> None:
+    await _seed()
+
+    read = await AsyncClient().get(
+        _url("explain-event"), {"subject": "\u00b2"}, headers=_auth(DEMO_TOKEN)
+    )
+    posted = await _raw_post("explain-event", "\u00b2", DEMO_TOKEN)
+
+    assert (read.status_code, posted.status_code) == (404, 404)
 
 
 @pytest.mark.django_db(transaction=True)
@@ -213,7 +293,9 @@ async def _seed() -> Event:
     demo = await users.acreate(username="demo", is_staff=True, is_superuser=True)
     colleague = await users.acreate(username="colleague")
     stranger = await users.acreate(username="stranger")
+    loner = await users.acreate(username="loner")
     for user, key in (
+        (loner, LONER_TOKEN),
         (demo, DEMO_TOKEN),
         (colleague, COLLEAGUE_TOKEN),
         (stranger, STRANGER_TOKEN),
@@ -249,15 +331,19 @@ async def _get(
     return json.loads(response.content)
 
 
-async def _post(
-    skill: str, subject: int, *, token: str = DEMO_TOKEN, mount: str = MOUNT
-) -> tuple[int, Any]:
-    response = await AsyncClient().post(
+async def _raw_post(skill: str, subject: str, token: str, mount: str = MOUNT) -> Any:
+    return await AsyncClient().post(
         _url(skill, mount),
-        data=json.dumps({"subject": str(subject)}),
+        data=json.dumps({"subject": subject}),
         content_type="application/json",
         headers=_auth(token),
     )
+
+
+async def _post(
+    skill: str, subject: int, *, token: str = DEMO_TOKEN, mount: str = MOUNT
+) -> tuple[int, Any]:
+    response = await _raw_post(skill, str(subject), token, mount)
     if not response.streaming:
         assert response["content-type"] == "application/json", response.status_code
         return response.status_code, json.loads(response.content)
