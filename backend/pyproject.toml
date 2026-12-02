@@ -444,9 +444,8 @@ dependencies = [
     # takes a tool description only from the spec unless `docstring_descriptions=`
     # opts the docstring in, which this gallery leaves off.
     #
-    # Raised to the runtime that advertises a spec's `json_schema` fragment
-    # through the kernel's merge and names the tool a row's link points at;
-    # `tests/test_spec_portability.py` holds both.
+    # Raised to the runtime that names the tool a row's link points at, with the
+    # row's values as its arguments; `tests/test_spec_portability.py` holds it.
     "django-spec-agents>=0.32.0",
     # The spec kernel, declared because both spec sets are written in it:
     # `board/specs.py` with DRF in its seats, and `agent/mcp_server.py` with the

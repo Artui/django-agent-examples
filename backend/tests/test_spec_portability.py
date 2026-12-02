@@ -8,6 +8,7 @@ page. Below those, one variant per transport for a spec shape it serves too.
 
 from __future__ import annotations
 
+import functools
 import io
 import json
 from dataclasses import dataclass
@@ -37,7 +38,7 @@ from django_service_specs import (
     SpecRegistry,
     kernel_spec,
 )
-from django_spec_agents.spec_tools.spec_toolset import SpecToolset
+from django_spec_agents.spec_tools import SpecToolset
 from django_spec_cli import SpecCommand
 from django_spec_html import SpecFormView, SpecSelectorView
 from django_spec_mcp import MCPServer
@@ -45,7 +46,14 @@ from django_spec_rest import SelectorListView, ServiceCreateView
 from django_spec_tasks import RunState, TaskBinding, enqueue, read_run
 from django_spec_tasks.backends.django_tasks_backend import DjangoTasksBackend
 from pydantic_ai import Agent
-from pydantic_ai.messages import ToolCallPart, ToolReturnPart
+from pydantic_ai.messages import (
+    ModelMessage,
+    ModelResponse,
+    TextPart,
+    ToolCallPart,
+    ToolReturnPart,
+)
+from pydantic_ai.models.function import AgentInfo, FunctionModel
 from pydantic_ai.models.test import TestModel
 from pydantic_ai.tools import RunContext
 from pydantic_ai.usage import RunUsage
@@ -60,6 +68,10 @@ from board.portable_specs import (
     events_of,
     list_events_spec,
     portable_specs,
+)
+
+portable_binding = TaskBinding(
+    name="portable", registry=portable_specs, backend=DjangoTasksBackend()
 )
 
 IMMEDIATE = (
@@ -84,6 +96,12 @@ def ada(db: Any) -> Any:
 def booked(ada: Any) -> Event:
     Event.objects.create(owner=get_user_model().objects.create_user(username="eve"), title="Eve's")
     return Event.objects.create(owner=ada, title="Standup", room="Blue")
+
+
+@pytest.fixture
+def unmatched(ada: Any) -> Event:
+    """Ada's own event the list tests' search leaves out, so a dropped search shows."""
+    return Event.objects.create(owner=ada, title="Review", room="Red")
 
 
 def _row(event: Event) -> dict[str, Any]:
@@ -118,7 +136,7 @@ def test_mcp_answers_the_write(ada: Any) -> None:
     assert result.structured_content == _row(_added(ada))
 
 
-def test_mcp_answers_the_list(ada: Any, booked: Event) -> None:
+def test_mcp_answers_the_list(ada: Any, booked: Event, unmatched: Event) -> None:
     result = _mcp_server().call_tool("list_events", {"search": "stand"}, user=ada)
 
     assert not result.is_error
@@ -151,12 +169,55 @@ def test_agents_answer_the_write(ada: Any) -> None:
     assert answer == _row(Event.objects.get(owner=ada, title=arguments["title"]))
 
 
-@pytest.mark.django_db(transaction=True)
-def test_agents_answer_the_list(ada: Any, booked: Event) -> None:
-    _, [(arguments, answer)] = _agent_run(_toolset(ada), "list_events")
+def _search_stand(messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
+    """TestModel sends no optional argument, so this model names the search itself."""
+    if any(isinstance(part, ToolReturnPart) for part in messages[-1].parts):
+        return ModelResponse(parts=[TextPart("done")])
+    return ModelResponse(parts=[ToolCallPart("list_events", {"search": "stand"})])
 
-    assert arguments.get("search", "") in booked.title
+
+@pytest.mark.django_db(transaction=True)
+def test_agents_answer_the_list(ada: Any, booked: Event, unmatched: Event) -> None:
+    result = Agent(FunctionModel(_search_stand), toolsets=[_toolset(ada)]).run_sync("go")
+
+    [answer] = [
+        part.content
+        for message in result.all_messages()
+        for part in message.parts
+        if isinstance(part, ToolReturnPart)
+    ]
     assert answer["items"] == [_row(booked)]
+
+
+def every_event(*, user: Any) -> QuerySet[Event]:
+    return Event.objects.filter(owner=user).order_by("id")
+
+
+fragment_spec = SelectorSpec(
+    kind=SelectorKind.LIST,
+    selector=every_event,
+    permissions=[IsSignedIn()],
+    presenter=DataclassPresenter(EventRow),
+    metadata={
+        "json_schema": {
+            "input": {"title": "Read the board"},
+            "output": {"description": "Every event of the acting user."},
+        }
+    },
+)
+
+
+@pytest.mark.django_db(transaction=True)
+def test_agents_advertise_a_schema_the_spec_declares(ada: Any) -> None:
+    toolset = _toolset(ada, {"read_board": fragment_spec})
+    model, [(_, answer)] = _agent_run(toolset, "read_board")
+    ctx = RunContext(deps=None, model=TestModel(), usage=RunUsage())
+    served = async_to_sync(toolset.get_tools)(ctx)["read_board"].tool_def
+
+    [shown] = model.last_model_request_parameters.function_tools
+    assert shown.parameters_json_schema["title"] == "Read the board"
+    assert served.return_schema["description"] == "Every event of the acting user."
+    assert answer["items"] == []
 
 
 # -- CLI ---------------------------------------------------------------------
@@ -178,24 +239,16 @@ def test_cli_answers_the_write(ada: Any) -> None:
     assert answer == [_row(_added(ada))]
 
 
-def test_cli_answers_the_list(ada: Any, booked: Event) -> None:
+def test_cli_answers_the_list(ada: Any, booked: Event, unmatched: Event) -> None:
     assert _cli(PortableCommand(), ada, "list-events", "--search", "stand") == [_row(booked)]
 
 
 # -- tasks -------------------------------------------------------------------
 
 
-_bindings: dict[int, TaskBinding] = {}
-
-
 def _run_in_background(
-    registry: SpecRegistry, spec: str, params: dict, actor: Any, capture: Any
+    binding: TaskBinding, spec: str, params: dict, actor: Any, capture: Any
 ) -> tuple[str, Any]:
-    binding = _bindings.get(id(registry))
-    if binding is None:
-        name = f"portable-{len(_bindings)}"
-        binding = TaskBinding(name=name, registry=registry, backend=DjangoTasksBackend())
-        _bindings[id(registry)] = binding
     with override_settings(TASKS=IMMEDIATE_TASKS):
         with capture(execute=True) as callbacks:
             run_id = enqueue(binding, spec, params, actor=actor)
@@ -205,7 +258,7 @@ def _run_in_background(
 
 def test_tasks_answer_the_write(ada: Any, django_capture_on_commit_callbacks: Any) -> None:
     _, status = _run_in_background(
-        portable_specs,
+        portable_binding,
         "add_event",
         {"title": "Retro", "room": "Green"},
         ada,
@@ -217,10 +270,14 @@ def test_tasks_answer_the_write(ada: Any, django_capture_on_commit_callbacks: An
 
 
 def test_tasks_answer_the_list(
-    ada: Any, booked: Event, django_capture_on_commit_callbacks: Any
+    ada: Any, booked: Event, unmatched: Event, django_capture_on_commit_callbacks: Any
 ) -> None:
     _, status = _run_in_background(
-        portable_specs, "list_events", {"search": "stand"}, ada, django_capture_on_commit_callbacks
+        portable_binding,
+        "list_events",
+        {"search": "stand"},
+        ada,
+        django_capture_on_commit_callbacks,
     )
 
     assert status.state == RunState.SUCCEEDED
@@ -242,7 +299,7 @@ def test_rest_answers_the_write(ada: Any) -> None:
     assert response.data == _row(_added(ada))
 
 
-def test_rest_answers_the_list(ada: Any, booked: Event) -> None:
+def test_rest_answers_the_list(ada: Any, booked: Event, unmatched: Event) -> None:
     request = APIRequestFactory().get("/events/", {"search": "stand"})
     force_authenticate(request, user=ada)
 
@@ -271,7 +328,7 @@ def test_html_answers_the_write(ada: Any) -> None:
 
 
 @WITH_HTML_TEMPLATES
-def test_html_answers_the_list(ada: Any, booked: Event) -> None:
+def test_html_answers_the_list(ada: Any, booked: Event, unmatched: Event) -> None:
     request = RequestFactory().get("/events/", {"search": "stand"})
     request.user = ada
 
@@ -280,6 +337,7 @@ def test_html_answers_the_list(ada: Any, booked: Event) -> None:
     assert response.status_code == 200
     page = response.render().content.decode()
     assert "<li>Standup</li>" in page
+    assert "Review" not in page
     assert "Eve" not in page
 
 
@@ -293,7 +351,7 @@ class EventsSource:
         return list_events_spec
 
 
-def test_mcp_serves_a_spec_source(ada: Any, booked: Event) -> None:
+def test_mcp_serves_a_spec_source(ada: Any, booked: Event, unmatched: Event) -> None:
     registry = SpecRegistry()
     registry.register("events", EventsSource())
 
@@ -425,8 +483,8 @@ def import_events(*, user: Any, data: dict[str, Any]) -> Event:
     return Event.objects.create(owner=user, title=data["upload"].read().decode().strip())
 
 
-file_specs = SpecRegistry()
-file_specs.register(
+export_specs = SpecRegistry()
+export_specs.register(
     "export_events",
     ServiceSpec(
         service=export_events,
@@ -434,7 +492,8 @@ file_specs.register(
         presenter=FilePresenter("text/plain", filename="events.txt"),
     ),
 )
-file_specs.register(
+import_specs = SpecRegistry()
+import_specs.register(
     "import_events",
     ServiceSpec(
         service=import_events,
@@ -445,12 +504,23 @@ file_specs.register(
 )
 
 
+@functools.cache
+def _export_binding() -> TaskBinding:
+    """Built on first use, so a release refusing the spec fails its test, not the module."""
+    return TaskBinding(name="portable-export", registry=export_specs, backend=DjangoTasksBackend())
+
+
+@functools.cache
+def _import_binding() -> TaskBinding:
+    return TaskBinding(name="portable-import", registry=import_specs, backend=DjangoTasksBackend())
+
+
 @override_settings(STORAGES=IN_MEMORY_STORAGE)
 def test_tasks_save_a_file_result(
     ada: Any, booked: Event, django_capture_on_commit_callbacks: Any
 ) -> None:
     run_id, status = _run_in_background(
-        file_specs, "export_events", {}, ada, django_capture_on_commit_callbacks
+        _export_binding(), "export_events", {}, ada, django_capture_on_commit_callbacks
     )
 
     assert status.state == RunState.SUCCEEDED
@@ -469,42 +539,11 @@ def test_tasks_take_a_file_parameter_as_a_storage_key(
     key = default_storage.save("uploads/retro.txt", ContentFile(b"Retro\n"))
 
     _, status = _run_in_background(
-        file_specs, "import_events", {"upload": key}, ada, django_capture_on_commit_callbacks
+        _import_binding(), "import_events", {"upload": key}, ada, django_capture_on_commit_callbacks
     )
 
     assert status.state == RunState.SUCCEEDED
     assert status.output == _row(_added(ada))
-
-
-def every_event(*, user: Any) -> QuerySet[Event]:
-    return Event.objects.filter(owner=user).order_by("id")
-
-
-fragment_spec = SelectorSpec(
-    kind=SelectorKind.LIST,
-    selector=every_event,
-    permissions=[IsSignedIn()],
-    presenter=DataclassPresenter(EventRow),
-    metadata={
-        "json_schema": {
-            "input": {"title": "Read the board"},
-            "output": {"description": "Every event of the acting user."},
-        }
-    },
-)
-
-
-@pytest.mark.django_db(transaction=True)
-def test_agents_advertise_the_schema_fragment(ada: Any) -> None:
-    toolset = _toolset(ada, {"read_board": fragment_spec})
-    model, [(_, answer)] = _agent_run(toolset, "read_board")
-    ctx = RunContext(deps=None, model=TestModel(), usage=RunUsage())
-    served = async_to_sync(toolset.get_tools)(ctx)["read_board"].tool_def
-
-    [shown] = model.last_model_request_parameters.function_tools
-    assert shown.parameters_json_schema["title"] == "Read the board"
-    assert served.return_schema["description"] == "Every event of the acting user."
-    assert answer["items"] == []
 
 
 def rename(*, user: Any, id: int) -> Event:
