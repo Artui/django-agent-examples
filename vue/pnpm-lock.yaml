@@ -9,14 +9,14 @@ importers:
   .:
     dependencies:
       '@artooi/agents-web-components':
-        specifier: '>=0.18.0 <1.0.0'
-        version: 0.18.0(zod@3.25.76)
+        specifier: '>=0.21.0 <1.0.0'
+        version: 0.21.0(zod@3.25.76)
       vue:
         specifier: ^3.5.46
         version: 3.5.46(typescript@5.9.3)
       vue-router:
         specifier: ^5.5.1
-        version: 5.5.1(@vue/compiler-sfc@3.5.45)(rolldown@1.2.19)(vite@8.3.8)(vue@3.5.46(typescript@5.9.3))
+        version: 5.5.1(@vue/compiler-sfc@3.5.46)(rolldown@1.2.19)(vite@8.3.8)(vue@3.5.46(typescript@5.9.3))
     devDependencies:
       '@vitejs/plugin-vue':
         specifier: ^6.0.11
@@ -50,8 +50,8 @@ packages:
   '@ag-ui/proto@1.0.0':
     resolution: {integrity: sha512-RXEdjD3RfZ/8fUEX+ZqN5SrZAxrOZ9oQt0FlEhN4Ie/YEOKDVv0u1g83fOhGxWJTTVAmYSM/xf+ijwixsmz2RA==}
 
-  '@artooi/agents-web-components@0.18.0':
-    resolution: {integrity: sha512-Q66TIiw03SWdTfXIHQvxHKuoRfhA811fwdKtea3MUoY1yd0pYcUhwjWhMQJwytbr+WyGzoSa02Q4YEvbNq4xmw==}
+  '@artooi/agents-web-components@0.21.0':
+    resolution: {integrity: sha512-HBj5phs68zcrg2kYDxYO7bs0vVR7/suECRjGDDLSlHGCzpi17EnLAFnnEw7YqkbA3BGA0lUwYdLl+7lz+4tQ4g==}
     engines: {node: '>=22'}
 
   '@babel/helper-string-parser@7.29.13':
@@ -800,7 +800,7 @@ snapshots:
       '@protobuf-ts/protoc': 2.11.1
       zod: 3.25.76
 
-  '@artooi/agents-web-components@0.18.0(zod@3.25.76)':
+  '@artooi/agents-web-components@0.21.0(zod@3.25.76)':
     dependencies:
       '@ag-ui/client': 1.0.0
       '@ag-ui/core': 1.0.0(zod@3.25.76)
@@ -1395,7 +1395,7 @@ snapshots:
 
   vscode-uri@3.2.0: {}
 
-  vue-router@5.5.1(@vue/compiler-sfc@3.5.45)(rolldown@1.2.19)(vite@8.3.8)(vue@3.5.46(typescript@5.9.3)):
+  vue-router@5.5.1(@vue/compiler-sfc@3.5.46)(rolldown@1.2.19)(vite@8.3.8)(vue@3.5.46(typescript@5.9.3)):
     dependencies:
       '@vue-macros/common': 3.1.4(vue@3.5.46(typescript@5.9.3))
       '@vue/devtools-api': 8.2.1
@@ -1415,7 +1415,7 @@ snapshots:
       unplugin-utils: 0.3.2
       vue: 3.5.46(typescript@5.9.3)
     optionalDependencies:
-      '@vue/compiler-sfc': 3.5.45
+      '@vue/compiler-sfc': 3.5.46
       vite: 8.3.8
     transitivePeerDependencies:
       - '@farmfe/core'
