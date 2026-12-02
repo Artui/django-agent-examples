@@ -196,11 +196,15 @@ async def test_a_shared_answer_whose_tool_fails_is_kept_once_and_marked_degraded
         colleague = await _get(
             "explain-shared", event.pk, token=COLLEAGUE_TOKEN, mount="/d/"
         )
+        reposted, stored = await _post(
+            "explain-shared", event.pk, token=COLLEAGUE_TOKEN, mount="/d/"
+        )
 
     assert status == 200 and "RUN_STARTED" in _types(events)
     assert "list_events" in {e.get("toolCallName") for e in events}
     assert owner["degraded"] is True and colleague["degraded"] is True
     assert colleague["thread_id"] == owner["thread_id"] and owner["text"]
+    assert reposted == 200 and stored == colleague
     assert await _runs() == 1
 
 

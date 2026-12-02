@@ -279,6 +279,14 @@ body {
   width: 100%;
 }
 
+/* The backlog sits at the foot of a clipped board, so there the answers stay in flow. */
+.card-compact .card-answers {
+  position: static;
+  width: auto;
+  margin-top: 0.35rem;
+  box-shadow: none;
+}
+
 .card-title {
   font-weight: 550;
   font-size: 0.85rem;
