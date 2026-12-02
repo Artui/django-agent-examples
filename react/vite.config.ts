@@ -14,6 +14,7 @@ export default defineConfig({
       "/agent/": { target: "http://127.0.0.1:8000", changeOrigin: true },
       "/agents-home": { target: "http://127.0.0.1:8000", changeOrigin: true },
       "/mcp-agent": { target: "http://127.0.0.1:8000", changeOrigin: true },
+      "/answers": { target: "http://127.0.0.1:8000", changeOrigin: true },
     },
   },
 });
