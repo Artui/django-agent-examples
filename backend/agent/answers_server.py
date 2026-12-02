@@ -195,6 +195,7 @@ answers = AnswersServer(
 team_answers = AnswersServer(
     ToolRegistry(),
     id="team-answers",
+    namespace="team_answers",
     name="Team answers",
     model=answer_model if is_offline() else build_demo_model(),
     instructions=BRIEF_INSTRUCTIONS,
