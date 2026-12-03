@@ -310,7 +310,11 @@ dependencies = [
     # Raised with the runtime below, which it requires: a spec
     # tool refused at the caller stage returns to the model as a refused call,
     # and the model sees a choice's stored value, not its display.
-    "django-ag-ui[specs,harness,mcp]>=0.92.0",
+    #
+    # Raised to the transport that serves an answer card: `AnswersServer` and
+    # `AnswerSkill`, whose shared skills give one run per subject to every
+    # reader. `agent/answers_server.py` mounts one.
+    "django-ag-ui[specs,harness,mcp]>=0.95.0",
     # Declared because `agent/delegation.py` imports `SubAgent` and `SubAgents`
     # from it directly: the planner sub-agent both agent mounts delegate to is a
     # pydantic-ai-harness capability, which django-ag-ui's `SubAgentObserver`
@@ -446,7 +450,9 @@ dependencies = [
     #
     # Raised to the runtime that names the tool a row's link points at, with the
     # row's values as its arguments; `tests/test_spec_portability.py` holds it.
-    "django-spec-agents>=0.32.0",
+    #
+    # Raised to the runtime django-ag-ui 0.95.0 requires.
+    "django-spec-agents>=0.33.0",
     # The spec kernel, declared because both spec sets are written in it:
     # `board/specs.py` with DRF in its seats, and `agent/mcp_server.py` with the
     # kernel's own validator, presenters and permission checks, over the same
@@ -707,7 +713,12 @@ dependencies = [
     #     the releases that return a caller-stage refusal to the model as a
     #     refused call; the bundle and the frontends' ranges stay, and the surface
     #     owes no host wiring.
-    "django-admin-agent>=0.65.0",
+    #   - A release that re-vendored, so the frontends' ranges moved with it. A
+    #     tool card's arguments draw as a readable list under a catalog title,
+    #     with no setting; the connectors panel's team rows draw only with a
+    #     connectors URL, which this project leaves unset, so the surface owes no
+    #     host wiring.
+    "django-admin-agent>=0.66.0",
     # Declared because `agent/tools.py` and `agent/scripted.py` import it
     # directly: `RunContext` and `ToolReturn` for the server-side tools, and
     # `FunctionModel` plus the message parts for the scripted stand-in. It arrives

@@ -250,6 +250,43 @@ body {
   height: auto;
 }
 
+/* A selected card's answers hang below it, over the next slot, rather than
+   growing a grid cell whose height the timeline fixes. */
+.card:has(.card-answers) {
+  position: relative;
+  z-index: 3;
+}
+
+.card-answers {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: -3px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.35rem;
+  width: max(100%, 20rem);
+  padding: 0.45rem;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--card);
+  box-shadow: 0 6px 18px color-mix(in srgb, var(--ink) 14%, transparent);
+  cursor: auto;
+  user-select: text;
+}
+
+.card-answers ag-ui-answer {
+  width: 100%;
+}
+
+/* The backlog sits at the foot of a clipped board, so there the answers stay in flow. */
+.card-compact .card-answers {
+  position: static;
+  width: auto;
+  margin-top: 0.35rem;
+  box-shadow: none;
+}
+
 .card-title {
   font-weight: 550;
   font-size: 0.85rem;

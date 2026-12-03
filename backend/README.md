@@ -25,6 +25,7 @@ ASGI is not optional — the agent endpoint streams.
 | `agent/server.py` | The `AGUIServer` every single-page app points at. |
 | `agent/admin_server.py` | The `AdminAgentServer` the admin sidebar points at. |
 | `agent/mcp_server.py` | Two board operations served by an MCP server, and an agent that reaches them. |
+| `agent/answers_server.py` | One-click answers about an event: one per reader, and one shared by a team. |
 | `board/admin.py` | An ordinary `ModelAdmin`; the agent drives admin's own DOM. |
 | `demo/demo_login.py` | A demo-only one-click sign-in, so no password is typed anywhere. |
 | `agent/delegation.py` | The planner sub-agent, and the capability both agent mounts delegate to it with. |
@@ -55,6 +56,8 @@ ASGI is not optional — the agent endpoint streams.
 | `POST /admin-agent/` | The admin's own AG-UI endpoint: session principal, CSRF on. |
 | `POST /mcp-agent/` | An AG-UI endpoint whose tools come from an MCP server, not the specs. |
 | `GET /mcp-agent/tools/` | Its label catalog, read off the server's registrations. |
+| `GET`, `POST /answers/answers/explain-event/` | The reader's own answer about one of their events; read tools only. |
+| `GET`, `POST /answers/team/answers/event-brief/` | One shared brief per event and version, for the owner's organisation; its own mount, no tools. |
 | `GET /demo-login/` | Demo only, DEBUG only: signs the seeded user in. |
 
 ## One declaration, two transports

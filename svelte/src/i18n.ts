@@ -82,6 +82,14 @@ export const CHAT: Partial<UiStrings> = {
   toolGroupWaiting: "{count} offen",
   toolGroupFailed: "{count} fehlgeschlagen",
   toolGroupDeclined: "{count} abgelehnt",
+  // A tool card's arguments and result, drawn as a list with a raw JSON toggle.
+  toolPayloadViewRaw: "Rohdaten anzeigen",
+  toolPayloadHideRaw: "Rohdaten ausblenden",
+  toolPayloadYes: "Ja",
+  toolPayloadNo: "Nein",
+  toolPayloadEmpty: "Keine",
+  toolPayloadItems: "Einträge ({count})",
+  toolPayloadFields: "Felder ({count})",
   // The planner sub-agent's row, on a run that delegates to it.
   subAgentWorking: "Arbeitet...",
   subAgentDelegatedTo: "An {agent} übergeben",
