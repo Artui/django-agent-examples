@@ -19,6 +19,7 @@ from mcp.client.auth.utils import (
 )
 from mcp.shared.auth import OAuthClientInformationFull, OAuthClientMetadata, OAuthMetadata
 from mcp.shared.auth import OAuthToken as OAuthTokenResponse
+from mcp.shared.auth_utils import check_resource_allowed, resource_url_from_server_url
 
 from connectors.oauth_credential import OAuthCredential
 
@@ -49,7 +50,7 @@ class Discovery:
 
 
 async def discover(client: httpx2.AsyncClient, server_url: str) -> Discovery:
-    """Protected-resource metadata (RFC 9728) from the 401, then the server's (RFC 8414)."""
+    """RFC 9728 resource metadata (else the 2025-03-26 origin fallback), then RFC 8414."""
     probe = await client.post(
         server_url,
         json=_INITIALIZE,
@@ -66,17 +67,19 @@ async def discover(client: httpx2.AsyncClient, server_url: str) -> Discovery:
         )
         if prm is not None:
             break
-    if prm is None:
-        raise OAuthDiscoveryError("The server publishes no protected-resource metadata.")
-    issuer = str(prm.authorization_servers[0])
+    resource, issuer = resource_url_from_server_url(server_url), None
+    if prm is not None:
+        resource, issuer = str(prm.resource), str(prm.authorization_servers[0])
+        if not check_resource_allowed(server_url, resource):
+            raise OAuthDiscoveryError("The server's metadata names another resource.")
+        if scope is None and prm.scopes_supported:
+            scope = " ".join(prm.scopes_supported)
     for url in build_oauth_authorization_server_metadata_discovery_urls(issuer, server_url):
         found, metadata = await handle_auth_metadata_response(
             await client.send(create_oauth_metadata_request(url))
         )
         if found and metadata is not None:
-            if scope is None and prm.scopes_supported:
-                scope = " ".join(prm.scopes_supported)
-            return Discovery(resource=str(prm.resource), metadata=metadata, scope=scope)
+            return Discovery(resource=resource, metadata=metadata, scope=scope)
     raise OAuthDiscoveryError("The authorization server publishes no metadata.")
 
 
