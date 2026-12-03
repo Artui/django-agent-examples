@@ -10,6 +10,7 @@ import pytest
 from cryptography.fernet import Fernet
 from django.contrib.auth import get_user_model
 from django.core.management import call_command
+from django.db import IntegrityError
 from django.test import RequestFactory
 
 from board.models import Membership, Organisation
@@ -191,6 +192,50 @@ def test_a_refused_grant_signs_out(seeded: None, endpoint: Any) -> None:
     assert not ConnectorCredential.objects.exists()
 
 
+@pytest.mark.parametrize("code", ["invalid_grant", "invalid_client"])
+def test_a_refused_refresh_spares_a_sign_in_made_meanwhile(
+    seeded: None, monkeypatch: Any, code: str
+) -> None:
+    connector = _connector()
+    store = FernetCredentialStore()
+    asyncio.run(store.save(connector, _user("demo"), _expired()))
+    again = seal({"kind": "bearer", "token": "signed-in-again"})
+
+    async def refused(request: httpx2.Request) -> httpx2.Response:
+        await ConnectorCredential.objects.aupdate(ciphertext=again)
+        return httpx2.Response(400, json={"error": code})
+
+    monkeypatch.setattr(
+        store_module,
+        "connector_http_client",
+        lambda policy: httpx2.AsyncClient(transport=httpx2.MockTransport(refused)),
+    )
+    monkeypatch.setattr(store_module, "WINNER_POLLS", 0)
+
+    asyncio.run(store.get(connector, _user("demo")))
+
+    assert ConnectorCredential.objects.get().ciphertext == again
+
+
+def test_a_save_that_loses_the_insert_race_overwrites_the_winner(
+    seeded: None, monkeypatch: Any
+) -> None:
+    connector = _connector()
+    user = _user("demo")
+
+    async def collide(**kwargs: Any) -> Any:
+        """The other save inserts between this one's lookup and its insert."""
+        winner = seal({"kind": "bearer", "token": "first"})
+        await ConnectorCredential.objects.acreate(connector=connector, user=user, ciphertext=winner)
+        raise IntegrityError("connector_credential_one_per_user")
+
+    monkeypatch.setattr(ConnectorCredential.objects, "aupdate_or_create", collide)
+
+    asyncio.run(FernetCredentialStore().save(connector, user, "second"))
+
+    assert asyncio.run(FernetCredentialStore().get(connector, user)) == "second"
+
+
 async def _demo() -> Any:
     return await get_user_model().objects.aget(username="demo")
 
@@ -233,3 +278,9 @@ def test_another_organisation_sees_nothing(seeded: None) -> None:
     Membership.objects.create(user=outsider, organisation=Organisation.objects.create(name="X"))
 
     assert list(OrganisationConnectorPolicy().visible(_request("outsider"))) == []
+
+
+def test_an_admin_may_not_write_another_organisations_connector(seeded: None) -> None:
+    elsewhere = Connector(organisation=Organisation.objects.create(name="X"))
+
+    assert not OrganisationConnectorPolicy().can_write(_request("demo"), elsewhere)

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import time
 from typing import Any
 from urllib.parse import parse_qs, urlsplit
 
@@ -101,14 +102,8 @@ def test_metadata_naming_another_issuer_is_refused() -> None:
         _discover(routes)
 
 
-@pytest.mark.django_db(transaction=True)
-def test_an_authorize_endpoint_with_a_query_keeps_it(monkeypatch: Any, settings: Any) -> None:
-    settings.CONNECTOR_FERNET_KEYS = [Fernet.generate_key().decode()]
+def _begin(monkeypatch: Any, metadata: dict[str, Any], session: SessionStore) -> str:
     call_command("seed_board", verbosity=0)
-    metadata = {
-        **_metadata("https://notes.example"),
-        "authorization_endpoint": "https://notes.example/authorize?tenant=t1",
-    }
     routes = {
         "https://notes.example/.well-known/oauth-protected-resource/mcp": {
             "resource": SERVER,
@@ -135,10 +130,36 @@ def test_an_authorize_endpoint_with_a_query_keeps_it(monkeypatch: Any, settings:
     )
     request = RequestFactory().get(f"/agent/connectors/{connector.pk}/authorize/")
     request.user = get_user_model().objects.get(username="demo")
-    request.session = SessionStore()
+    request.session = session
+    return asyncio.run(oauth_flow.McpOAuthFlow().begin(request, connector))
 
-    url = asyncio.run(oauth_flow.McpOAuthFlow().begin(request, connector))
+
+@pytest.mark.django_db(transaction=True)
+def test_an_authorize_endpoint_with_a_query_keeps_it(monkeypatch: Any, settings: Any) -> None:
+    settings.CONNECTOR_FERNET_KEYS = [Fernet.generate_key().decode()]
+    metadata = {
+        **_metadata("https://notes.example"),
+        "authorization_endpoint": "https://notes.example/authorize?tenant=t1",
+    }
+
+    url = _begin(monkeypatch, metadata, SessionStore())
 
     query = parse_qs(urlsplit(url).query)
     assert url.startswith("https://notes.example/authorize?tenant=t1&")
     assert query["tenant"] == ["t1"] and query["client_id"] == ["c1"]
+
+
+@pytest.mark.django_db(transaction=True)
+def test_a_new_sign_in_drops_the_stale_pending_ones(monkeypatch: Any, settings: Any) -> None:
+    settings.CONNECTOR_FERNET_KEYS = [Fernet.generate_key().decode()]
+    session = SessionStore()
+    now = time.time()
+    session[oauth_flow.SESSION_KEY] = {
+        "stale": {"at": now - oauth_flow.PENDING_SECONDS - 1},
+        "recent": {"at": now - oauth_flow.PENDING_SECONDS + 60},
+    }
+
+    url = _begin(monkeypatch, _metadata("https://notes.example"), session)
+
+    state = parse_qs(urlsplit(url).query)["state"][0]
+    assert set(session[oauth_flow.SESSION_KEY]) == {"recent", state}
