@@ -222,6 +222,7 @@ def test_a_save_that_loses_the_insert_race_overwrites_the_winner(
 ) -> None:
     connector = _connector()
     user = _user("demo")
+    asyncio.run(FernetCredentialStore().save(connector, _user("member"), "theirs"))
 
     async def collide(**kwargs: Any) -> Any:
         """The other save inserts between this one's lookup and its insert."""
@@ -234,6 +235,7 @@ def test_a_save_that_loses_the_insert_race_overwrites_the_winner(
     asyncio.run(FernetCredentialStore().save(connector, user, "second"))
 
     assert asyncio.run(FernetCredentialStore().get(connector, user)) == "second"
+    assert asyncio.run(FernetCredentialStore().get(connector, _user("member"))) == "theirs"
 
 
 async def _demo() -> Any:
