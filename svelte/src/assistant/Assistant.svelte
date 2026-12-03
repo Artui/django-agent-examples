@@ -97,6 +97,7 @@
       chat.setAttribute("data-transcribe-url", `${BASE}transcribe/`);
       chat.setAttribute("data-skill-editor-url", "/agent/skills/editor/");
       chat.setAttribute("data-skill-editor-button", "");
+      chat.setAttribute("data-connectors-url", `${BASE}connectors/`);
       // A run outlives the page, so following a child link mid-answer keeps the turn.
       chat.setAttribute("data-detach-runs", "");
     }

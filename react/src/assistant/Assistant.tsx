@@ -104,6 +104,9 @@ export function Assistant(props: AssistantProps) {
     // the / palette. What a caller may write is the server's policy, not the page's.
     chat.setAttribute("data-skill-editor-url", "/agent/skills/editor/");
     chat.setAttribute("data-skill-editor-button", "");
+    // Connectors: remote MCP servers in the header's More menu, the caller's own and the
+    // organisation's. Sign-in opens a popup, which the server's callback answers.
+    chat.setAttribute("data-connectors-url", "/agent/connectors/");
     chat.setAttribute("data-threads-url", "/agent/threads/");
     // The clip in the composer. Without this attribute the endpoint is still
     // mounted and the button is not built at all, so uploads are opt-in per host

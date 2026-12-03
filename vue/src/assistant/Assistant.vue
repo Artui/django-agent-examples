@@ -195,6 +195,7 @@ onBeforeUnmount(() => {
       :data-skills-url="BASE === '/agent/' ? '/agent/skills/' : undefined"
       :data-skill-editor-url="BASE === '/agent/' ? '/agent/skills/editor/' : undefined"
       :data-skill-editor-button="BASE === '/agent/' ? '' : undefined"
+      :data-connectors-url="BASE === '/agent/' ? '/agent/connectors/' : undefined"
       :data-threads-url="`${BASE}threads/`"
       :data-thread-status="AGENT === 'mcp' ? 'poll' : undefined"
       :data-detach-runs="BASE === '/agent/' ? '' : undefined"
