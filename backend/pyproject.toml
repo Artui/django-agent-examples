@@ -314,7 +314,27 @@ dependencies = [
     # Raised to the transport that serves an answer card: `AnswersServer` and
     # `AnswerSkill`, whose shared skills give one run per subject to every
     # reader. `agent/answers_server.py` mounts one.
-    "django-ag-ui[specs,harness,mcp]>=0.95.0",
+    #
+    # [connectors] brings the remote MCP client a connector runs through:
+    # `connectors/` mounts the user- and team-managed servers on the SPA agent.
+    "django-ag-ui[specs,harness,mcp,connectors]>=0.95.0",
+    # Declared because `connectors/` imports each directly; all four arrive under
+    # the [connectors] extra above, which is rule 1's case.
+    #
+    # The MCP SDK: `connectors/oauth_client.py` discovers, registers and builds
+    # PKCE with its auth helpers, and `connectors/oauth_mcp_server.py` serves the
+    # OAuth-protected notes server on its `MCPServer`. The floor is the release
+    # the connector client (fastmcp's) requires, so no resolve goes below it.
+    "mcp>=2.3.0,<3",
+    # The HTTP client a connector's guarded transport speaks, and what a credential
+    # is (`httpx2.Auth`). The floor is the MCP SDK's.
+    "httpx2>=2.10.0",
+    # Fernet and MultiFernet seal every stored credential and client secret, with
+    # key rotation. The floor is the first with wheels this Python installs.
+    "cryptography>=44.0",
+    # The notes server's consent page is a Starlette route. The floor is the
+    # connector client's.
+    "starlette>=1.0.1",
     # Declared because `agent/delegation.py` imports `SubAgent` and `SubAgents`
     # from it directly: the planner sub-agent both agent mounts delegate to is a
     # pydantic-ai-harness capability, which django-ag-ui's `SubAgentObserver`

@@ -81,6 +81,38 @@ say *import these events*. The file uploads out of band, the agent reads it
 server-side, and each row it finds asks before it is written — so that one sentence
 also shows what a batch of gated writes looks like.
 
+## Connectors
+
+The header's **More** menu has a **Connectors** panel on the board mount of every
+app. It connects remote MCP servers over OAuth: discovery, dynamic client
+registration and PKCE, against any server that follows the MCP authorization spec.
+`backend/connectors/` is the consumer side of django-spec-agents' connectors: the
+model, the policy, a Fernet credential store that refreshes tokens, and the sign-in
+flow.
+
+- **Who connects what.** A member's connectors are their own. An admin's are the
+  team's: members see them read-only, sign in to each as themselves, and every call
+  to a team connector's tools asks first. An admin can tick **One credential for
+  everyone**, connect it once, and every member uses that sign-in.
+- **Something to connect to.** A third terminal serves an OAuth-protected MCP server
+  with three note tools on loopback, which `DEBUG` lets a connector reach:
+
+  ```bash
+  cd backend && uv run python manage.py run_oauth_mcp
+  ```
+
+  Add a connector at `http://127.0.0.1:8765/mcp`, press **Save and connect**, and
+  allow access in the popup.
+- **The popup signs in as the session, not the token.** It cannot carry the app's
+  `Authorization` header, so the authorize and callback routes fall back to the
+  Django session. Visit <http://localhost:8000/demo-login/> first, or
+  `/demo-login/?as=member` when the app runs with the member's `VITE_DEMO_TOKEN`.
+  If the two differ, the sign-in is saved for the session's user, and the panel
+  keeps asking.
+- **Keys.** Credentials are sealed with `CONNECTOR_FERNET_KEYS` (comma-separated,
+  newest first). Under `DEBUG` one is derived from `SECRET_KEY`. Without `DEBUG` there
+  is none, and storing or reading a credential fails until it is set.
+
 ## What the gallery demonstrates
 
 | Interaction | How |
@@ -104,6 +136,7 @@ also shows what a batch of gated writes looks like.
 | Dictate instead of typing | `transcription_backend=` and the composer's `data-transcribe-url` |
 | Narrow a read, and recover from narrowing the wrong thing | a `fields` shape on the list spec, and the retry the transport sends back |
 | Hand a question to a sub-agent, and show it working | `SubAgents` wrapped in `SubAgentObserver`, on the board and admin mounts |
+| Connect a remote MCP server over OAuth, for yourself or the team | `ConnectorMount` and the component's `data-connectors-url` ([Connectors](#connectors)) |
 
 All four apps implement the first nine, and every one of them has been driven
 agent-side in a browser rather than only compiled. The admin surface adds two more

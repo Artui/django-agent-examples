@@ -8,6 +8,7 @@ hook that establishes who is acting.
 from __future__ import annotations
 
 from django_ag_ui import AGUIServer, SkillRegistry, build_ag_ui_config
+from django_ag_ui.connectors import ConnectorMount
 from django_spec_agents import (
     ApprovalReviewerConfig,
     ReviewedApprovals,
@@ -24,13 +25,16 @@ from django_spec_agents.contrib.store.default_step_store import DefaultStepStore
 from django_spec_agents.policy.audit.logging_audit_logger import LoggingAuditLogger
 from django_spec_agents.spec_tools import SpecToolset
 
-from agent.auth import token_user
+from agent.auth import token_or_sign_in_session_user
 from agent.child_sessions import child_sessions, drain, inbound_queue, run_store, runner
 from agent.delegation import delegation
 from agent.model import build_demo_model, build_reviewer_model
 from agent.tools import registry as tool_registry
 from agent.transcribe import ScriptedTranscriptionBackend
 from board.models import Routine, Skill
+from connectors.models import Connector
+from connectors.oauth_flow import McpOAuthFlow
+from connectors.store import FernetCredentialStore
 from board.specs import descriptions as spec_descriptions
 from board.specs import registry as spec_registry
 
@@ -129,6 +133,16 @@ agent = AGUIServer(
     # routines on this mount, and each firing's thread names its routine in `threads/`.
     # The model, its policy and its queue are `board/`; `make routines` fires them.
     routine_model=Routine,
+    # Connectors: remote MCP servers a member adds for themself and an admin for the
+    # whole organisation, with the panel's editor, the read-only list members see,
+    # and sign-in over OAuth. The model, the policy, the Fernet store and the flow
+    # are `connectors/`; `manage.py run_oauth_mcp` serves a server to connect to.
+    connectors=ConnectorMount(
+        policy=Connector.connector_policy(),
+        store=FernetCredentialStore(),
+        flow=McpOAuthFlow(),
+    ),
+    connector_editor=True,
     # Scoped, because the admin mount keeps its conversations in the same table
     # for the same person: unscoped, each drawer listed the other's threads, and
     # opening one continued it under the wrong agent. See `admin_server.py`.
@@ -197,7 +211,11 @@ agent = AGUIServer(
     # Token in a header, so no ambient cookie authority is involved and CSRF
     # does not apply. A cookie-authenticated deployment must instead pass
     # `csrf_exempt=False` and send the CSRF token from the client.
-    get_user=token_user,
+    #
+    # A connector's sign-in popup and its OAuth callback are browser navigations,
+    # which carry no header: on those two GET routes alone the session's user
+    # stands in (`/demo-login/?as=` gives one). Every write still needs the token.
+    get_user=token_or_sign_in_session_user,
     # Stated, because the skill and routines editors read an unstated value as `False`;
     # every other endpoint already resolved `None` to `True`.
     csrf_exempt=True,

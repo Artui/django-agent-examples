@@ -52,6 +52,10 @@ INSTALLED_APPS = [
     "django_tasks_db",
     "django_spec_tasks",
     "board",
+    # User- and team-managed remote MCP servers on the SPA agent: the model, its
+    # policy, a Fernet credential store and the OAuth flow, all of which the
+    # libraries leave to the host.
+    "connectors",
 ]
 
 MIDDLEWARE = [
@@ -141,3 +145,15 @@ REST_FRAMEWORK = {
 # it, when there is only ever one model:
 #
 #     DJANGO_AG_UI = {"MODEL": "anthropic:claude-sonnet-4.6"}
+
+# Connectors. The keys that seal every stored credential, newest first, so a new
+# key can be added in front and the old one dropped once rows are rewritten. With
+# none set, DEBUG derives one from SECRET_KEY; otherwise sealing a credential fails.
+CONNECTOR_FERNET_KEYS = [
+    key for key in os.environ.get("CONNECTOR_FERNET_KEYS", "").split(",") if key
+]
+# A token this close to expiry is refreshed before a run connects with it.
+CONNECTOR_REFRESH_LEEWAY_SECONDS = 60
+# Development only: lets a connector point at http://127.0.0.1, where
+# `manage.py run_oauth_mcp` serves an OAuth-protected MCP server to sign in to.
+CONNECTORS_ALLOW_LOOPBACK = DEBUG and os.environ.get("CONNECTORS_ALLOW_LOOPBACK", "1") == "1"
