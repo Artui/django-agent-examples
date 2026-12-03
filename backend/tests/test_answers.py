@@ -366,4 +366,4 @@ async def _runs() -> int:
 def test_the_two_answers_mounts_reverse_under_their_own_namespaces() -> None:
     from django.core.checks import run_checks
 
-    assert [m.id for m in run_checks() if m.id == "urls.W005"] == []
+    assert [m.id for m in run_checks(tags=["urls"]) if m.id == "urls.W005"] == []
