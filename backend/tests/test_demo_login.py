@@ -87,6 +87,24 @@ def test_the_view_is_off_without_debug() -> None:
     assert response.status_code == 404
 
 
+@pytest.mark.django_db
+def test_as_names_a_seeded_member() -> None:
+    member, _ = get_user_model().objects.get_or_create(username="member")
+    request, response = _sign_in(**{"as": "member"})
+
+    assert response.status_code == 302
+    assert request.session[SESSION_KEY] == str(member.pk)
+
+
+@pytest.mark.django_db
+def test_as_refuses_anyone_else() -> None:
+    get_user_model().objects.get_or_create(username="root")
+    request, response = _sign_in(**{"as": "root"})
+
+    assert response.status_code == 404
+    assert SESSION_KEY not in request.session
+
+
 def _sign_in(**query: str) -> tuple[HttpRequest, HttpResponse]:
     """Call the view the way the demo runs it: DEBUG on, autologin on."""
     get_user_model().objects.get_or_create(username="demo")

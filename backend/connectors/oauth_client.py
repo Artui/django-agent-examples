@@ -3,7 +3,7 @@ from __future__ import annotations
 import base64
 import time
 from dataclasses import dataclass
-from urllib.parse import quote
+from urllib.parse import quote, urlsplit
 
 import httpx2
 from mcp.client.auth.utils import (
@@ -79,6 +79,9 @@ async def discover(client: httpx2.AsyncClient, server_url: str) -> Discovery:
             await client.send(create_oauth_metadata_request(url))
         )
         if found and metadata is not None:
+            expected = issuer or _origin(server_url)
+            if str(metadata.issuer).rstrip("/") != expected.rstrip("/"):
+                raise OAuthDiscoveryError("The authorization server's metadata names another.")
             return Discovery(resource=resource, metadata=metadata, scope=scope)
     raise OAuthDiscoveryError("The authorization server publishes no metadata.")
 
@@ -184,6 +187,11 @@ async def revoke(client: httpx2.AsyncClient, credential: OAuthCredential) -> Non
     if credential.client_secret:
         data["client_secret"] = credential.client_secret
     await client.post(credential.revocation_endpoint, data=data)
+
+
+def _origin(url: str) -> str:
+    parts = urlsplit(url)
+    return f"{parts.scheme}://{parts.netloc}"
 
 
 def _auth_method(metadata: OAuthMetadata) -> str:

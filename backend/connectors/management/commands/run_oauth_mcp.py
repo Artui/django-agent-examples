@@ -13,7 +13,7 @@ class Command(BaseCommand):
 
     def add_arguments(self, parser: Any) -> None:
         parser.add_argument("--port", type=int, default=8765)
-        parser.add_argument("--access-ttl", type=int, default=30)
+        parser.add_argument("--access-ttl", type=int, default=120)
 
     def handle(self, *args: Any, port: int, access_ttl: int, **options: Any) -> None:
         origin = f"http://127.0.0.1:{port}"

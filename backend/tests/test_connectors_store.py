@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 import time
 from typing import Any
+from urllib.parse import parse_qsl
 
 import httpx2
 import pytest
@@ -56,26 +57,33 @@ def _expired(refresh_token: str = "r0") -> OAuthCredential:
 
 
 class RotatingTokenEndpoint:
-    """A token endpoint whose refresh tokens are single use; `delays[n]` holds the n-th answer."""
+    """A token endpoint; refresh tokens are single use unless `rotate` is off, and then it
+    sends no new one. `delays[n]` holds the n-th answer."""
 
     def __init__(self, delays: tuple[float, ...] = ()) -> None:
         self.delays = delays
         self.calls = 0
         self.valid = {"r0"}
+        self.rotate = True
+        self.forms: list[dict[str, str]] = []
 
     async def handle(self, request: httpx2.Request) -> httpx2.Response:
         index = self.calls
         self.calls += 1
-        form = dict(item.split("=") for item in request.content.decode().split("&"))
+        form = dict(parse_qsl(request.content.decode()))
+        self.forms.append(form)
         used = form["refresh_token"]
         fresh = used in self.valid
-        self.valid.discard(used)
+        if self.rotate:
+            self.valid.discard(used)
         await asyncio.sleep(self.delays[index] if index < len(self.delays) else 0)
         if not fresh:
             return httpx2.Response(400, json={"error": "invalid_grant"})
-        self.valid.add(f"r{index + 1}")
-        body = {"access_token": f"a{index + 1}", "refresh_token": f"r{index + 1}"}
-        return httpx2.Response(200, json={**body, "token_type": "bearer", "expires_in": 3600})
+        body = {"access_token": f"a{index + 1}", "token_type": "bearer", "expires_in": 3600}
+        if self.rotate:
+            self.valid.add(f"r{index + 1}")
+            body["refresh_token"] = f"r{index + 1}"
+        return httpx2.Response(200, json=body)
 
 
 @pytest.fixture
@@ -151,6 +159,27 @@ def test_two_runs_refreshing_at_once_keep_the_winners_token(
 
     assert asyncio.run(both()) == ["a1", "a1"]
     assert ConnectorCredential.objects.count() == 1
+
+
+@pytest.mark.parametrize("delays", [(0, 0), (0.3, 0)], ids=["winner-first", "loser-first"])
+def test_when_both_refreshes_succeed_both_runs_use_the_kept_token(
+    seeded: None, endpoint: Any, delays: tuple[float, ...]
+) -> None:
+    endpoint.delays, endpoint.rotate = delays, False
+    connector = _connector()
+    store = FernetCredentialStore()
+    asyncio.run(store.save(connector, _user("demo"), _expired()))
+
+    async def both() -> list[Any]:
+        user = await _demo()
+        return await asyncio.gather(store.get(connector, user), store.get(connector, user))
+
+    got = asyncio.run(both())
+    kept = unseal(ConnectorCredential.objects.get().ciphertext)
+    assert endpoint.calls == 2
+    assert got == [kept["access_token"], kept["access_token"]]
+    assert kept["refresh_token"] == "r0"
+    assert {form["resource"] for form in endpoint.forms} == {"https://mcp.example/mcp"}
 
 
 def test_a_refused_grant_signs_out(seeded: None, endpoint: Any) -> None:

@@ -5,12 +5,13 @@ import logging
 from datetime import UTC, datetime
 from typing import Any
 
+import httpx2
 from django.conf import settings
 from django.db import IntegrityError
 from django_spec_agents.connectors import Credential, connector_http_client
 
 from connectors.fernet import seal, unseal
-from connectors.models import Connector, ConnectorCredential
+from connectors.models import Connector, ConnectorClient, ConnectorCredential
 from connectors.oauth_client import OAuthGrantError, refresh, revoke
 from connectors.oauth_credential import OAuthCredential
 
@@ -57,11 +58,13 @@ class FernetCredentialStore:
         if row is not None:
             await _revoke_upstream(connector, row)
             await ConnectorCredential.objects.filter(pk=row.pk).adelete()
+        await _forget_clients(connector)
 
     async def revoke_all(self, connector: Connector) -> None:
         async for row in ConnectorCredential.objects.filter(connector=connector):
             await _revoke_upstream(connector, row)
         await ConnectorCredential.objects.filter(connector=connector).adelete()
+        await _forget_clients(connector)
 
     async def _refreshed(
         self, connector: Connector, row: ConnectorCredential, credential: OAuthCredential
@@ -70,9 +73,18 @@ class FernetCredentialStore:
         try:
             fresh = await refresh(client, credential)
         except OAuthGrantError as error:
-            if error.code != "invalid_grant":
-                raise
-            return await self._lost_grant(row)
+            if error.code == "invalid_grant":
+                return await self._lost_grant(row)
+            logger.warning("Connector %s: refresh refused (%s).", connector.pk, error.code)
+            if error.code == "invalid_client":
+                await _forget_clients(connector)
+                await ConnectorCredential.objects.filter(
+                    pk=row.pk, ciphertext=row.ciphertext
+                ).adelete()
+            return None
+        except httpx2.HTTPError:
+            logger.warning("Connector %s: token endpoint unreachable.", connector.pk)
+            return None
         payload = fresh.to_payload()
         swapped = await ConnectorCredential.objects.filter(
             pk=row.pk, ciphertext=row.ciphertext
@@ -115,6 +127,11 @@ async def _revoke_upstream(connector: Connector, row: ConnectorCredential) -> No
         await revoke(client, OAuthCredential.from_payload(payload))
     except Exception:
         logger.warning("Connector %s: upstream revocation failed.", connector.pk, exc_info=True)
+
+
+async def _forget_clients(connector: Connector) -> None:
+    """A sign-out or a refused client registers anew next time: a restarted server forgets it."""
+    await ConnectorClient.objects.filter(connector=connector).adelete()
 
 
 def _user_id(user: Any) -> Any:

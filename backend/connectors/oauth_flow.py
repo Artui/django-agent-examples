@@ -63,7 +63,8 @@ class McpOAuthFlow:
         }
         if discovery.scope:
             query["scope"] = discovery.scope
-        return f"{metadata.authorization_endpoint}?{urlencode(query)}"
+        endpoint = str(metadata.authorization_endpoint)
+        return f"{endpoint}{'&' if '?' in endpoint else '?'}{urlencode(query)}"
 
     async def complete(self, request: HttpRequest, connector: Connector) -> OAuthCredential:
         if request.method != "GET":

@@ -148,7 +148,7 @@ REST_FRAMEWORK = {
 
 # Connectors. The keys that seal every stored credential, newest first, so a new
 # key can be added in front and the old one dropped once rows are rewritten. With
-# none set, DEBUG derives one from SECRET_KEY; anything else refuses to start.
+# none set, DEBUG derives one from SECRET_KEY; otherwise sealing a credential fails.
 CONNECTOR_FERNET_KEYS = [
     key for key in os.environ.get("CONNECTOR_FERNET_KEYS", "").split(",") if key
 ]
