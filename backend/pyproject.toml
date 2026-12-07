@@ -317,7 +317,13 @@ dependencies = [
     #
     # [connectors] brings the remote MCP client a connector runs through:
     # `connectors/` mounts the user- and team-managed servers on the SPA agent.
-    "django-ag-ui[specs,harness,mcp,connectors]>=0.95.0",
+    #
+    # Raised to the transport that shows a connector tool's MCP Apps view behind
+    # `ConnectorMount(views=True)`: `mcp-apps/` reads the approved view through the
+    # connector as the caller, and the activity is stamped with the connector the
+    # component names above the frame. The same release closes the HTTP client
+    # each view load and each editor listing connects with.
+    "django-ag-ui[specs,harness,mcp,connectors]>=0.97.0",
     # Declared because `connectors/` imports each directly; all four arrive under
     # the [connectors] extra above, which is rule 1's case.
     #
@@ -471,8 +477,11 @@ dependencies = [
     # Raised to the runtime that names the tool a row's link points at, with the
     # row's values as its arguments; `tests/test_spec_portability.py` holds it.
     #
-    # Raised to the runtime django-ag-ui 0.95.0 requires.
-    "django-spec-agents>=0.33.0",
+    # Raised to the runtime the transport requires: an approved tool records its
+    # view (`view_uri`), a tool whose server repoints its view keeps answering with
+    # the view withheld, and `read_view` reads only the approved one, within the
+    # view size and time limits, on a client it closes.
+    "django-spec-agents>=0.35.0",
     # The spec kernel, declared because both spec sets are written in it:
     # `board/specs.py` with DRF in its seats, and `agent/mcp_server.py` with the
     # kernel's own validator, presenters and permission checks, over the same
@@ -738,7 +747,14 @@ dependencies = [
     #     with no setting; the connectors panel's team rows draw only with a
     #     connectors URL, which this project leaves unset, so the surface owes no
     #     host wiring.
-    "django-admin-agent>=0.66.0",
+    #   - A release that re-vendored, so the frontends' ranges moved with it: the
+    #     component that draws a connector's MCP Apps view behind a sandbox proxy.
+    #     This project gives the admin no proxy and mounts no connectors there,
+    #     so its sidebar owes no host wiring. The frontends owe two opt-ins: a
+    #     `sandboxProxyUrl` on another origin, which `demo/sandbox_proxy.py` serves
+    #     from this package's vendored copy of the page, and the Svelte app's
+    #     strings for the new view and review rows.
+    "django-admin-agent>=0.67.0",
     # Declared because `agent/tools.py` and `agent/scripted.py` import it
     # directly: `RunContext` and `ToolReturn` for the server-side tools, and
     # `FunctionModel` plus the message parts for the scripted stand-in. It arrives

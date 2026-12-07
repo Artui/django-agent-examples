@@ -69,7 +69,8 @@ HELP = (
     " is the one that draws)\n"
     "- attach `samples/week.csv` and say *import these events*\n"
     "- *ask the planner when Friday is free* (a sub-agent answers it)\n"
-    "- *ask the MCP agent what is on the board* (a child session on another agent)"
+    "- *ask the MCP agent what is on the board* (a child session on another agent)\n"
+    "- *show the facilities rooms* (a connector's view, once `run_rooms_mcp` is connected)"
 )
 
 WEEKDAYS = ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")
@@ -226,6 +227,9 @@ def _respond(turn: Turn, available: set[str]) -> list[Any]:
 
     if _MCP_AGENT.search(text):
         return _child_session_script(turn, available)
+    # Before every verb below: "show the facilities rooms" holds "show" and "room".
+    if _FACILITIES.search(text):
+        return _facilities_script(turn, available)
     # Before every verb below: "ask the planner to find a free hour" holds
     # "find", which the scroll branch would otherwise take.
     if _PLANNER.search(text):
@@ -268,6 +272,24 @@ def _respond(turn: Turn, available: set[str]) -> list[Any]:
     if re.search(r"\b(what|which|list|how many|summar|overview|busy)\b", text):
         return _overview_script(turn, available)
     return [HELP]
+
+
+def _facilities_script(turn: Turn, available: set[str]) -> list[Any]:
+    """The facilities connector's tool, offered as `<prefix>__show_rooms` once approved."""
+    tool = next((name for name in sorted(available) if name.endswith("__show_rooms")), None)
+    if tool is None:
+        return [
+            "No facilities connector offers `show_rooms` to this run. Add one under More, "
+            "Connectors, at http://127.0.0.1:8766/mcp/, connect it and allow the tool."
+        ]
+    if turn.round == 0:
+        return [_call(tool, {})]
+    if turn.last_outcome != "success":
+        return [f"The facilities server did not answer: {turn.last}"]
+    rooms = turn.last.get("rooms") if isinstance(turn.last, dict) else None
+    if not rooms:
+        return [f"The facilities server answered: {turn.last}"]
+    return ["Facilities lists " + _join([str(room.get("name")) for room in rooms]) + "."]
 
 
 def _view_script(turn: Turn, available: set[str]) -> list[Any]:
@@ -962,6 +984,7 @@ def _titles(content: Any) -> list[str]:
 
 _PLANNER = re.compile(r"\bplanner\b")
 _MCP_AGENT = re.compile(r"\bmcp agent\b")
+_FACILITIES = re.compile(r"\bfacilities\b")
 _REPORT = re.compile(r"^<task_output[^>]*>\n?(.*?)\n?</task_output>", re.DOTALL)
 
 

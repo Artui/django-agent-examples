@@ -15,9 +15,10 @@
 
 import type { PageMap, RouteMap, UiStrings } from "@artooi/agents-web-components";
 import { defineChat } from "@artooi/agents-web-components/chat";
+import { registerMcpApps, type McpAppsHost } from "@artooi/agents-web-components/mcp-apps";
 import { useEffect, useRef } from "react";
 import { useLocation } from "react-router-dom";
-import { authHeaders } from "../api";
+import { SANDBOX_PROXY_URL, authHeaders } from "../api";
 
 export interface AssistantProps {
   /** The board's addressable surface, recomputed per tool round. */
@@ -147,6 +148,11 @@ export function Assistant(props: AssistantProps) {
     chat.askUser = true;
 
     chat.headers = authHeaders();
+    // A connector's tool can carry a view; it is read through this mount's route.
+    registerMcpApps(chat as unknown as McpAppsHost, {
+      url: "/agent/mcp-apps/",
+      sandboxProxyUrl: SANDBOX_PROXY_URL,
+    });
     chat.getPageMap = () => latest.current.getPageMap();
     // A skill whose prompt carries `{day}` is filled from here. An absent value
     // is not an error: the component blocks the send and names what is missing,

@@ -279,6 +279,12 @@ export const CHAT: Partial<UiStrings> = {
   approvalAlwaysAllowFailed:
     "„{tool} immer erlauben“ wurde nicht gespeichert, also wird beim nächsten Mal wieder gefragt.",
   connectorViewWithheld: "Die App-Ansicht dieses Connectors wird hier nicht gezeigt.",
+  connectorViewProvenance: "Ansicht von {name} ({host}), dein Connector",
+  connectorViewProvenanceShared: "Ansicht von {name} ({host}), ein geteilter Connector",
+  connectorViewRefusedDomains:
+    "Diese Ansicht wollte sich mit {domains} verbinden; das ist hier nicht erlaubt.",
+  connectorViewSignIn: "Verbinde {name}, um diese Ansicht zu sehen.",
+  connectorViewConfirmLink: "{name} ({host}) möchte eine Seite auf {linkHost} öffnen:",
   connectors: "Connectors",
   connectorAdd: "Connector hinzufügen",
   connectorNone: "Noch keine Connectors",
@@ -293,6 +299,12 @@ export const CHAT: Partial<UiStrings> = {
   connectorOff: "Aus",
   connectorConnect: "Verbinden",
   connectorReview: "Prüfen",
+  connectorViewChanged: "Ansicht geändert",
+  connectorSignInAgain: "Erneut anmelden",
+  connectorSignInAgainBody: "Melde dich erneut bei {name} an, um seine Werkzeuge zu wählen.",
+  connectorToolViewChanged: "Ansicht geändert",
+  connectorViewChangedNotice:
+    "Dieser Server zeigt für einige Werkzeuge eine neue App-Ansicht. Sie funktionieren weiter; ihre Ansichten bleiben verborgen, bis du sie freigibst.",
   connectorTurnOn: "Einschalten",
   connectorTurnOff: "Ausschalten",
   connectorRemove: "Entfernen",

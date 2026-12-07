@@ -137,10 +137,16 @@ agent = AGUIServer(
     # whole organisation, with the panel's editor, the read-only list members see,
     # and sign-in over OAuth. The model, the policy, the Fernet store and the flow
     # are `connectors/`; `manage.py run_oauth_mcp` serves a server to connect to.
+    #
+    # `views=True` shows a connector tool's MCP Apps view, read through the connector
+    # as the caller and named above its frame; `manage.py run_rooms_mcp` serves one.
+    # The apps register MCP Apps with a proxy on another origin, without which the
+    # component keeps a connector's view withheld whatever this says.
     connectors=ConnectorMount(
         policy=Connector.connector_policy(),
         store=FernetCredentialStore(),
         flow=McpOAuthFlow(),
+        views=True,
     ),
     connector_editor=True,
     # Scoped, because the admin mount keeps its conversations in the same table

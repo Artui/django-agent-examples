@@ -33,7 +33,7 @@
   import type { PageMap, RouteMap, UiStrings } from "@artooi/agents-web-components";
   import { defineChat } from "@artooi/agents-web-components/chat";
   import { registerMcpApps, type McpAppsHost } from "@artooi/agents-web-components/mcp-apps";
-  import { authHeaders } from "../api";
+  import { SANDBOX_PROXY_URL, authHeaders } from "../api";
   import { BOARD, CHAT } from "../i18n";
   import { router } from "../router.svelte";
 
@@ -118,7 +118,10 @@
     // the component renders the card, the answer returns as the tool result.
     chat.askUser = true;
     chat.headers = authHeaders();
-    registerMcpApps(chat as unknown as McpAppsHost, { url: `${BASE}mcp-apps/` });
+    registerMcpApps(chat as unknown as McpAppsHost, {
+      url: `${BASE}mcp-apps/`,
+      sandboxProxyUrl: SANDBOX_PROXY_URL,
+    });
 
     // Read lazily: per request, per run, per tool round. The props are captured by
     // reference, so the element always sees the board as it is now.

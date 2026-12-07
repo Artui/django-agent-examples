@@ -109,6 +109,24 @@ flow.
   `/demo-login/?as=member` when the app runs with the member's `VITE_DEMO_TOKEN`.
   If the two differ, the sign-in is saved for the session's user, and the panel
   keeps asking.
+- **A connector's view.** A fourth terminal serves a second MCP server, Facilities,
+  built with django-spec-mcp, whose `show_rooms` tool draws an MCP Apps view. It
+  signs in at the notes server's authorization server and checks each token there,
+  so the notes server must be running too:
+
+  ```bash
+  cd backend && uv run python manage.py run_rooms_mcp
+  ```
+
+  Add a connector at `http://127.0.0.1:8766/mcp/` (with the slash), connect, press
+  **Test**, turn `show_rooms` on and save, then say *show the facilities rooms*.
+  The call asks first; once allowed, the view draws under a line naming the
+  connector. The view is framed through `http://127.0.0.1:8000/sandbox-proxy/`, a
+  page on the backend's origin rather than the app's, which is what lets the
+  component show a third party's view at all. To see a changed view withheld,
+  restart the server with `--view-uri ui://facilities/rooms-v2`: the tool still
+  answers, its view is not drawn, and the editor's Test marks the tool View
+  changed until it is approved again.
 - **Keys.** Credentials are sealed with `CONNECTOR_FERNET_KEYS` (comma-separated,
   newest first). Under `DEBUG` one is derived from `SECRET_KEY`. Without `DEBUG` there
   is none, and storing or reading a credential fails until it is set.

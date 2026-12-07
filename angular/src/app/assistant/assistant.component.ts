@@ -28,7 +28,7 @@ import { Subscription, filter } from "rxjs";
 import type { PageMap, RouteMap, UiStrings } from "@artooi/agents-web-components";
 import { defineChat } from "@artooi/agents-web-components/chat";
 import { registerMcpApps, type McpAppsHost } from "@artooi/agents-web-components/mcp-apps";
-import { authHeaders } from "../api";
+import { SANDBOX_PROXY_URL, authHeaders } from "../api";
 
 // The MCP mount's chat, reached with `?agent=mcp`: its tool results can carry views.
 const BASE = new URLSearchParams(window.location.search).get("agent") === "mcp" ? "/mcp-agent/" : "/agent/";
@@ -158,7 +158,10 @@ export class AssistantComponent implements OnInit, OnDestroy {
     // the component renders the card, the answer returns as the tool result.
     chat.askUser = true;
     chat.headers = authHeaders();
-    registerMcpApps(chat as unknown as McpAppsHost, { url: `${BASE}mcp-apps/` });
+    registerMcpApps(chat as unknown as McpAppsHost, {
+      url: `${BASE}mcp-apps/`,
+      sandboxProxyUrl: SANDBOX_PROXY_URL,
+    });
 
     // This app's theming mechanism, and the third of four in the gallery: slots.
     // React retints with custom properties and Vue restyles with `::part()`, and
