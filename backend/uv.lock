@@ -52,7 +52,7 @@ requires-dist = [
     { name = "cryptography", specifier = ">=44.0" },
     { name = "django", specifier = ">=5.2" },
     { name = "django-admin-agent", specifier = ">=0.67.0" },
-    { name = "django-ag-ui", extras = ["specs", "harness", "mcp", "connectors"], specifier = ">=0.97.0" },
+    { name = "django-ag-ui", extras = ["specs", "harness", "mcp", "connectors"], specifier = ">=0.97.1" },
     { name = "django-service-specs", specifier = ">=0.40.0" },
     { name = "django-spec-agents", specifier = ">=0.35.0" },
     { name = "django-spec-cli", specifier = ">=0.9.0" },
@@ -448,7 +448,7 @@ wheels = [
 
 [[package]]
 name = "django-ag-ui"
-version = "0.97.0"
+version = "0.97.1"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "ag-ui-protocol" },
@@ -458,9 +458,9 @@ dependencies = [
     { name = "django-spec-agents" },
     { name = "pydantic-ai-slim", extra = ["ag-ui"] },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/6b/c3/29cbb00d837807dc8d14c8a09b73a40bae251496f1ab73d6bf56ad75bfcd/django_ag_ui-0.97.0.tar.gz", hash = "sha256:0593b144dcad7ecde21a0f38aa3cbe35df9f8e253176444275f6db2020079fe6", size = 924345, upload-time = "2026-12-07T10:36:06.292Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/54/88/fd64dde5271a5bf4d99bc46b36e7982130517e403230602576a8898ba8ab/django_ag_ui-0.97.1.tar.gz", hash = "sha256:439df7f0406e303bf774adb9e849c858e3361358c8799c941b228b94e43d9e7e", size = 926964, upload-time = "2026-12-07T12:24:41.764Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/8e/a2/4cefd3e4bd59ff79117fe1f445af960552344efcf3d008419a682472d9c1/django_ag_ui-0.97.0-py3-none-any.whl", hash = "sha256:8cd64a333fdad36116280cf4e022cc917ada327a09e327bd90bcb378695f27f5", size = 240782, upload-time = "2026-12-07T10:36:04.924Z" },
+    { url = "https://files.pythonhosted.org/packages/71/6d/8ee2842d75e1e2281d777d49c0242bc6c5e4dfe72f6c365edc3a2b4dc1af/django_ag_ui-0.97.1-py3-none-any.whl", hash = "sha256:0e39ba401696143a1d700352df68e67ea2e1f399eab99159fe57a1b49ad56d00", size = 242025, upload-time = "2026-12-07T12:24:40.078Z" },
 ]
 
 [package.optional-dependencies]

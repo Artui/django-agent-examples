@@ -153,6 +153,36 @@ def test_a_connected_view_is_stamped_with_its_connector_and_read_through_it(issu
     assert "Rooms, as Facilities sees them" in contents["text"]
 
 
+def _stored_views(thread: str = "thread-test") -> list[dict[str, Any]]:
+    response = Client(headers=AUTH).get(f"/agent/threads/{thread}/")
+    assert response.status_code == 200, response.content
+    return [
+        message["content"]
+        for message in response.json()["messages"]
+        if message.get("role") == "activity" and message.get("activityType") == "mcp-apps"
+    ]
+
+
+def test_a_reopened_thread_keeps_the_view_stamped_with_its_connector(issuer: Any) -> None:
+    notes_origin, _ = issuer
+    with rooms_server(notes_origin, free_port()) as origin:
+        connector = _add_facilities(origin)
+        sign_in(_browser("demo"), connector, "alice")
+        _approve_with_views(connector)
+
+        (streamed,) = _views(_ask_and_approve())
+        (stored,) = _stored_views()
+
+    assert stored["serverId"] == f"connector-{connector}"
+    assert stored["resourceUri"] == VIEW_URI
+    assert stored["connector"] == streamed["connector"]
+    assert (streamed["connector"]["name"], streamed["connector"]["host"]) == (
+        "Facilities",
+        "127.0.0.1",
+    )
+    assert stored["connectDomains"] == []
+
+
 def test_a_repointed_view_is_withheld_while_the_tool_keeps_answering(issuer: Any) -> None:
     notes_origin, _ = issuer
     port = free_port()

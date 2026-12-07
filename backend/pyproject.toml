@@ -322,8 +322,9 @@ dependencies = [
     # `ConnectorMount(views=True)`: `mcp-apps/` reads the approved view through the
     # connector as the caller, and the activity is stamped with the connector the
     # component names above the frame. The same release closes the HTTP client
-    # each view load and each editor listing connects with.
-    "django-ag-ui[specs,harness,mcp,connectors]>=0.97.0",
+    # each view load and each editor listing connects with. 0.97.1 keeps the
+    # stamp on the stored activity, so a reopened thread still draws the view.
+    "django-ag-ui[specs,harness,mcp,connectors]>=0.97.1",
     # Declared because `connectors/` imports each directly; all four arrive under
     # the [connectors] extra above, which is rule 1's case.
     #
