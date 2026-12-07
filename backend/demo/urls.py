@@ -1,4 +1,4 @@
-"""Eight mounts: the SPA, admin and MCP agents, their directory, and two answers mounts."""
+"""Eight mounts and the MCP Apps proxy page: the agents, their directory, two answers mounts."""
 
 from __future__ import annotations
 
@@ -13,6 +13,7 @@ from agent.answers_server import answers, team_answers
 from agent.mcp_server import agent as mcp_agent
 from agent.server import agent as spa_agent
 from demo.demo_login import demo_login
+from demo.sandbox_proxy import sandbox_proxy
 
 # One directory over the three agents. Each mount admits the caller its own way,
 # so the token-authenticated home lists `board` and `mcp`, and a staff session `admin`.
@@ -28,6 +29,9 @@ urlpatterns = [
     # Kept out of the directory: an answer is not a conversation, so no inbox lists it.
     path("answers/team/", team_answers.urls),
     path("answers/", answers.urls),
+    # MCP Apps views are framed through this page, which the apps load from this
+    # origin rather than their own, so a view never shares an origin with the page.
+    path("sandbox-proxy/", sandbox_proxy, name="sandbox-proxy"),
 ]
 
 # The agent endpoint streams, so this project runs under an ASGI server — and a

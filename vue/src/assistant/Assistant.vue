@@ -36,7 +36,7 @@ import { useRoute } from "vue-router";
 import type { PageMap, RouteMap, UiStrings } from "@artooi/agents-web-components";
 import { defineChat } from "@artooi/agents-web-components/chat";
 import { registerMcpApps, type McpAppsHost } from "@artooi/agents-web-components/mcp-apps";
-import { authHeaders } from "../api";
+import { SANDBOX_PROXY_URL, authHeaders } from "../api";
 
 const props = defineProps<{
   getPageMap: () => PageMap;
@@ -96,7 +96,10 @@ const vConfigure = {
     // the component renders the card, the answer returns as the tool result.
     element.askUser = true;
     element.headers = authHeaders();
-    registerMcpApps(element as unknown as McpAppsHost, { url: `${BASE}mcp-apps/` });
+    registerMcpApps(element as unknown as McpAppsHost, {
+      url: `${BASE}mcp-apps/`,
+      sandboxProxyUrl: SANDBOX_PROXY_URL,
+    });
     element.getPageMap = () => props.getPageMap();
     element.skillContext = () => props.skillContext();
     // Page-map ids are not CSS selectors, so the default resolver cannot find

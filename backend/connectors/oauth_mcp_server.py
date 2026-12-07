@@ -20,12 +20,14 @@ from mcp.server.auth.provider import (
 from mcp.server.auth.settings import AuthSettings, ClientRegistrationOptions, RevocationOptions
 from mcp.shared.auth import OAuthClientInformationFull, OAuthToken
 from starlette.requests import Request
-from starlette.responses import HTMLResponse, RedirectResponse, Response
+from starlette.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
+
+ROOMS_SCOPE = "rooms"
 
 _CONSENT = """<!doctype html><html><head><meta charset="utf-8"><title>Sign in to Notes</title>
 <style>body{{font:15px system-ui;max-width:26rem;margin:4rem auto;padding:0 1rem}}
 input,button{{font:inherit;padding:.4rem .6rem}}button{{margin-top:.8rem}}</style></head>
-<body><h1>Notes</h1><p><b>{client}</b> asks to read and write your notes.</p>
+<body><h1>Notes</h1><p><b>{client}</b> asks for access: {scopes}.</p>
 <form method="post"><input type="hidden" name="pending" value="{pending}">
 <label>Sign in as <input name="subject" value="you" required></label><br>
 <button>Allow</button></form></body></html>"""
@@ -143,7 +145,7 @@ class InMemoryOAuthProvider:
 def oauth_mcp_server(
     origin: str, *, access_ttl: int = 30
 ) -> tuple[MCPServer, InMemoryOAuthProvider]:
-    """A notes server behind OAuth at `origin`/mcp, its own authorization server at `origin`."""
+    """A notes server behind OAuth at `origin`/mcp; its authorization server also serves rooms."""
     provider = InMemoryOAuthProvider(issuer=origin, access_ttl=access_ttl)
     server = MCPServer(
         "Notes",
@@ -153,7 +155,7 @@ def oauth_mcp_server(
             resource_server_url=f"{origin}/mcp",
             validate_token_resource=True,
             client_registration_options=ClientRegistrationOptions(
-                enabled=True, valid_scopes=["notes"], default_scopes=["notes"]
+                enabled=True, valid_scopes=["notes", ROOMS_SCOPE], default_scopes=["notes"]
             ),
             revocation_options=RevocationOptions(enabled=True),
             required_scopes=["notes"],
@@ -167,14 +169,36 @@ def oauth_mcp_server(
             key = request.query_params.get("pending", "")
             if key not in provider.pending:
                 return HTMLResponse("Unknown sign-in.", status_code=400)
-            name = provider.pending[key][0].client_name or "An app"
-            page = _CONSENT.format(client=html.escape(name), pending=html.escape(key))
+            client, params = provider.pending[key]
+            scopes = ", ".join(params.scopes or ["notes"])
+            page = _CONSENT.format(
+                client=html.escape(client.client_name or "An app"),
+                scopes=html.escape(scopes),
+                pending=html.escape(key),
+            )
             return HTMLResponse(page)
         form = await request.form()
         key, subject = str(form.get("pending", "")), str(form.get("subject", "")).strip()
         if key not in provider.pending or not subject:
             return HTMLResponse("Unknown sign-in.", status_code=400)
         return RedirectResponse(provider.approve(key, subject), status_code=302)
+
+    @server.custom_route("/introspect", methods=["POST"])
+    async def introspect(request: Request) -> Response:
+        """RFC 7662 for the rooms server, which holds no tokens; a real one authenticates it."""
+        found = await provider.load_access_token(str((await request.form()).get("token", "")))
+        if found is None:
+            return JSONResponse({"active": False})
+        return JSONResponse(
+            {
+                "active": True,
+                "sub": found.subject,
+                "scope": " ".join(found.scopes),
+                "aud": found.resource,
+                "exp": found.expires_at,
+                "client_id": found.client_id,
+            }
+        )
 
     @server.tool()
     def whoami() -> str:

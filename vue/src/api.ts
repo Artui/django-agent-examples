@@ -97,3 +97,8 @@ export function reorderEvent(eventId: number, beforeEventId: number | null): Pro
     before_event_id: beforeEventId,
   });
 }
+
+// MCP Apps views are framed through the backend's proxy page, on its own origin rather
+// than this dev server's, so a view is never same-origin with the app. The component
+// draws a connector's view only through it.
+export const SANDBOX_PROXY_URL = "http://127.0.0.1:8000/sandbox-proxy/";
