@@ -20,7 +20,7 @@ import { registerMcpApps } from "@artooi/agents-web-components/mcp-apps";
 import { defineInbox } from "@artooi/agents-web-components/inbox";
 import { defineThreads } from "@artooi/agents-web-components/threads";
 import { useEffect, useRef, useState } from "react";
-import { SANDBOX_PROXY_URL, authHeaders } from "../api";
+import { authHeaders } from "../api";
 import "./home.css";
 
 const NARROW = "(max-width: 640px)";
@@ -71,7 +71,6 @@ export function AgentsHome({ onBoard }: { onBoard: () => void }) {
     // The MCP agent's views are read through its own mount, whichever agent is in front.
     registerMcpApps(chat as unknown as Parameters<typeof registerMcpApps>[0], {
       url: "/mcp-agent/mcp-apps/",
-      sandboxProxyUrl: SANDBOX_PROXY_URL,
     });
 
     // `/home?agent=mcp&thread=<id>` opens that thread once the directory lists its agent:
