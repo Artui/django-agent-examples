@@ -104,7 +104,12 @@ class IntrospectionBackend:
         scheme, _, token = request.headers.get("Authorization", "").partition(" ")
         if scheme.lower() != "bearer" or not token:
             return None
-        answer = httpx2.post(f"{self.issuer}/introspect", data={"token": token}, timeout=5).json()
+        try:
+            answer = httpx2.post(
+                f"{self.issuer}/introspect", data={"token": token}, timeout=5
+            ).json()
+        except (httpx2.HTTPError, ValueError):
+            return None
         scopes = tuple(str(answer.get("scope") or "").split())
         audience = str(answer.get("aud") or "")
         if (

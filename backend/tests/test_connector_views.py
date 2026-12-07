@@ -105,6 +105,29 @@ def test_the_rooms_server_takes_only_a_token_issued_for_it_with_its_scope(issuer
     assert backend.authenticate(RequestFactory().post("/mcp/")) is None
 
 
+def _bearer(backend: IntrospectionBackend) -> Any:
+    return backend.authenticate(
+        RequestFactory().post("/mcp/", headers={"Authorization": "Bearer some-token"})
+    )
+
+
+def test_an_inactive_token_is_refused_even_with_the_scope_and_audience(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    resource = "http://127.0.0.1:9/mcp/"
+    answer = {"active": False, "scope": ROOMS_SCOPE, "aud": resource, "sub": "alice"}
+    reply = type("Reply", (), {"json": lambda self: answer})()
+    monkeypatch.setattr("connectors.rooms_mcp_server.httpx2.post", lambda *a, **k: reply)
+
+    assert _bearer(IntrospectionBackend(resource=resource, issuer="http://127.0.0.1:9")) is None
+
+
+def test_an_unreachable_issuer_refuses_the_token_instead_of_failing() -> None:
+    issuer = f"http://127.0.0.1:{free_port()}"
+
+    assert _bearer(IntrospectionBackend(resource=f"{issuer}/mcp/", issuer=issuer)) is None
+
+
 def test_a_connected_view_is_stamped_with_its_connector_and_read_through_it(issuer: Any) -> None:
     notes_origin, _ = issuer
     with rooms_server(notes_origin, free_port()) as origin:
@@ -147,6 +170,7 @@ def test_a_repointed_view_is_withheld_while_the_tool_keeps_answering(issuer: Any
     assert _views(settled) == []
     assert "Facilities lists Basalt, Granite and Slate." in text(settled)
     assert refused["error"]["code"] == -32602
+    assert "is not the view of a tool this connector allows" in refused["error"]["message"]
 
 
 def test_a_member_who_has_not_connected_is_asked_to_connect_to_see_the_view(
