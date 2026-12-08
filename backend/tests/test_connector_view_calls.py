@@ -9,7 +9,13 @@ from django.test import Client
 import agent.scripted
 from connectors.rooms_mcp_server import VIEW_URI
 from tests.connectors_server import free_port, rooms_server
-from tests.test_connector_views import ROUTE, _add_facilities, _ask_and_approve, issuer  # noqa: F401
+from tests.test_connector_views import (  # noqa: F401
+    ROUTE,
+    _add_facilities,
+    _ask_and_approve,
+    _read,
+    issuer,
+)  # noqa: F401
 from tests.test_connectors_oauth import EDITOR, _browser, seeded, sign_in  # noqa: F401
 from tests.wire import AUTH
 
@@ -114,11 +120,38 @@ def test_with_book_room_off_the_view_call_is_refused_and_nothing_is_booked(issue
     with rooms_server(notes_origin, free_port()) as origin:
         connector = _add_facilities(origin)
         sign_in(_browser("demo"), connector, "alice")
-        _save(connector, book_room=False)
+        listed = _save(connector, book_room=False)
 
         refused = _call(connector, "book_room", {"room": "Granite"})
         reread = _call(connector, "show_rooms", {})
 
+    assert [t["name"] for t in listed["appTools"]] == ["book_room"]
     assert refused["error"]["code"] == -32602
     assert "'book_room' is not one this connector allows" in refused["error"]["message"]
     assert _booked(reread) == {}
+
+
+def test_the_view_cannot_book_a_room_facilities_does_not_have(issuer: Any) -> None:
+    notes_origin, _ = issuer
+    with rooms_server(notes_origin, free_port()) as origin:
+        connector = _add_facilities(origin)
+        sign_in(_browser("demo"), connector, "alice")
+        _save(connector, book_room=True)
+
+        unknown = _call(connector, "book_room", {"room": "Atlantis"})
+        reread = _call(connector, "show_rooms", {})
+
+    assert "error" in unknown or unknown["result"].get("isError") is True
+    assert _booked(reread) == {}
+
+
+def test_the_view_document_calls_book_room_with_the_room(issuer: Any) -> None:
+    notes_origin, _ = issuer
+    with rooms_server(notes_origin, free_port()) as origin:
+        connector = _add_facilities(origin)
+        sign_in(_browser("demo"), connector, "alice")
+        _save(connector, book_room=True)
+        (contents,) = _read(connector, VIEW_URI)["result"]["contents"]
+
+    assert 'mcpApp.callTool("book_room", { room: name })' in contents["text"]
+    assert "draw(result.structuredContent)" in contents["text"]

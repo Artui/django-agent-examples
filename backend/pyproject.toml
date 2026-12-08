@@ -275,8 +275,8 @@ dependencies = [
     # makes the server send a coded `RUN_ERROR` (`timed_out`, `interrupted`,
     # `error`) and answer an over-long thread id with the preflight 400 the
     # component turns into a new-chat offer, in all four apps. It floors
-    # django-spec-agents at a release whose [specs] extra takes the kernel at
-    # 0.33.0, so the lock upgrade that adopts it names those two as well.
+    # django-spec-agents at a release whose [specs] extra takes a newer kernel,
+    # so the lock upgrade that adopts it names those two as well.
     #
     # Raised to the transport that floors pydantic-ai-slim at 2.66, the release
     # that fixes three advisories on the AG-UI adapter path every run here takes
@@ -299,7 +299,7 @@ dependencies = [
     # resolution stopped importing `demo/urls.py` below the first of these;
     # `test_routines.py` reads a parked firing's run id off the inbox row.
     #
-    # Raised to the transport the component 0.18.0 draws on: it marks a child's
+    # Raised to the transport a later component draws on: it marks a child's
     # report and the line it wakes with `metadata.origin`, so the parent chat
     # draws a card from the child and hides the wake line; it adds `scope` to a
     # skill editor entry, which `board/skill_policy.py` answers personal or
@@ -322,8 +322,8 @@ dependencies = [
     # `ConnectorMount(views=True)`: `mcp-apps/` reads the approved view through the
     # connector as the caller, and the activity is stamped with the connector the
     # component names above the frame. The same release closes the HTTP client
-    # each view load and each editor listing connects with. 0.97.1 keeps the
-    # stamp on the stored activity, so a reopened thread still draws the view.
+    # each view load and each editor listing connects with. A later patch keeps
+    # the stamp on the stored activity, so a reopened thread still draws the view.
     #
     # Raised to the transport that lets a connector's view call its own
     # connector's tools: `mcp-apps/` answers `tools/call` for the connector that
@@ -791,7 +791,7 @@ dependencies = [
     # a copy of this file does not admit the exposed range if that stops being
     # true. Raised to 2.66 with the transport, for the three adapter-path
     # advisories that release fixes, which the transport note above names, then
-    # to 2.69, the floor django-ag-ui 0.92.0 requires. The ceiling is there
+    # to 2.69, the floor a later django-ag-ui requires. The ceiling is there
     # because a major is a different library.
     #
     # No extra either, and that is load-bearing rather than tidy: naming

@@ -38,7 +38,7 @@ th, td { text-align: left; padding: 2px 8px 2px 0; }
 <h3>Rooms, as Facilities sees them</h3>
 <p id="who">Waiting for the result...</p>
 <table><thead><tr><th>Room</th><th>Floor</th><th>Seats</th><th>Note</th><th>Booked by</th>
-<th></th></tr></thead>
+</tr></thead>
 <tbody id="rows"></tbody></table>
 <p id="said" role="status"></p>
 <script>
@@ -48,16 +48,18 @@ function draw(data) {
   rows.textContent = "";
   data.rooms.forEach(function (room) {
     var tr = document.createElement("tr");
-    [room.name, room.floor, room.seats, room.note, room.booked_by].forEach(function (value) {
+    [room.name, room.floor, room.seats, room.note].forEach(function (value) {
       var td = document.createElement("td");
       td.textContent = String(value);
       tr.append(td);
     });
     var action = document.createElement("td");
+    action.textContent = room.booked_by;
     if (!room.booked_by) {
       var book = document.createElement("button");
       book.type = "button";
-      book.textContent = "Book " + room.name;
+      book.textContent = "Book";
+      book.setAttribute("aria-label", "Book " + room.name);
       book.addEventListener("click", function () { bookRoom(room.name, book); });
       action.append(book);
     }
