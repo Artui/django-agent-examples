@@ -135,6 +135,13 @@ flow.
   the room. The view redraws with the room booked by your Facilities sign-in. Every
   call asks; there is no always allow. With `book_room` off, the route refuses the
   call and nothing is booked. Bookings last until the server restarts.
+- **A member who has not connected.** Run an app with the member's `VITE_DEMO_TOKEN`
+  while the admin's Facilities connector is approved, and ask for the rooms. The run
+  leaves Facilities out without contacting it, the agent says it is not connected, and
+  the chat draws a row naming Facilities with **Connect**. Connect opens the panel on
+  that connector; sign in (as the member, `/demo-login/?as=member`), the row goes, and
+  asking again offers the Facilities tool. The row is never stored, so a reopened thread
+  shows none.
 - **Keys.** Credentials are sealed with `CONNECTOR_FERNET_KEYS` (comma-separated,
   newest first). Under `DEBUG` one is derived from `SECRET_KEY`. Without `DEBUG` there
   is none, and storing or reading a credential fails until it is set.

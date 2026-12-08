@@ -171,8 +171,9 @@ async def _stream(messages: list[ModelMessage], info: AgentInfo) -> AsyncIterato
             await sleep(SLOW_PACE)
             yield f"{word} "
         return
-    picked = _skill_script(messages, available, info.instructions or "")
-    for chunk in picked if picked is not None else _respond(turn, available):
+    instructions = info.instructions or ""
+    picked = _skill_script(messages, available, instructions)
+    for chunk in picked if picked is not None else _respond(turn, available, instructions):
         yield chunk
 
 
@@ -211,7 +212,7 @@ def _skill_script(
     return None
 
 
-def _respond(turn: Turn, available: set[str]) -> list[Any]:
+def _respond(turn: Turn, available: set[str], instructions: str = "") -> list[Any]:
     """The whole script: one utterance plus a round number in, one response out."""
     text = turn.prompt.lower()
 
@@ -229,7 +230,7 @@ def _respond(turn: Turn, available: set[str]) -> list[Any]:
         return _child_session_script(turn, available)
     # Before every verb below: "show the facilities rooms" holds "show" and "room".
     if _FACILITIES.search(text):
-        return _facilities_script(turn, available)
+        return _facilities_script(turn, available, instructions)
     # Before every verb below: "ask the planner to find a free hour" holds
     # "find", which the scroll branch would otherwise take.
     if _PLANNER.search(text):
@@ -274,9 +275,17 @@ def _respond(turn: Turn, available: set[str]) -> list[Any]:
     return [HELP]
 
 
-def _facilities_script(turn: Turn, available: set[str]) -> list[Any]:
+_UNCONNECTED_ROOMS = re.compile(r"__show_rooms`: the user has not connected it")
+
+
+def _facilities_script(turn: Turn, available: set[str], instructions: str = "") -> list[Any]:
     """The facilities connector's tool, offered as `<prefix>__show_rooms` once approved."""
     tool = next((name for name in sorted(available) if name.endswith("__show_rooms")), None)
+    if tool is None and _UNCONNECTED_ROOMS.search(instructions):
+        return [
+            "Facilities is not connected for you, so its tools were left out of this answer. "
+            "Press Connect on the row below, sign in, then ask again."
+        ]
     if tool is None:
         return [
             "No facilities connector offers `show_rooms` to this run. Add one under More, "
