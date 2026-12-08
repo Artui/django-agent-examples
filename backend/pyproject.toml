@@ -329,7 +329,11 @@ dependencies = [
     # connector's tools: `mcp-apps/` answers `tools/call` for the connector that
     # drew the view, and the editor's Test lists the tools only a view may call
     # (Facilities' `book_room`) apart, each off until the user turns it on.
-    "django-ag-ui[specs,harness,mcp,connectors]>=0.98.0",
+    #
+    # Raised to the transport that takes `guides=` and `server.check_guides()`, scopes
+    # them to the route the place entry names and the tools in the run, and sends
+    # `ag_ui.connectors_need_connect` for a connector the run left out unconnected.
+    "django-ag-ui[specs,harness,mcp,connectors]>=0.99.0",
     # Declared because `connectors/` imports each directly; all four arrive under
     # the [connectors] extra above, which is rule 1's case.
     #
@@ -492,7 +496,12 @@ dependencies = [
     # the connector's toolset, so it must be allowed, approved as listed now and
     # visible to apps, an always-allow never covers it, and a tool visible to
     # apps alone is held in the snapshot without ever reaching the model.
-    "django-spec-agents>=0.36.0",
+    #
+    # Raised to the runtime that reads operator guides (`Guide`, `load_guides`,
+    # `check_guides`), which `agent/guides/` and both mounts use, and that leaves a
+    # per-member connector with no credential out of the run without connecting,
+    # reporting it as not connected.
+    "django-spec-agents>=0.37.0",
     # The spec kernel, declared because both spec sets are written in it:
     # `board/specs.py` with DRF in its seats, and `agent/mcp_server.py` with the
     # kernel's own validator, presenters and permission checks, over the same
@@ -772,7 +781,13 @@ dependencies = [
     #     opt-ins: the Svelte app's strings for the new card and panel section, and
     #     Agents home's view route as a function of the agent in front, since it
     #     switches agents on one element.
-    "django-admin-agent>=0.68.0",
+    #   - A release that re-vendored, so the frontends' ranges moved with it: the
+    #     component whose place entry names the route (`route_id`), which the admin
+    #     sidebar's route map now fills, and which draws a Connect row for a
+    #     connector a run left out. The admin mounts no connectors, so its sidebar
+    #     owes nothing for the row. The frontends owe the Svelte app's strings for
+    #     the row; the route id needs nothing, since every app has a route map.
+    "django-admin-agent>=0.69.0",
     # Declared because `agent/tools.py` and `agent/scripted.py` import it
     # directly: `RunContext` and `ToolReturn` for the server-side tools, and
     # `FunctionModel` plus the message parts for the scripted stand-in. It arrives
