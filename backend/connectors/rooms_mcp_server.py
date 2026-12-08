@@ -31,41 +31,72 @@ VIEW_URI = "ui://facilities/rooms"
 
 _VIEW_BODY = """
 <style>
-#mcp-app-root { background: Canvas; color: CanvasText; padding: 8px; border-radius: 6px; }
-table { border-collapse: collapse; width: 100%; }
-th, td { text-align: left; padding: 2px 8px 2px 0; }
+#mcp-app-root {
+  background: Canvas; color: CanvasText; padding: 14px 16px; border-radius: 10px;
+  font: 14px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif;
+  --muted: color-mix(in srgb, CanvasText 58%, Canvas); --line: color-mix(in srgb, CanvasText 12%, Canvas);
+  --accent: #5b5bd6;
+}
+h3 { margin: 0; font-size: 15px; font-weight: 600; }
+#who { margin: 2px 0 10px; color: var(--muted); font-size: 12px; }
+ul { list-style: none; margin: 0; padding: 0; }
+li { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); }
+.room { flex: 1; min-width: 0; }
+.name { font-weight: 600; }
+.meta, .note { color: var(--muted); font-size: 12px; }
+.note { font-style: italic; }
+button {
+  flex: none; font: inherit; font-size: 13px; font-weight: 500; padding: 5px 14px;
+  border-radius: 999px; border: 1px solid var(--accent); background: transparent;
+  color: var(--accent); cursor: pointer;
+}
+button:hover:not(:disabled) { background: var(--accent); color: white; }
+button:disabled { opacity: .5; cursor: default; }
+.taken {
+  flex: none; font-size: 12px; padding: 4px 10px; border-radius: 999px;
+  background: color-mix(in srgb, #30a46c 16%, Canvas); color: #218358;
+}
+#said { margin: 10px 0 0; font-size: 12px; color: var(--muted); }
 #said:empty { display: none; }
 </style>
 <h3>Rooms, as Facilities sees them</h3>
 <p id="who">Waiting for the result...</p>
-<table><thead><tr><th>Room</th><th>Floor</th><th>Seats</th><th>Note</th><th>Booked by</th>
-</tr></thead>
-<tbody id="rows"></tbody></table>
+<ul id="rows"></ul>
 <p id="said" role="status"></p>
 <script>
+function line(className, text) {
+  var el = document.createElement("div");
+  el.className = className;
+  el.textContent = text;
+  return el;
+}
+
 function draw(data) {
   document.getElementById("who").textContent = "Signed in to Facilities as " + data.signed_in_as;
   var rows = document.getElementById("rows");
   rows.textContent = "";
   data.rooms.forEach(function (room) {
-    var tr = document.createElement("tr");
-    [room.name, room.floor, room.seats, room.note].forEach(function (value) {
-      var td = document.createElement("td");
-      td.textContent = String(value);
-      tr.append(td);
-    });
-    var action = document.createElement("td");
-    action.textContent = room.booked_by;
-    if (!room.booked_by) {
+    var li = document.createElement("li");
+    var about = document.createElement("div");
+    about.className = "room";
+    about.append(line("name", room.name));
+    about.append(line("meta", "Floor " + room.floor + " \\u00b7 " + room.seats + " seats"));
+    if (room.note) { about.append(line("note", room.note)); }
+    li.append(about);
+    if (room.booked_by) {
+      var taken = document.createElement("span");
+      taken.className = "taken";
+      taken.textContent = "Booked by " + room.booked_by;
+      li.append(taken);
+    } else {
       var book = document.createElement("button");
       book.type = "button";
       book.textContent = "Book";
       book.setAttribute("aria-label", "Book " + room.name);
       book.addEventListener("click", function () { bookRoom(room.name, book); });
-      action.append(book);
+      li.append(book);
     }
-    tr.append(action);
-    rows.append(tr);
+    rows.append(li);
   });
 }
 
