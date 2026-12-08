@@ -98,9 +98,9 @@ def test_the_model_is_never_offered_book_room_even_when_it_is_on(
     offered: list[set[str]] = []
     script = agent.scripted._facilities_script
 
-    def recording(turn: Any, available: set[str]) -> list[Any]:
+    def recording(turn: Any, available: set[str], instructions: str = "") -> list[Any]:
         offered.append(set(available))
-        return script(turn, available)
+        return script(turn, available, instructions)
 
     monkeypatch.setattr(agent.scripted, "_facilities_script", recording)
     notes_origin, _ = issuer

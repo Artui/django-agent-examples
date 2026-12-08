@@ -107,8 +107,8 @@ With a real model, the provider's extra has to be installed
 (`uv add "pydantic-ai-slim[anthropic]"`). Nothing else changes: the tools,
 instructions, permissions and stores are the same.
 
-Two things in the scripted model are worth copying into a real system prompt
-rather than treated as scaffolding. It **reads the page before acting**, so it
+Two things in the scripted model are not scaffolding, and the board's guides
+(`agent/guides/board/`) tell a real model both. It **reads the page before acting**, so it
 addresses ids the page reported rather than ones it invented. And after driving
 the page it **reads the page again before reporting**, because a page action
 returns as soon as the DOM event is dispatched — a refused move otherwise gets

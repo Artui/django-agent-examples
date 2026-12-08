@@ -284,6 +284,10 @@ export const CHAT: Partial<UiStrings> = {
   connectorViewRefusedDomains:
     "Diese Ansicht wollte sich mit {domains} verbinden; das ist hier nicht erlaubt.",
   connectorViewSignIn: "Verbinde {name}, um diese Ansicht zu sehen.",
+  // The row under a run that left a connector out because the viewer has not connected it.
+  connectorNeedsConnect:
+    "{name} ({host}) ist nicht verbunden, daher fehlen seine Werkzeuge in dieser Antwort.",
+  connectorNeedsEditor: "Bitte jemanden mit Bearbeitungsrecht, {name} zu verbinden.",
   connectorViewConfirmLink: "{name} ({host}) möchte eine Seite auf {linkHost} öffnen:",
   connectorViewConfirmTool: "{name} ({host}) möchte {tool} ausführen mit:",
   connectors: "Connectors",

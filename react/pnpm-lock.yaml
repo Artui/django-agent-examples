@@ -9,8 +9,8 @@ importers:
   .:
     dependencies:
       '@artooi/agents-web-components':
-        specifier: '>=0.24.0 <1.0.0'
-        version: 0.24.0(zod@3.25.76)
+        specifier: '>=0.26.0 <1.0.0'
+        version: 0.26.0(zod@3.25.76)
       react:
         specifier: ^19.3.1
         version: 19.3.1
@@ -30,6 +30,9 @@ importers:
       '@vitejs/plugin-react':
         specifier: ^6.3.0
         version: 6.3.0(vite@8.4.0)
+      playwright-core:
+        specifier: ^1.65.2
+        version: 1.65.2
       typescript:
         specifier: ^7.0.2
         version: 7.0.2
@@ -56,8 +59,8 @@ packages:
   '@ag-ui/proto@1.0.0':
     resolution: {integrity: sha512-RXEdjD3RfZ/8fUEX+ZqN5SrZAxrOZ9oQt0FlEhN4Ie/YEOKDVv0u1g83fOhGxWJTTVAmYSM/xf+ijwixsmz2RA==}
 
-  '@artooi/agents-web-components@0.24.0':
-    resolution: {integrity: sha512-jsI2Rw6bUqa7tlFSyxDP5+Wns+D6j/Dhj6odhBzLOEu/gBy0ocEMppZ0vIfgpi/1bC5MhyGVs9OiDQgmD/1OWQ==}
+  '@artooi/agents-web-components@0.26.0':
+    resolution: {integrity: sha512-TSeS+SUoeDLZFrMfcVnCbz8tzf1sf6Xn7VeEJh4+zOxBo8qyNtvqDBB8f4H+4hZ/goj0qIyAl1ptADR4PTK3Ag==}
     engines: {node: '>=22'}
 
   '@bufbuild/protobuf@2.14.0':
@@ -455,6 +458,11 @@ packages:
     resolution: {integrity: sha512-qcJu88Q2IWqJsDD529JKMdwGm/dvInW4HvQnRwiH9JtihJvzGOscDtHE3x1pBKeUOTysQ8kVmLnJ2kJu7yhcGA==}
     engines: {node: '>=12'}
 
+  playwright-core@1.65.2:
+    resolution: {integrity: sha512-aHu9F46Mx5ha9iiB+VLZMUUtex3PBw4am9MHptc0IXaJhz++6YXsH96eEyThwCwMkIUiB8TdZcwXqnb3xKDzmA==}
+    engines: {node: '>=20'}
+    hasBin: true
+
   postcss@8.5.34:
     resolution: {integrity: sha512-P1Qzj0XXZjMda74C7qiVnBG90UKNbyNUAOeQRBW8X63RsIMV57gevRqjnkELdwtZ/S2/uQFksJhmwuN8xShLPw==}
     engines: {node: ^10 || ^12 || >=14}
@@ -604,7 +612,7 @@ snapshots:
       '@protobuf-ts/protoc': 2.11.1
       zod: 3.25.76
 
-  '@artooi/agents-web-components@0.24.0(zod@3.25.76)':
+  '@artooi/agents-web-components@0.26.0(zod@3.25.76)':
     dependencies:
       '@ag-ui/client': 1.0.0
       '@ag-ui/core': 1.0.0(zod@3.25.76)
@@ -829,6 +837,8 @@ snapshots:
   picocolors@1.1.1: {}
 
   picomatch@4.0.7: {}
+
+  playwright-core@1.65.2: {}
 
   postcss@8.5.34:
     dependencies:

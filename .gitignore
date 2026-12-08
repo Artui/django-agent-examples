@@ -25,3 +25,6 @@ dist/
 
 # Angular
 .angular/
+
+# Output of `pnpm --dir react compare`: results stay local.
+react/compare-*.json

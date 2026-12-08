@@ -135,9 +135,64 @@ flow.
   the room. The view redraws with the room booked by your Facilities sign-in. Every
   call asks; there is no always allow. With `book_room` off, the route refuses the
   call and nothing is booked. Bookings last until the server restarts.
+- **A member who has not connected.** Run an app with the member's `VITE_DEMO_TOKEN`
+  while the admin's Facilities connector is approved, and ask for the rooms. The run
+  leaves Facilities out without contacting it, the agent says it is not connected, and
+  the chat draws a row naming Facilities with **Connect**. Connect opens the panel on
+  that connector; sign in (as the member, `/demo-login/?as=member`), the row goes, and
+  asking again offers the Facilities tool. The row is never stored, so a reopened thread
+  shows none.
 - **Keys.** Credentials are sealed with `CONNECTOR_FERNET_KEYS` (comma-separated,
   newest first). Under `DEBUG` one is derived from `SECRET_KEY`. Without `DEBUG` there
   is none, and storing or reading a credential fails until it is set.
+
+## Guides
+
+The agents' instruction strings say only how to behave. How to work each page lives in
+guides: Agent Skills `SKILL.md` files under `backend/agent/guides/board/` and
+`backend/agent/guides/admin/`, loaded by `agent/guide_sets.py`. Each guide names the
+routes it applies to and the tools it relies on. A run is offered a guide only when it
+has all of those tools, and a guide matching the current route loads on its own. The
+route comes from each app's route map (`week`, `day`, `agenda`; the admin's
+`app.model.changelist`, `.add`, `.change`). So on the agenda the run carries "the
+agenda has no drop targets, go to the week first", and on the week it carries how a drag
+onto a slot saves and how to tell whether it went through.
+
+`manage.py check` runs each mount's `check_guides()`: a guide naming a tool no run can
+have, or one too long to load, fails it. `GALLERY_GUIDES=deferred` offers every guide
+without loading any, and `GALLERY_GUIDES=off` offers none. The comparison below uses
+both.
+
+### Comparing guide arms against a live model
+
+A manual command, not part of CI or the default `pytest` run. It drives the React board
+in Chrome (installed Google Chrome, through `playwright-core`; nothing is downloaded)
+against a real model, so it spends API credit:
+
+```bash
+ANTHROPIC_API_KEY=... pnpm --dir react compare
+```
+
+It runs three arms (`off`, `deferred`, `auto`) × five slot moves (three started on
+`/agenda`, two on `/week`) × ten trials. For each arm it starts its own backend on a
+throwaway database (`GALLERY_DATABASE`) and serves a fresh build of the app with
+`vite preview`, so a board or dev server you have open is left alone. It reseeds before
+every trial, confirms each card the run raises, answers up to two questions the
+same way in every arm ("Yes, go ahead." and the task where the card takes text, otherwise
+the choice naming the day, the hour or a yes), counts a question it could not answer
+apart, and scores a run right when the event
+lands in the target slot, nothing else moved and no failed-drag banner showed. A right
+move made through `move_event` is counted apart from one made on the page, and the
+deferred arm's `load_capability` calls are counted. Results go to a JSON file and a
+table.
+
+The key comes from the shell that runs the command and is passed through to the backend
+it starts; the backend reads `DEMO_MODEL` and `ANTHROPIC_API_KEY` from its environment
+only. There is no `.env` file and none should be added. `DEMO_MODEL` defaults to
+`anthropic:claude-sonnet-5-5`; the Anthropic client is added for the run with
+`uv run --with`, so the backend's declared dependencies do not change. Options:
+`--arms`, `--tasks`, `--trials`, `--headed`, `--out`. `--scripted` runs the offline
+scripted model instead, which checks the driver without a key.
 
 ## What the gallery demonstrates
 

@@ -93,7 +93,7 @@ ASGI_APPLICATION = "demo.asgi.application"
 DATABASES = {
     "default": {
         "ENGINE": "django.db.backends.sqlite3",
-        "NAME": BASE_DIR / "db.sqlite3",
+        "NAME": os.environ.get("GALLERY_DATABASE") or BASE_DIR / "db.sqlite3",
     }
 }
 
