@@ -5,7 +5,7 @@
 // database, so the board you use day to day is never reseeded.
 //
 //   ANTHROPIC_API_KEY=... pnpm --dir react compare
-//   pnpm --dir react compare -- --scripted --trials 1     (offline: checks the driver)
+//   pnpm --dir react compare --scripted --trials 1     (offline: checks the driver)
 
 import { spawn, spawnSync } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -36,6 +36,8 @@ const TASKS = [
 ];
 
 const { values: opts } = parseArgs({
+  // pnpm passes a `--` separator through to the script.
+  args: process.argv.slice(2).filter((arg) => arg !== "--"),
   options: {
     arms: { type: "string", default: "off,deferred,auto" },
     tasks: { type: "string", default: TASKS.map((task) => task.id).join(",") },
@@ -44,8 +46,8 @@ const { values: opts } = parseArgs({
     headed: { type: "boolean", default: false },
     timeout: { type: "string", default: "240" },
     out: { type: "string", default: "" },
-    "backend-port": { type: "string", default: "8765" },
-    "app-port": { type: "string", default: "5765" },
+    "backend-port": { type: "string", default: "8790" },
+    "app-port": { type: "string", default: "5790" },
   },
 });
 
@@ -176,6 +178,28 @@ function finalText(bodies) {
   return text.trim();
 }
 
+// The same answer in every arm: typed when the card takes text, otherwise the choice that
+// names the task's day, hour or a yes, and the first choice when none does.
+async function answer(card, task) {
+  const reply = `Yes, go ahead. ${task.prompt}`;
+  const text = card.locator("input.question-input");
+  const radios = card.locator("input[type=radio]");
+  if ((await text.count()) > 0) {
+    if (await text.isDisabled()) await radios.last().check();
+    await text.fill(reply);
+  } else if ((await radios.count()) > 0) {
+    const day = task.prompt.match(/(Monday|Tuesday|Wednesday|Thursday|Friday)/)[1];
+    const hour = `${task.hour}:00`;
+    const choices = card.locator("label.question-choice");
+    const labels = await choices.allTextContents();
+    const pick = [day, hour, "yes", "go ahead", "week"]
+      .map((word) => labels.findIndex((label) => label.toLowerCase().includes(word.toLowerCase())))
+      .find((index) => index >= 0);
+    await choices.nth(pick ?? 0).locator("input[type=radio]").check();
+  }
+  await card.locator("button.question-btn").click();
+}
+
 // Confirms every card the run raises, client (drag) or server (tool guard), and answers
 // up to two questions with the task itself, until the run rests.
 async function drive(page, task, deadline) {
@@ -192,10 +216,12 @@ async function drive(page, task, deadline) {
       quietSince = Date.now();
       continue;
     }
-    const question = chat.locator("input.question-input:visible:enabled");
+    // An open card still has enabled inputs; its submit stays disabled until it is filled.
+    const question = chat.locator(
+      "div.question:has(input.question-input:enabled, input[type=radio]:enabled)",
+    );
     if (answered < 2 && (await question.count()) > 0) {
-      await question.first().fill(`Yes, go ahead. ${task.prompt}`);
-      await chat.locator("button.question-btn:visible:enabled").first().click();
+      await answer(question.first(), task);
       answered += 1;
       quietSince = Date.now();
       continue;
@@ -261,19 +287,22 @@ function score(task, seeded, run) {
   const key = (event) => `${event.title}|${event.day}|${event.start_hour}`;
   const others = (board) => board.filter((e) => e.title !== task.title).map(key).sort().join(",");
   const untouched = others(seeded) === others(run.board);
-  const viaServer = calls.some((call) => call.name === "move_event");
-  const slotDrags = calls.filter(
-    (call) => call.name === "drag_and_drop" && String(call.args?.to ?? "").startsWith("slot-"),
-  );
+  const isSlotDrag = (call) =>
+    call.name === "drag_and_drop" && String(call.args?.to ?? "").startsWith("slot-");
+  const slotDrags = calls.filter(isSlotDrag);
+  // Whichever way moved it last: a refused attempt one way is often followed by the other.
+  const viaServer =
+    calls.findLastIndex((call) => call.name === "move_event") > calls.findLastIndex(isSlotDrag);
   const right = landed && untouched && !run.banner && !run.timedOut;
+  const asks = calls.filter((call) => call.name === "ask_user").length;
   return {
     right,
-    path: !right ? "wrong" : viaServer ? "move_event" : "page",
+    path: right ? (viaServer ? "move_event" : "page") : asks > run.answered ? "unanswered" : "wrong",
     landed,
     untouched,
     banner: run.banner,
     timedOut: run.timedOut,
-    asks: calls.filter((call) => call.name === "ask_user").length,
+    asks,
     answered: run.answered,
     navigated: calls
       .filter((call) => call.name === "navigate_to_route")
@@ -297,7 +326,8 @@ function summarise(results) {
       runs: mine.length,
       rightViaPage: count((r) => r.path === "page"),
       rightViaMoveEvent: count((r) => r.path === "move_event"),
-      wrong: count((r) => !r.right),
+      wrong: count((r) => r.path === "wrong"),
+      unanswered: count((r) => r.path === "unanswered"),
       banner: count((r) => r.banner),
       timedOut: count((r) => r.timedOut),
       runsThatAsked: count((r) => r.asks > 0),
@@ -317,7 +347,8 @@ function summarise(results) {
 const results = [];
 const browser = await chromium.launch({ channel: "chrome", headless: !opts.headed });
 // A build served by `vite preview` in the work dir, so a dev server you have open keeps running.
-const appEnv = { ...process.env, GALLERY_BACKEND: backendUrl };
+// The demo token, whatever this shell exports: the scoring reads the demo user's board.
+const appEnv = { ...process.env, GALLERY_BACKEND: backendUrl, VITE_DEMO_TOKEN: TOKEN };
 const appDist = join(workDir, "app");
 const built = spawnSync("pnpm", ["exec", "vite", "build", "--outDir", appDist], {
   cwd: APP_DIR, env: appEnv, encoding: "utf8",

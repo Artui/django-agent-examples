@@ -8,7 +8,9 @@ import sys
 from typing import Any
 
 import pytest
+from django.contrib.auth import get_user_model
 from django.core import checks
+from django.test import AsyncClient
 from django_spec_agents.guides import Guide
 
 import agent.scripted as scripted
@@ -102,11 +104,55 @@ def test_the_guides_check_is_registered_and_passes() -> None:
     assert guide_sets.check_mount_guides(None) == []
 
 
-def test_the_guides_check_reads_the_mounts(monkeypatch: Any) -> None:
+@pytest.mark.parametrize("mount", [board, admin], ids=["board", "admin"])
+def test_the_guides_check_reads_each_mount(monkeypatch: Any, mount: Any) -> None:
     stray = Guide(name="stray", description="Names a tool no run has.", body="x", tools=("fly",))
-    monkeypatch.setattr(board, "_guides", (*board._guides, stray))
+    monkeypatch.setattr(mount, "_guides", (*mount._guides, stray))
 
     assert [error.id for error in guide_sets.check_mount_guides(None)] == ["django_spec_agents.E004"]
+
+
+def _admin_ran_on(route_id: str, tools: frozenset[str], seen: list[str]) -> str:
+    from asgiref.sync import async_to_sync, sync_to_async
+
+    async def post() -> None:
+        client = AsyncClient()
+        staff = await get_user_model().objects.acreate(username="staff", is_staff=True)
+        await sync_to_async(client.force_login)(staff)
+        payload = {
+            "threadId": f"thread-{route_id}",
+            "runId": "run-admin",
+            "messages": [user_message("what is registered in the admin?")],
+            "tools": [_tool(name) for name in sorted(tools)],
+            "context": _place(route_id),
+            "state": {},
+            "forwardedProps": {},
+        }
+        body = json.dumps(payload)
+        response = await client.post("/admin-agent/", data=body, content_type="application/json")
+        assert response.status_code == 200, response.content[:400]
+        async for _ in response.streaming_content:
+            pass
+
+    async_to_sync(post)()
+    return seen[0]
+
+
+@pytest.mark.parametrize(
+    ("route_id", "tools", "loads"),
+    [
+        ("board.event.changelist", guide_sets.ADMIN_CLIENT_TOOLS, True),
+        ("board.event.change", guide_sets.ADMIN_CLIENT_TOOLS, True),
+        ("board.event.delete", guide_sets.ADMIN_CLIENT_TOOLS, False),
+        ("board.event.changelist", guide_sets.ADMIN_CLIENT_TOOLS - {"get_page_snapshot"}, False),
+    ],
+)
+def test_the_admin_guide_loads_on_the_route_ids_the_sidebar_sends(
+    db: None, instructions: list[str], route_id: str, tools: frozenset[str], loads: bool
+) -> None:
+    given = _admin_ran_on(route_id, tools, instructions)
+
+    assert ("# Guide: admin-pages" in given) is loads
 
 
 @pytest.mark.parametrize(("arm", "loaded"), [("off", 0), ("deferred", 0), ("auto", 4)])
