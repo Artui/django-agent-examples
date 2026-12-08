@@ -275,8 +275,8 @@ dependencies = [
     # makes the server send a coded `RUN_ERROR` (`timed_out`, `interrupted`,
     # `error`) and answer an over-long thread id with the preflight 400 the
     # component turns into a new-chat offer, in all four apps. It floors
-    # django-spec-agents at a release whose [specs] extra takes the kernel at
-    # 0.33.0, so the lock upgrade that adopts it names those two as well.
+    # django-spec-agents at a release whose [specs] extra takes a newer kernel,
+    # so the lock upgrade that adopts it names those two as well.
     #
     # Raised to the transport that floors pydantic-ai-slim at 2.66, the release
     # that fixes three advisories on the AG-UI adapter path every run here takes
@@ -299,7 +299,7 @@ dependencies = [
     # resolution stopped importing `demo/urls.py` below the first of these;
     # `test_routines.py` reads a parked firing's run id off the inbox row.
     #
-    # Raised to the transport the component 0.18.0 draws on: it marks a child's
+    # Raised to the transport a later component draws on: it marks a child's
     # report and the line it wakes with `metadata.origin`, so the parent chat
     # draws a card from the child and hides the wake line; it adds `scope` to a
     # skill editor entry, which `board/skill_policy.py` answers personal or
@@ -322,9 +322,14 @@ dependencies = [
     # `ConnectorMount(views=True)`: `mcp-apps/` reads the approved view through the
     # connector as the caller, and the activity is stamped with the connector the
     # component names above the frame. The same release closes the HTTP client
-    # each view load and each editor listing connects with. 0.97.1 keeps the
-    # stamp on the stored activity, so a reopened thread still draws the view.
-    "django-ag-ui[specs,harness,mcp,connectors]>=0.97.1",
+    # each view load and each editor listing connects with. A later patch keeps
+    # the stamp on the stored activity, so a reopened thread still draws the view.
+    #
+    # Raised to the transport that lets a connector's view call its own
+    # connector's tools: `mcp-apps/` answers `tools/call` for the connector that
+    # drew the view, and the editor's Test lists the tools only a view may call
+    # (Facilities' `book_room`) apart, each off until the user turns it on.
+    "django-ag-ui[specs,harness,mcp,connectors]>=0.98.0",
     # Declared because `connectors/` imports each directly; all four arrive under
     # the [connectors] extra above, which is rule 1's case.
     #
@@ -482,7 +487,12 @@ dependencies = [
     # view (`view_uri`), a tool whose server repoints its view keeps answering with
     # the view withheld, and `read_view` reads only the approved one, within the
     # view size and time limits, on a client it closes.
-    "django-spec-agents>=0.35.0",
+    #
+    # Raised to the runtime the transport requires: a view's call goes through
+    # the connector's toolset, so it must be allowed, approved as listed now and
+    # visible to apps, an always-allow never covers it, and a tool visible to
+    # apps alone is held in the snapshot without ever reaching the model.
+    "django-spec-agents>=0.36.0",
     # The spec kernel, declared because both spec sets are written in it:
     # `board/specs.py` with DRF in its seats, and `agent/mcp_server.py` with the
     # kernel's own validator, presenters and permission checks, over the same
@@ -755,7 +765,14 @@ dependencies = [
     #     `sandboxProxyUrl` on another origin, which `demo/sandbox_proxy.py` serves
     #     from this package's vendored copy of the page, and the Svelte app's
     #     strings for the new view and review rows.
-    "django-admin-agent>=0.67.0",
+    #   - A release that re-vendored, so the frontends' ranges moved with it: the
+    #     component that asks before a connector's view calls one of its tools and
+    #     lists a view's own tools in the connectors panel. The admin mounts no
+    #     connectors, so its sidebar owes no host wiring. The frontends owe two
+    #     opt-ins: the Svelte app's strings for the new card and panel section, and
+    #     Agents home's view route as a function of the agent in front, since it
+    #     switches agents on one element.
+    "django-admin-agent>=0.68.0",
     # Declared because `agent/tools.py` and `agent/scripted.py` import it
     # directly: `RunContext` and `ToolReturn` for the server-side tools, and
     # `FunctionModel` plus the message parts for the scripted stand-in. It arrives
@@ -774,7 +791,7 @@ dependencies = [
     # a copy of this file does not admit the exposed range if that stops being
     # true. Raised to 2.66 with the transport, for the three adapter-path
     # advisories that release fixes, which the transport note above names, then
-    # to 2.69, the floor django-ag-ui 0.92.0 requires. The ceiling is there
+    # to 2.69, the floor a later django-ag-ui requires. The ceiling is there
     # because a major is a different library.
     #
     # No extra either, and that is load-bearing rather than tidy: naming

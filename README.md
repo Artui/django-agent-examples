@@ -127,6 +127,14 @@ flow.
   restart the server with `--view-uri ui://facilities/rooms-v2`: the tool still
   answers, its view is not drawn, and the editor's Test marks the tool View
   changed until it is approved again.
+- **A view that calls back.** Facilities also has `book_room`, a tool only its view
+  may call (`visibility: ["app"]`): the model is never offered it. To book from the
+  view, open the connector, press **Test**, turn `book_room` on under **Used by this
+  connector's view**, and save. Then ask for the rooms again, press a room's **Book**
+  button in the view, and **Confirm** the card that names the connector, the tool and
+  the room. The view redraws with the room booked by your Facilities sign-in. Every
+  call asks; there is no always allow. With `book_room` off, the route refuses the
+  call and nothing is booked. Bookings last until the server restarts.
 - **Keys.** Credentials are sealed with `CONNECTOR_FERNET_KEYS` (comma-separated,
   newest first). Under `DEBUG` one is derived from `SECRET_KEY`. Without `DEBUG` there
   is none, and storing or reading a credential fails until it is set.

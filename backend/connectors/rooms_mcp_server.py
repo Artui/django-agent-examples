@@ -5,15 +5,24 @@ from dataclasses import dataclass
 from typing import Any
 
 import httpx2
+from django import forms
 from django.core.handlers.asgi import ASGIHandler
 from django.http import HttpRequest
 from django.urls import path
-from django_service_specs import DataclassPresenter, PermissionCheck, SelectorKind, SelectorSpec
+from django_service_specs import (
+    DataclassPresenter,
+    FormValidator,
+    PermissionCheck,
+    SelectorKind,
+    SelectorSpec,
+    ServiceSpec,
+)
 from django_spec_mcp import MCPServer
 from django_spec_mcp.auth import TokenInfo, bearer_challenge
 from django_spec_mcp.auth.types.protected_resource_metadata import ProtectedResourceMetadata
 from django_spec_mcp.registry.types.ui_resource_meta import UIResourceMeta
 from django_spec_mcp.registry.types.ui_tool_meta import UIToolMeta
+from django_spec_mcp.types.ui_visibility import UIVisibility
 from django_spec_mcp.ui.build_app_document import build_app_document
 
 from connectors.oauth_mcp_server import ROOMS_SCOPE
@@ -22,29 +31,94 @@ VIEW_URI = "ui://facilities/rooms"
 
 _VIEW_BODY = """
 <style>
-#mcp-app-root { background: Canvas; color: CanvasText; padding: 8px; border-radius: 6px; }
-table { border-collapse: collapse; width: 100%; }
-th, td { text-align: left; padding: 2px 8px 2px 0; }
+#mcp-app-root {
+  background: Canvas; color: CanvasText; padding: 14px 16px; border-radius: 10px;
+  font: 14px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif;
+  --muted: color-mix(in srgb, CanvasText 58%, Canvas); --line: color-mix(in srgb, CanvasText 12%, Canvas);
+  --accent: #5b5bd6;
+}
+h3 { margin: 0; font-size: 15px; font-weight: 600; }
+#who { margin: 2px 0 10px; color: var(--muted); font-size: 12px; }
+ul { list-style: none; margin: 0; padding: 0; }
+li { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); }
+.room { flex: 1; min-width: 0; }
+.name { font-weight: 600; }
+.meta, .note { color: var(--muted); font-size: 12px; }
+.note { font-style: italic; }
+button {
+  flex: none; font: inherit; font-size: 13px; font-weight: 500; padding: 5px 14px;
+  border-radius: 999px; border: 1px solid var(--accent); background: transparent;
+  color: var(--accent); cursor: pointer;
+}
+button:hover:not(:disabled) { background: var(--accent); color: white; }
+button:disabled { opacity: .5; cursor: default; }
+.taken {
+  flex: none; font-size: 12px; padding: 4px 10px; border-radius: 999px;
+  background: color-mix(in srgb, #30a46c 16%, Canvas); color: #218358;
+}
+#said { margin: 10px 0 0; font-size: 12px; color: var(--muted); }
+#said:empty { display: none; }
 </style>
 <h3>Rooms, as Facilities sees them</h3>
 <p id="who">Waiting for the result...</p>
-<table><thead><tr><th>Room</th><th>Floor</th><th>Seats</th><th>Note</th></tr></thead>
-<tbody id="rows"></tbody></table>
+<ul id="rows"></ul>
+<p id="said" role="status"></p>
 <script>
-mcpApp.onToolResult = function (data) {
+function line(className, text) {
+  var el = document.createElement("div");
+  el.className = className;
+  el.textContent = text;
+  return el;
+}
+
+function draw(data) {
   document.getElementById("who").textContent = "Signed in to Facilities as " + data.signed_in_as;
   var rows = document.getElementById("rows");
   rows.textContent = "";
   data.rooms.forEach(function (room) {
-    var tr = document.createElement("tr");
-    [room.name, room.floor, room.seats, room.note].forEach(function (value) {
-      var td = document.createElement("td");
-      td.textContent = String(value);
-      tr.append(td);
-    });
-    rows.append(tr);
+    var li = document.createElement("li");
+    var about = document.createElement("div");
+    about.className = "room";
+    about.append(line("name", room.name));
+    about.append(line("meta", "Floor " + room.floor + " \\u00b7 " + room.seats + " seats"));
+    if (room.note) { about.append(line("note", room.note)); }
+    li.append(about);
+    if (room.booked_by) {
+      var taken = document.createElement("span");
+      taken.className = "taken";
+      taken.textContent = "Booked by " + room.booked_by;
+      li.append(taken);
+    } else {
+      var book = document.createElement("button");
+      book.type = "button";
+      book.textContent = "Book";
+      book.setAttribute("aria-label", "Book " + room.name);
+      book.addEventListener("click", function () { bookRoom(room.name, book); });
+      li.append(book);
+    }
+    rows.append(li);
   });
-};
+}
+
+function bookRoom(name, button) {
+  var said = document.getElementById("said");
+  button.disabled = true;
+  said.textContent = "Booking " + name + "...";
+  mcpApp.callTool("book_room", { room: name }).then(function (result) {
+    if (result && result.structuredContent && !result.isError) {
+      said.textContent = "Booked " + name + ".";
+      draw(result.structuredContent);
+    } else {
+      said.textContent = "Facilities did not book " + name + ".";
+      button.disabled = false;
+    }
+  }, function (error) {
+    said.textContent = "Not booked: " + ((error && error.message) || String(error));
+    button.disabled = false;
+  });
+}
+
+mcpApp.onToolResult = draw;
 </script>
 """
 
@@ -65,11 +139,12 @@ class Room:
     floor: int
     seats: int
     note: str
+    booked_by: str
 
 
 @dataclass
 class Rooms:
-    """What `show_rooms` answers and its view draws."""
+    """What `show_rooms` and `book_room` answer, and the view draws."""
 
     rooms: list[Room]
     signed_in_as: str
@@ -82,15 +157,30 @@ class SignedIn(PermissionCheck):
         return bool(getattr(principal, "is_authenticated", False))
 
 
-def rooms(*, user: Any) -> Rooms:
-    return Rooms(
-        rooms=[
-            Room("Basalt", 2, 8, "Projector replaced on Monday"),
-            Room("Granite", 2, 4, ""),
-            Room("Slate", 3, 12, "Whiteboard wall"),
-        ],
-        signed_in_as=str(user.pk),
-    )
+_ROOMS = (
+    ("Basalt", 2, 8, "Projector replaced on Monday"),
+    ("Granite", 2, 4, ""),
+    ("Slate", 3, 12, "Whiteboard wall"),
+)
+
+
+class BookingForm(forms.Form):
+    room = forms.ChoiceField(choices=[(name, name) for name, *_ in _ROOMS])
+
+
+class Desk:
+    """The bookings one server holds while it runs: a restart frees every room."""
+
+    def __init__(self) -> None:
+        self.booked: dict[str, str] = {}
+
+    def rooms(self, *, user: Any) -> Rooms:
+        listed = [Room(*row, booked_by=self.booked.get(row[0], "")) for row in _ROOMS]
+        return Rooms(rooms=listed, signed_in_as=str(user.pk))
+
+    def book(self, *, user: Any, data: dict[str, Any]) -> Rooms:
+        self.booked[data["room"]] = str(user.pk)
+        return self.rooms(user=user)
 
 
 class IntrospectionBackend:
@@ -139,7 +229,8 @@ class IntrospectionBackend:
 
 
 def rooms_mcp_server(origin: str, *, issuer: str, view_uri: str = VIEW_URI) -> MCPServer:
-    """Facilities at `origin`/mcp/, one tool with a view at `view_uri`, tokens from `issuer`."""
+    """Facilities at `origin`/mcp/, its view at `view_uri` and one tool only it calls."""
+    desk = Desk()
     server = MCPServer(
         name="facilities",
         auth_backend=IntrospectionBackend(resource=f"{origin}/mcp/", issuer=issuer),
@@ -155,7 +246,7 @@ def rooms_mcp_server(origin: str, *, issuer: str, view_uri: str = VIEW_URI) -> M
     server.register_tool(
         SelectorSpec(
             kind=SelectorKind.RETRIEVE,
-            selector=rooms,
+            selector=desk.rooms,
             presenter=DataclassPresenter(Rooms),
             permissions=[SignedIn()],
         ),
@@ -163,6 +254,19 @@ def rooms_mcp_server(origin: str, *, issuer: str, view_uri: str = VIEW_URI) -> M
         title="Show the rooms",
         description="Every meeting room with its floor, seats and the facilities team's note.",
         ui=UIToolMeta(resource_uri=view_uri),
+        include_structured_content=True,
+    )
+    server.register_tool(
+        ServiceSpec(
+            service=desk.book,
+            validator=FormValidator(BookingForm),
+            presenter=DataclassPresenter(Rooms),
+            permissions=[SignedIn()],
+        ),
+        name="book_room",
+        title="Book a room",
+        description="Book one meeting room for the signed-in person; the rooms view calls it.",
+        ui=UIToolMeta(resource_uri=view_uri, visibility=[UIVisibility.APP]),
         include_structured_content=True,
     )
     return server
