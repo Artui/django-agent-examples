@@ -28,6 +28,8 @@ from django_spec_agents.spec_tools import SpecToolset
 from agent.auth import token_or_sign_in_session_user
 from agent.child_sessions import child_sessions, drain, inbound_queue, run_store, runner
 from agent.delegation import delegation
+from agent.guide_sets import BOARD_CLIENT_TOOLS
+from agent.guide_sets import load as load_guides
 from agent.model import build_demo_model, build_reviewer_model
 from agent.tools import registry as tool_registry
 from agent.transcribe import ScriptedTranscriptionBackend
@@ -38,11 +40,10 @@ from connectors.store import FernetCredentialStore
 from board.specs import descriptions as spec_descriptions
 from board.specs import registry as spec_registry
 
+# Behaviour only: how to work the page is in `agent/guides/board/`, offered per view.
 INSTRUCTIONS = """
-You drive a scheduling board for the user. The board is the source of truth: read
-it with `read_page` before acting on it, and address events and slots by the ids
-the page reports. Prefer driving the page (scrolling, dragging) over describing
-what the user should do. Say what changed, in one sentence.
+You run a scheduling board for the user. The board is the source of truth, so act on
+what it holds rather than on what you remember. Say what changed, in one sentence.
 """.strip()
 
 skills = SkillRegistry()
@@ -123,6 +124,12 @@ agent = AGUIServer(
         ),
     ],
     skills=skills,
+    # Guides: the page's mechanics, each offered on the views it names and when the run has
+    # the tools it names, the route ones loaded on their own. `check_guides()` is registered
+    # in `agent/guide_sets.py`; the browser's tools are declared because the server cannot
+    # see them.
+    guides=load_guides("board"),
+    guide_client_tools=BOARD_CLIENT_TOOLS,
     # Stored skills: the catalog adds each caller's, every run is offered them, the agent
     # gets the authoring tools, and `skills/editor/` lets the page write them. Who may
     # write where is `board/skill_policy.py`; the mount reserves the registry's names.

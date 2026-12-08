@@ -146,6 +146,23 @@ flow.
   newest first). Under `DEBUG` one is derived from `SECRET_KEY`. Without `DEBUG` there
   is none, and storing or reading a credential fails until it is set.
 
+## Guides
+
+The agents' instruction strings say only how to behave. How to work each page lives in
+guides: Agent Skills `SKILL.md` files under `backend/agent/guides/board/` and
+`backend/agent/guides/admin/`, loaded by `agent/guide_sets.py`. Each guide names the
+routes it applies to and the tools it relies on. A run is offered a guide only when it
+has all of those tools, and a guide matching the current route loads on its own. The
+route comes from each app's route map (`week`, `day`, `agenda`; the admin's
+`app.model.changelist`, `.add`, `.change`). So on the agenda the run carries "the
+agenda has no drop targets, go to the week first", and on the week it carries how a drag
+onto a slot saves and how to tell whether it went through.
+
+`manage.py check` runs each mount's `check_guides()`: a guide naming a tool no run can
+have, or one too long to load, fails it. `GALLERY_GUIDES=deferred` offers every guide
+without loading any, and `GALLERY_GUIDES=off` offers none. The comparison below uses
+both.
+
 ## What the gallery demonstrates
 
 | Interaction | How |
