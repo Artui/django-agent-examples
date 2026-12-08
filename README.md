@@ -387,8 +387,10 @@ it dispatches, and if you refuse, the server never hears about it. The agent's t
 guard gates a *service tool* inside the run: the call is deferred rather than
 executed, the run finishes carrying an interrupt, the component renders the approval
 card, and the loop resumes with your answer. Nothing runs until it does, which is the
-difference that matters for a write. The board's writes are gated the second way, per
-endpoint (`config=`), so the admin mount next door keeps its own policy.
+difference that matters for a write. The board's moves and bookings are gated the
+second way, per endpoint (`config=`), so the admin mount next door keeps its own policy.
+A backlog reorder asks on neither path: the guard exempts `reorder_event`, and the
+page's predicate asks only for a drop on a slot.
 
 Two consequences worth knowing before you copy the pattern. A gated call is invisible
 to the model — the tool stays in its list and the resumed round looks like any other

@@ -97,10 +97,11 @@ agent = AGUIServer(
     # It is named for `create_event` only, and its question separates the two
     # kinds of booking: a card in the backlog takes nothing from anyone and is
     # one drag from gone, so the reviewer clears it, while a booking on the week
-    # takes a slot and still waits for the person. Moves and reorders are not
-    # named, so they always ask. The mount takes it as a capability because the
-    # transport does not forward `approval_reviewer` into the agent config, and
-    # the capability orders itself before the handler that raises the card.
+    # takes a slot and still waits for the person. Moves are not named, so they
+    # always ask; a reorder is not gated at all (below). The mount takes it as a
+    # capability because the transport does not forward `approval_reviewer` into
+    # the agent config, and the capability orders itself before the handler that
+    # raises the card.
     #
     # Beside the inline hand-off, a durable one: `start_session` opens a whole thread on
     # the MCP agent, which runs headless and reports into this thread's inbox when it
@@ -241,10 +242,11 @@ agent = AGUIServer(
     # answer. Nothing runs until it does, which is the difference that matters for
     # a write.
     #
-    # The board's writes are named explicitly because a spec tool carries no
-    # destructiveness of its own: the guard reads `@tool(destructive=True)` off
-    # the registry and `readOnlyHint` off drf-mcp's metadata, and a spec reaching
-    # the agent in-process goes through neither.
+    # A spec write reaching the agent through `SpecToolset` is gated already, by
+    # the MCP annotations the toolset declares for it; the moves and bookings are
+    # named anyway, so the policy reads here. A reorder is exempt: it takes
+    # nothing from anyone, it is one drag from undone, and the page's own reorder
+    # drag does not ask either, so the two paths agree.
     #
     # Per endpoint, not per project: this is `config=`, so the admin mount next
     # door keeps its own policy. `TOOL_GUARD` in settings would set the default
@@ -252,7 +254,8 @@ agent = AGUIServer(
     config=build_ag_ui_config(
         tool_guard=ToolGuardConfig(
             enabled=True,
-            require_approval=frozenset({"move_event", "reorder_event", "create_event"}),
+            require_approval=frozenset({"move_event", "create_event"}),
+            exempt=frozenset({"reorder_event"}),
         ),
         # What the card actually asks. Without these the question is the call
         # spelled out -- `Approve create_event({"title": "Design sync", ...})?` --
@@ -262,7 +265,6 @@ agent = AGUIServer(
         approval_prompts={
             "create_event": "Add this event to the board?",
             "move_event": "Move this event, saving straight away?",
-            "reorder_event": "Reorder the backlog?",
         },
         # `RUN_FINISHED` carries the run's token usage, which the React app's
         # `show-usage` draws under each finished turn. Per endpoint like the rest:

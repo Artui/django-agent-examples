@@ -624,6 +624,8 @@ def _navigate_script(turn: Turn, available: set[str]) -> list[Any]:
 def _reorder_script(turn: Turn, available: set[str]) -> list[Any]:
     """Reordering within the backlog list, by dragging one card onto another."""
     if not {"read_page", "drag_and_drop"} <= available:
+        if {"list_events", "reorder_event"} <= available:
+            return _server_reorder_script(turn)
         return [_missing_tools("read_page and drag_and_drop")]
     if turn.round == 0:
         return [_call("read_page", {})]
@@ -637,6 +639,34 @@ def _reorder_script(turn: Turn, available: set[str]) -> list[Any]:
         if anchor is None:
             return [f"{card['label']} is already first in the backlog."]
         return [_call("drag_and_drop", {"from": card["id"], "to": anchor["id"]})]
+    return [_settled(turn, "Reordered the backlog.", "I left the backlog alone.")]
+
+
+def _server_reorder_script(turn: Turn) -> list[Any]:
+    """The same reorder with no page, through the board's own spec tools."""
+    if turn.round == 0:
+        return [_call("list_events", {})]
+    if turn.round == 1:
+        rows = turn.last
+        if isinstance(rows, str):
+            rows = json.loads(rows)
+        if isinstance(rows, dict):
+            rows = rows.get("items", [])
+        backlog = sorted(
+            (
+                {"id": row["id"], "label": row["title"], "position": row["position"]}
+                for row in rows
+                if row.get("day") is None
+            ),
+            key=lambda row: row["position"],
+        )
+        card = _match_card({}, turn.prompt, pool=backlog)
+        if card is None:
+            return ["I could not find that in the backlog."]
+        if card["id"] == backlog[0]["id"]:
+            return [f"{card['label']} is already first in the backlog."]
+        arguments = {"event_id": card["id"], "before_event_id": backlog[0]["id"]}
+        return [_call("reorder_event", arguments)]
     return [_settled(turn, "Reordered the backlog.", "I left the backlog alone.")]
 
 
