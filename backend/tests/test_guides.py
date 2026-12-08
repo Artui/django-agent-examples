@@ -64,12 +64,16 @@ def _registered_at_startup() -> str:
 def _ran_on(route_id: str, seen: list[str]) -> str:
     from asgiref.sync import async_to_sync
 
-    async_to_sync(run)(
-        user_message("what is on the board?"),
-        tools=BROWSER_TOOLS,
-        context=_place(route_id),
-        thread=f"thread-{route_id}",
-    )
+    async def post() -> None:
+        # Bound here: older asgiref's `async_to_sync` takes a `context` keyword of its own.
+        await run(
+            user_message("what is on the board?"),
+            tools=BROWSER_TOOLS,
+            context=_place(route_id),
+            thread=f"thread-{route_id}",
+        )
+
+    async_to_sync(post)()
     return seen[0]
 
 
