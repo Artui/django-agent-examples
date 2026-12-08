@@ -324,7 +324,12 @@ dependencies = [
     # component names above the frame. The same release closes the HTTP client
     # each view load and each editor listing connects with. 0.97.1 keeps the
     # stamp on the stored activity, so a reopened thread still draws the view.
-    "django-ag-ui[specs,harness,mcp,connectors]>=0.97.1",
+    #
+    # Raised to the transport that lets a connector's view call its own
+    # connector's tools: `mcp-apps/` answers `tools/call` for the connector that
+    # drew the view, and the editor's Test lists the tools only a view may call
+    # (Facilities' `book_room`) apart, each off until the user turns it on.
+    "django-ag-ui[specs,harness,mcp,connectors]>=0.98.0",
     # Declared because `connectors/` imports each directly; all four arrive under
     # the [connectors] extra above, which is rule 1's case.
     #
@@ -482,7 +487,12 @@ dependencies = [
     # view (`view_uri`), a tool whose server repoints its view keeps answering with
     # the view withheld, and `read_view` reads only the approved one, within the
     # view size and time limits, on a client it closes.
-    "django-spec-agents>=0.35.0",
+    #
+    # Raised to the runtime the transport requires: a view's call goes through
+    # the connector's toolset, so it must be allowed, approved as listed now and
+    # visible to apps, an always-allow never covers it, and a tool visible to
+    # apps alone is held in the snapshot without ever reaching the model.
+    "django-spec-agents>=0.36.0",
     # The spec kernel, declared because both spec sets are written in it:
     # `board/specs.py` with DRF in its seats, and `agent/mcp_server.py` with the
     # kernel's own validator, presenters and permission checks, over the same
@@ -755,7 +765,14 @@ dependencies = [
     #     `sandboxProxyUrl` on another origin, which `demo/sandbox_proxy.py` serves
     #     from this package's vendored copy of the page, and the Svelte app's
     #     strings for the new view and review rows.
-    "django-admin-agent>=0.67.0",
+    #   - A release that re-vendored, so the frontends' ranges moved with it: the
+    #     component that asks before a connector's view calls one of its tools and
+    #     lists a view's own tools in the connectors panel. The admin mounts no
+    #     connectors, so its sidebar owes no host wiring. The frontends owe two
+    #     opt-ins: the Svelte app's strings for the new card and panel section, and
+    #     Agents home's view route as a function of the agent in front, since it
+    #     switches agents on one element.
+    "django-admin-agent>=0.68.0",
     # Declared because `agent/tools.py` and `agent/scripted.py` import it
     # directly: `RunContext` and `ToolReturn` for the server-side tools, and
     # `FunctionModel` plus the message parts for the scripted stand-in. It arrives

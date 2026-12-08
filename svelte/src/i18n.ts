@@ -285,6 +285,7 @@ export const CHAT: Partial<UiStrings> = {
     "Diese Ansicht wollte sich mit {domains} verbinden; das ist hier nicht erlaubt.",
   connectorViewSignIn: "Verbinde {name}, um diese Ansicht zu sehen.",
   connectorViewConfirmLink: "{name} ({host}) möchte eine Seite auf {linkHost} öffnen:",
+  connectorViewConfirmTool: "{name} ({host}) möchte {tool} ausführen mit:",
   connectors: "Connectors",
   connectorAdd: "Connector hinzufügen",
   connectorNone: "Noch keine Connectors",
@@ -342,6 +343,10 @@ export const CHAT: Partial<UiStrings> = {
   connectorTurnAllOn: "Alle einschalten",
   connectorNoTools: "Der Server bietet keine Werkzeuge an.",
   connectorToolInRun: "{name} im Lauf",
+  connectorAppTools: "Von der Ansicht dieses Connectors genutzt",
+  connectorAppToolsNotice:
+    "Nur seine Ansicht ruft diese auf, nie das Modell. Die Ansicht fragt dich vor jedem Aufruf.",
+  connectorToolForView: "{name} für die Ansicht",
   connectorOnEachCall: "Bei jedem Aufruf",
   connectorAsk: "Fragen",
   connectorAlwaysAllow: "Immer erlauben",

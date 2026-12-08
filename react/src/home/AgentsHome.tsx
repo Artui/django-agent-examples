@@ -60,7 +60,7 @@ export function AgentsHome({ onBoard }: { onBoard: () => void }) {
     const threads = document.createElement("ag-ui-threads");
     rail.append(needsYou, threads);
 
-    const chat = document.createElement("ag-ui-chat") as WithHeaders;
+    const chat = document.createElement("ag-ui-chat") as WithHeaders & { endpoint: string };
     chat.setAttribute("placement", "page");
     chat.setAttribute("title-text", "Agents home");
     // Runs outlive this page, so a thread left mid-answer is joined again when opened.
@@ -68,9 +68,10 @@ export function AgentsHome({ onBoard }: { onBoard: () => void }) {
     // A Skills button, for the agent in front whose directory entry names a skill editor.
     chat.setAttribute("data-skill-editor-button", "");
     chat.headers = authHeaders();
-    // The MCP agent's views are read through its own mount, whichever agent is in front.
+    // A view is read through the mount of the agent in front: the MCP agent's first-party
+    // views and the board agent's connector views each reach their own `mcp-apps/` route.
     registerMcpApps(chat as unknown as Parameters<typeof registerMcpApps>[0], {
-      url: "/mcp-agent/mcp-apps/",
+      url: () => `${chat.endpoint}mcp-apps/`,
     });
 
     // `/home?agent=mcp&thread=<id>` opens that thread once the directory lists its agent:
