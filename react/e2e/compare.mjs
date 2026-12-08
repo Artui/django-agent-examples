@@ -209,7 +209,7 @@ async function drive(page, task, deadline) {
   while (Date.now() < deadline) {
     await page.waitForTimeout(500);
     const pending = chat.locator(
-      "button.confirm-btn--confirm:visible, button.approval-btn--approve:visible",
+      "button.confirm-btn--confirm:visible:enabled, button.approval-btn--approve:visible:enabled",
     );
     if ((await pending.count()) > 0) {
       await pending.first().click();
