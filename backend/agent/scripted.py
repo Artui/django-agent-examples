@@ -284,7 +284,7 @@ def _facilities_script(turn: Turn, available: set[str], instructions: str = "") 
     if tool is None and _UNCONNECTED_ROOMS.search(instructions):
         return [
             "Facilities is not connected for you, so its tools were left out of this answer. "
-            "Press Connect on the row below, sign in, then ask again."
+            "Press Connect on its row, sign in, then ask again."
         ]
     if tool is None:
         return [
