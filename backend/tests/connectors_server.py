@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import socket
 import threading
 import time
@@ -24,10 +25,13 @@ def notes_server(access_ttl: int = 30) -> Iterator[tuple[str, InMemoryOAuthProvi
 
 
 @contextmanager
-def rooms_server(issuer: str, port: int, view_uri: str = VIEW_URI) -> Iterator[str]:
-    """The facilities server at a fixed port, so a restart keeps the connector's URL."""
+def rooms_server(
+    issuer: str, port: int, view_uri: str = VIEW_URI, methods: list[str] | None = None
+) -> Iterator[str]:
+    """The facilities server at a fixed port; `methods` records each JSON-RPC method it gets."""
     origin = f"http://127.0.0.1:{port}"
-    with _served(rooms_asgi_app(rooms_mcp_server(origin, issuer=issuer, view_uri=view_uri)), port):
+    app = rooms_asgi_app(rooms_mcp_server(origin, issuer=issuer, view_uri=view_uri))
+    with _served(app if methods is None else _recording(app, methods), port):
         yield origin
 
 
@@ -35,6 +39,19 @@ def free_port() -> int:
     with socket.socket() as probe:
         probe.bind(("127.0.0.1", 0))
         return int(probe.getsockname()[1])
+
+
+def _recording(app: Any, methods: list[str]) -> Any:
+    async def recorded(scope: Any, receive: Any, send: Any) -> None:
+        async def read() -> Any:
+            message = await receive()
+            if message.get("body", b"").startswith(b"{"):
+                methods.append(json.loads(message["body"]).get("method", ""))
+            return message
+
+        await app(scope, read, send)
+
+    return recorded
 
 
 @contextmanager
