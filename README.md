@@ -163,6 +163,34 @@ have, or one too long to load, fails it. `GALLERY_GUIDES=deferred` offers every 
 without loading any, and `GALLERY_GUIDES=off` offers none. The comparison below uses
 both.
 
+### Comparing guide arms against a live model
+
+A manual command, not part of CI or the default `pytest` run. It drives the React board
+in Chrome (installed Google Chrome, through `playwright-core`; nothing is downloaded)
+against a real model, so it spends API credit:
+
+```bash
+ANTHROPIC_API_KEY=... pnpm --dir react compare
+```
+
+It runs three arms (`off`, `deferred`, `auto`) × five slot moves (three started on
+`/agenda`, two on `/week`) × ten trials. For each arm it starts its own backend on a
+throwaway database (`GALLERY_DATABASE`) and serves a fresh build of the app with
+`vite preview`, so a board or dev server you have open is left alone. It reseeds before
+every trial, confirms each card the run raises, and scores a run right when the event
+lands in the target slot, nothing else moved and no failed-drag banner showed. A right
+move made through `move_event` is counted apart from one made on the page, and the
+deferred arm's `load_capability` calls are counted. Results go to a JSON file and a
+table.
+
+The key comes from the shell that runs the command and is passed through to the backend
+it starts; the backend reads `DEMO_MODEL` and `ANTHROPIC_API_KEY` from its environment
+only. There is no `.env` file and none should be added. `DEMO_MODEL` defaults to
+`anthropic:claude-sonnet-5-5`; the Anthropic client is added for the run with
+`uv run --with`, so the backend's declared dependencies do not change. Options:
+`--arms`, `--tasks`, `--trials`, `--headed`, `--out`. `--scripted` runs the offline
+scripted model instead, which checks the driver without a key.
+
 ## What the gallery demonstrates
 
 | Interaction | How |
