@@ -177,7 +177,8 @@ It runs three arms (`off`, `deferred`, `auto`) × five slot moves (three started
 `/agenda`, two on `/week`) × ten trials. For each arm it starts its own backend on a
 throwaway database (`GALLERY_DATABASE`) and serves a fresh build of the app with
 `vite preview`, so a board or dev server you have open is left alone. It reseeds before
-every trial, confirms each card the run raises, and scores a run right when the event
+every trial, confirms each card the run raises, answers up to two questions with
+"Yes, go ahead." followed by the task itself (and counts the runs that asked), and scores a run right when the event
 lands in the target slot, nothing else moved and no failed-drag banner showed. A right
 move made through `move_event` is counted apart from one made on the page, and the
 deferred arm's `load_capability` calls are counted. Results go to a JSON file and a

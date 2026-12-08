@@ -120,17 +120,12 @@ async function events() {
   return response.json();
 }
 
-function mondayOf(today = new Date()) {
-  const monday = new Date(today);
-  monday.setDate(today.getDate() - ((today.getDay() + 6) % 7));
-  return monday;
-}
-
-function isoDay(offset) {
-  const day = mondayOf();
-  day.setDate(day.getDate() + offset);
-  const pad = (n) => String(n).padStart(2, "0");
-  return `${day.getFullYear()}-${pad(day.getMonth() + 1)}-${pad(day.getDate())}`;
+// Days counted from the seeded Monday, which is when Standup sits, not from this clock.
+function isoDay(seeded, offset) {
+  const monday = seeded.find((event) => event.title === "Standup").day;
+  const day = new Date(`${monday}T00:00:00Z`);
+  day.setUTCDate(day.getUTCDate() + offset);
+  return day.toISOString().slice(0, 10);
 }
 
 // Tool calls from the run's SSE bodies, in order, with their arguments put back together.
@@ -181,14 +176,14 @@ function finalText(bodies) {
   return text.trim();
 }
 
-// Confirms every card the run raises, client (drag) or server (tool guard), until it rests.
-async function drive(page, deadline) {
+// Confirms every card the run raises, client (drag) or server (tool guard), and answers
+// up to two questions with the task itself, until the run rests.
+async function drive(page, task, deadline) {
   const chat = page.locator("ag-ui-chat");
   let quietSince = Date.now();
-  let banner = false;
+  let answered = 0;
   while (Date.now() < deadline) {
     await page.waitForTimeout(500);
-    if (await page.locator("p.error[role=alert]").isVisible().catch(() => false)) banner = true;
     const pending = chat.locator(
       "button.confirm-btn--confirm:visible, button.approval-btn--approve:visible",
     );
@@ -197,17 +192,31 @@ async function drive(page, deadline) {
       quietSince = Date.now();
       continue;
     }
+    const question = chat.locator("input.question-input:visible:enabled");
+    if (answered < 2 && (await question.count()) > 0) {
+      await question.first().fill(`Yes, go ahead. ${task.prompt}`);
+      await chat.locator("button.question-btn:visible:enabled").first().click();
+      answered += 1;
+      quietSince = Date.now();
+      continue;
+    }
     if (page.inFlight > 0 || page.finished === 0) {
       quietSince = Date.now();
       continue;
     }
-    if (Date.now() - quietSince > 3000) return { banner, timedOut: false };
+    if (Date.now() - quietSince > 3000) return { answered, timedOut: false };
   }
-  return { banner, timedOut: true };
+  return { answered, timedOut: true };
 }
 
 async function trial(browser, task) {
   const context = await browser.newContext({ viewport: { width: 1400, height: 900 } });
+  // The failed-drag banner can come and go between two looks, so the page records it.
+  await context.addInitScript(() => {
+    new MutationObserver(() => {
+      if (document.querySelector("p.error[role=alert]")) window.__bannerShown = true;
+    }).observe(document, { childList: true, subtree: true });
+  });
   const page = await context.newPage();
   const bodies = [];
   page.inFlight = 0;
@@ -236,10 +245,11 @@ async function trial(browser, task) {
   await chat.locator("textarea.input").waitFor();
   await chat.locator("textarea.input").fill(task.prompt);
   await chat.locator("button.send").click();
-  const { banner, timedOut } = await drive(page, started + Number(opts.timeout) * 1000);
+  const { answered, timedOut } = await drive(page, task, started + Number(opts.timeout) * 1000);
+  const banner = await page.evaluate(() => window.__bannerShown === true);
   const board = await events();
   await context.close();
-  return { bodies, banner, timedOut, board, seconds: (Date.now() - started) / 1000 };
+  return { bodies, banner, answered, timedOut, board, seconds: (Date.now() - started) / 1000 };
 }
 
 // Right: the event sits in the target slot, nothing else moved and no failed-drag banner
@@ -247,7 +257,7 @@ async function trial(browser, task) {
 function score(task, seeded, run) {
   const calls = toolCalls(run.bodies);
   const target = run.board.find((event) => event.title === task.title);
-  const landed = target?.day === isoDay(task.day) && target?.start_hour === task.hour;
+  const landed = target?.day === isoDay(seeded, task.day) && target?.start_hour === task.hour;
   const key = (event) => `${event.title}|${event.day}|${event.start_hour}`;
   const others = (board) => board.filter((e) => e.title !== task.title).map(key).sort().join(",");
   const untouched = others(seeded) === others(run.board);
@@ -263,7 +273,8 @@ function score(task, seeded, run) {
     untouched,
     banner: run.banner,
     timedOut: run.timedOut,
-    asked: calls.at(-1)?.name === "ask_user",
+    asks: calls.filter((call) => call.name === "ask_user").length,
+    answered: run.answered,
     navigated: calls
       .filter((call) => call.name === "navigate_to_route")
       .map((call) => call.args?.route_id ?? call.args?.path ?? call.args),
@@ -272,6 +283,7 @@ function score(task, seeded, run) {
     calls: calls.map((call) => call.name),
     text: finalText(run.bodies).slice(0, 400),
     seconds: run.seconds,
+    ...(run.error ? { error: run.error } : {}),
   };
 }
 
@@ -288,7 +300,7 @@ function summarise(results) {
       wrong: count((r) => !r.right),
       banner: count((r) => r.banner),
       timedOut: count((r) => r.timedOut),
-      endedAsking: count((r) => r.asked),
+      runsThatAsked: count((r) => r.asks > 0),
       runsWithLoadCapability: count((r) => r.loadCapability > 0),
       loadCapabilityCalls: mine.reduce((sum, r) => sum + r.loadCapability, 0),
       byStart: Object.fromEntries(
@@ -335,7 +347,13 @@ try {
           manage(["seed_board", "--reset"], env);
           await waitFor(`${backendUrl}/api/events/`, { Authorization: `Token ${TOKEN}` });
           const seeded = await events();
-          const run = await trial(browser, task);
+          let run;
+          try {
+            run = await trial(browser, task);
+          } catch (error) {
+            run = { bodies: [], banner: false, answered: 0, timedOut: true, board: await events(),
+              seconds: 0, error: String(error).slice(0, 300) };
+          }
           const result = { arm, task: task.id, start: task.start, trial: n, ...score(task, seeded, run) };
           results.push(result);
           console.log(
