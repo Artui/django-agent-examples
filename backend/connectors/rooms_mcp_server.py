@@ -12,6 +12,7 @@ from django_service_specs import DataclassPresenter, PermissionCheck, SelectorKi
 from django_spec_mcp import MCPServer
 from django_spec_mcp.auth import TokenInfo, bearer_challenge
 from django_spec_mcp.auth.types.protected_resource_metadata import ProtectedResourceMetadata
+from django_spec_mcp.registry.types.ui_resource_meta import UIResourceMeta
 from django_spec_mcp.registry.types.ui_tool_meta import UIToolMeta
 from django_spec_mcp.ui.build_app_document import build_app_document
 
@@ -149,6 +150,7 @@ def rooms_mcp_server(origin: str, *, issuer: str, view_uri: str = VIEW_URI) -> M
         html=build_app_document(_VIEW_BODY, title="Rooms"),
         title="Rooms",
         description="The meeting rooms, their floor, seats and the facilities team's note.",
+        ui=UIResourceMeta(),
     )
     server.register_tool(
         SelectorSpec(

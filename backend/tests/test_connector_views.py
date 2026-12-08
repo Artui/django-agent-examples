@@ -153,6 +153,23 @@ def test_a_connected_view_is_stamped_with_its_connector_and_read_through_it(issu
     assert "Rooms, as Facilities sees them" in contents["text"]
 
 
+def test_a_view_read_carries_its_ui_meta_so_the_listing_is_never_asked(issuer: Any) -> None:
+    notes_origin, _ = issuer
+    methods: list[str] = []
+    with rooms_server(notes_origin, free_port(), methods=methods) as origin:
+        connector = _add_facilities(origin)
+        sign_in(_browser("demo"), connector, "alice")
+        _approve_with_views(connector)
+        _ask_and_approve()
+        methods.clear()
+        read = _read(connector, VIEW_URI)
+
+    assert "resources/read" in methods
+    assert "resources/list" not in methods
+    (contents,) = read["result"]["contents"]
+    assert "ui" in contents["_meta"]
+
+
 def _stored_views(thread: str = "thread-test") -> list[dict[str, Any]]:
     response = Client(headers=AUTH).get(f"/agent/threads/{thread}/")
     assert response.status_code == 200, response.content
