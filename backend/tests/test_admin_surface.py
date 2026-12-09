@@ -219,6 +219,34 @@ async def test_a_declined_save_says_nothing_changed() -> None:
     assert "left the title alone" in _text(settled)
 
 
+@pytest.mark.django_db(transaction=True)
+async def test_a_refused_save_words_each_error_as_field_and_message() -> None:
+    user, event = await _staff()
+    history = [_user_message("rename Retro to Sprint retro")]
+    found = await _run(user, *history)
+    history += _answered_all(
+        found,
+        [
+            [{"id": event.pk, "title": "Retro"}],
+            {"url": f"/admin/board/event/{event.pk}/change/"},
+        ],
+    )
+    typed = await _run(user, *history)
+    history += _answered(typed, {"ok": True})
+    saved = await _run(user, *history)
+
+    errors = [
+        {"field": "title", "message": "This field is required."},
+        {"field": None, "message": "Something about the form."},
+    ]
+    history += _answered(saved, {"url": "/admin/board/event/1/change/", "errors": errors})
+    reply = _text(await _run(user, *history))
+
+    assert "title: This field is required." in reply
+    assert "Something about the form." in reply
+    assert not any(junk in reply for junk in ("None:", "{", "'field'"))
+
+
 # --- helpers -------------------------------------------------------------------
 
 

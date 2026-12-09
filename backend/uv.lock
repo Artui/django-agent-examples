@@ -51,7 +51,7 @@ requires-dist = [
     { name = "ag-ui-protocol", specifier = ">=0.1.19" },
     { name = "cryptography", specifier = ">=44.0" },
     { name = "django", specifier = ">=5.2" },
-    { name = "django-admin-agent", specifier = ">=0.70.0" },
+    { name = "django-admin-agent", specifier = ">=0.71.0" },
     { name = "django-ag-ui", extras = ["specs", "harness", "mcp", "connectors"], specifier = ">=0.100.0" },
     { name = "django-service-specs", specifier = ">=0.40.0" },
     { name = "django-spec-agents", specifier = ">=0.38.0" },
@@ -433,7 +433,7 @@ wheels = [
 
 [[package]]
 name = "django-admin-agent"
-version = "0.70.0"
+version = "0.71.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "django", version = "5.2.19", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
@@ -441,9 +441,9 @@ dependencies = [
     { name = "django-ag-ui" },
     { name = "django-spec-agents" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/09/21/9957a129a1f59ba28893bf32f04fa7f6d712c1b612cffc41604816a35721/django_admin_agent-0.70.0.tar.gz", hash = "sha256:7c08a43534f0b9d29f5980da68bc2fc2280aa72fe93db7f9b47488b39aabc0f0", size = 547537, upload-time = "2026-12-09T06:28:16.175Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/f4/bd/1abdd4f28fe81555a4e49bf2fbe39e2130c36be2a01046b4e94f3a1a2f44/django_admin_agent-0.71.0.tar.gz", hash = "sha256:8a7432cac2d244efbdb7f6871ca525d17ec04f11373d304a03e6e6b4c5a19e55", size = 551767, upload-time = "2026-12-09T10:22:07.661Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/f5/76/1bc6f63c9aa2480fff2093fb2671a31235388a5773b18f39641198ba6c18/django_admin_agent-0.70.0-py3-none-any.whl", hash = "sha256:13958c4ed969a856b61e9cfd46a88d43e28a4c121fa80a8c25b92245125197c8", size = 280537, upload-time = "2026-12-09T06:28:14.754Z" },
+    { url = "https://files.pythonhosted.org/packages/97/86/30eafaea36ccb0d65a6a123697dcfa7427fe5b39989509d6fd55bba3008a/django_admin_agent-0.71.0-py3-none-any.whl", hash = "sha256:af0c7fea5c9e456e95071851a53389ce940c66bf180f8f144748b7bd13b87503", size = 281255, upload-time = "2026-12-09T10:22:06.061Z" },
 ]
 
 [[package]]
