@@ -78,7 +78,7 @@ def _delegation(events: list[dict[str, Any]]) -> dict[str, Any]:
     steps = [
         event for event in events if event["type"] == "CUSTOM" and event.get("name") == SUBAGENT
     ]
-    order = [event["type"] for event in events]
+    order = ["STEP" if event in steps else event["type"] for event in events]
     return {
         "call": call,
         "started": started,
@@ -116,7 +116,7 @@ def _assert_delegated_to_the_planner(events: list[dict[str, Any]]) -> None:
     order = seen["order"]
     opened = order.index("SUBAGENT_STARTED")
     closed = order.index("SUBAGENT_FINISHED")
-    step_positions = [i for i, kind in enumerate(order) if kind == "CUSTOM"]
+    step_positions = [i for i, kind in enumerate(order) if kind == "STEP"]
     assert all(opened < i < closed for i in step_positions)
     assert closed < order.index("RUN_FINISHED")
 
