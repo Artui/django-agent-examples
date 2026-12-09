@@ -170,6 +170,7 @@ export const CHAT: Partial<UiStrings> = {
   queued: "Wartet auf das Senden",
   removeQueued: "„{text}“ nicht senden",
   usingSkill: "Verwendet den Skill {name}",
+  readingGuide: "Liest den Leitfaden {name}",
   historyCompacted:
     "Frühere Beiträge wurden gekürzt, damit sie ins Kontextfenster passen ({count} entfernt)",
   historyReplaced:

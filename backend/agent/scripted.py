@@ -580,6 +580,9 @@ def _verdict(turn: Turn, answer: Any = None) -> str:
     )
     if moved is not None:
         return f"{card['label']} is now at {slot['label']}."
+    alerts = [str(alert.get("text")) for alert in after.get("alerts") or [] if alert.get("text")]
+    if alerts:
+        return f"The board refused that: {alerts[0]} {card['label']} has not moved."
     holder = next(
         (
             event.get("label")
