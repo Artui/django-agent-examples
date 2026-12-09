@@ -413,8 +413,22 @@ def _rename_script(turn: Turn, available: set[str]) -> list[Any]:
     landed = _as_page(turn.last)
     errors = landed.get("errors") or landed.get("errorlist")
     if errors:
-        return [f"Django refused the save: {errors}"]
+        return [f"Django refused the save: {_worded(errors)}"]
     return [f"Renamed it to {new}."]
+
+
+def _worded(errors: Any) -> str:
+    """Each landed error as `field: message`, or the bare message; a plain string passes."""
+    items = errors if isinstance(errors, list) else [errors]
+    worded = []
+    for item in items:
+        if not isinstance(item, dict):
+            worded.append(str(item))
+        elif item.get("field"):
+            worded.append(f"{item['field']}: {item.get('message', '')}")
+        else:
+            worded.append(str(item.get("message", "")))
+    return "; ".join(worded)
 
 
 def _rename_parts(prompt: str) -> tuple[str, str | None]:
