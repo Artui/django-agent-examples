@@ -149,10 +149,11 @@ flow.
 ## Guides
 
 The agents' instruction strings say only how to behave. How to work each page lives in
-guides: Agent Skills `SKILL.md` files under `backend/agent/guides/board/` and
-`backend/agent/guides/admin/`, loaded by `agent/guide_sets.py`. Each guide names the
-routes it applies to and the tools it relies on. A run is offered a guide only when it
-has all of those tools, and a guide matching the current route loads on its own. The
+guides: Agent Skills `SKILL.md` files under `backend/agent/guides/board/`, loaded by
+`agent/guide_sets.py`, and on the admin mount the two django-admin-agent bundles
+(`admin-changelist`, `admin-change-form`). Each guide names the routes it applies to and
+the tools it relies on. A run is offered a guide only when it has all of those tools, and
+a guide matching the current route loads on its own. The
 route comes from each app's route map (`week`, `day`, `agenda`; the admin's
 `app.model.changelist`, `.add`, `.change`). So on the agenda the run carries "the
 agenda has no drop targets, go to the week first", and on the week it carries how a drag
@@ -344,7 +345,9 @@ including the `DataTransfer`.
 `drag_and_drop` returns as soon as it has dispatched the drag. Whether the page's own
 save succeeded is invisible to it, so a refused move still looks like a successful
 tool call. Two things follow, and both are in these apps: the page reports its own
-refusals (the banner), and the agent reads the page again before claiming anything.
+refusals (the banner, which each app's page map lists under `alerts` through the
+component's `pageAlertsFrom()`), and the agent reads the page again before claiming
+anything, saying what the banner says when there is one.
 Where the truth matters more than the visible action, call the operation as a server
 tool instead — `move_event` returns the real error.
 
@@ -387,8 +390,10 @@ it dispatches, and if you refuse, the server never hears about it. The agent's t
 guard gates a *service tool* inside the run: the call is deferred rather than
 executed, the run finishes carrying an interrupt, the component renders the approval
 card, and the loop resumes with your answer. Nothing runs until it does, which is the
-difference that matters for a write. The board's writes are gated the second way, per
-endpoint (`config=`), so the admin mount next door keeps its own policy.
+difference that matters for a write. The board's moves and bookings are gated the
+second way, per endpoint (`config=`), so the admin mount next door keeps its own policy.
+A backlog reorder asks on neither path: the guard exempts `reorder_event`, and the
+page's predicate asks only for a drop on a slot.
 
 Two consequences worth knowing before you copy the pattern. A gated call is invisible
 to the model — the tool stays in its list and the resumed round looks like any other

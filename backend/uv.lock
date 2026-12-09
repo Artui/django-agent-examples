@@ -51,10 +51,10 @@ requires-dist = [
     { name = "ag-ui-protocol", specifier = ">=0.1.19" },
     { name = "cryptography", specifier = ">=44.0" },
     { name = "django", specifier = ">=5.2" },
-    { name = "django-admin-agent", specifier = ">=0.69.0" },
-    { name = "django-ag-ui", extras = ["specs", "harness", "mcp", "connectors"], specifier = ">=0.99.0" },
+    { name = "django-admin-agent", specifier = ">=0.70.0" },
+    { name = "django-ag-ui", extras = ["specs", "harness", "mcp", "connectors"], specifier = ">=0.100.0" },
     { name = "django-service-specs", specifier = ">=0.40.0" },
-    { name = "django-spec-agents", specifier = ">=0.37.0" },
+    { name = "django-spec-agents", specifier = ">=0.38.0" },
     { name = "django-spec-cli", specifier = ">=0.9.0" },
     { name = "django-spec-html", specifier = ">=0.18.0" },
     { name = "django-spec-mcp", specifier = ">=0.19.0" },
@@ -433,7 +433,7 @@ wheels = [
 
 [[package]]
 name = "django-admin-agent"
-version = "0.69.0"
+version = "0.70.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "django", version = "5.2.19", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
@@ -441,14 +441,14 @@ dependencies = [
     { name = "django-ag-ui" },
     { name = "django-spec-agents" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/39/33/16a3ce2da9f75dcd127016bc82eb12ab984f73e66bc609c5dee2c2fb59af/django_admin_agent-0.69.0.tar.gz", hash = "sha256:bdcfd65cd0c9a6eb054620a5fb02d8cb49e2435f2093bf6ff8d5583328f1fba0", size = 591126, upload-time = "2026-12-08T13:56:09.753Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/09/21/9957a129a1f59ba28893bf32f04fa7f6d712c1b612cffc41604816a35721/django_admin_agent-0.70.0.tar.gz", hash = "sha256:7c08a43534f0b9d29f5980da68bc2fc2280aa72fe93db7f9b47488b39aabc0f0", size = 547537, upload-time = "2026-12-09T06:28:16.175Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/18/56/a8ee3f577678929eba92f988d39af0e66ab682931c0696b012c072475f72/django_admin_agent-0.69.0-py3-none-any.whl", hash = "sha256:ade5aac219874a5ec75195f8c3efa50f7b85a063cf4f9fa95ecee0516f88c3d5", size = 327880, upload-time = "2026-12-08T13:56:08.312Z" },
+    { url = "https://files.pythonhosted.org/packages/f5/76/1bc6f63c9aa2480fff2093fb2671a31235388a5773b18f39641198ba6c18/django_admin_agent-0.70.0-py3-none-any.whl", hash = "sha256:13958c4ed969a856b61e9cfd46a88d43e28a4c121fa80a8c25b92245125197c8", size = 280537, upload-time = "2026-12-09T06:28:14.754Z" },
 ]
 
 [[package]]
 name = "django-ag-ui"
-version = "0.99.0"
+version = "0.100.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "ag-ui-protocol" },
@@ -458,9 +458,9 @@ dependencies = [
     { name = "django-spec-agents" },
     { name = "pydantic-ai-slim", extra = ["ag-ui"] },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/86/a7/a0ee84e7a0fc45af6b75f4e45218e2e3f7419d7af1991388ab0468629c2c/django_ag_ui-0.99.0.tar.gz", hash = "sha256:005e0d2af4800c95f510a73190cc99e8c8eaf23522d8aafd2a7713933f17fc41", size = 943953, upload-time = "2026-12-08T12:26:58.718Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/8a/ea/9e7b552bea45389ccc3c50f97ec00b256bc49cee681b3fbd1703507fd04c/django_ag_ui-0.100.0.tar.gz", hash = "sha256:1891a6ccfc0545398f860ec9b8051c9874f0b4aae41636f29b9019a53cf62960", size = 954168, upload-time = "2026-12-08T20:19:15.711Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/75/28/34f1b583034d2b26c249fc21d1fa06de563880bd83d44ced9c715f9f3f1d/django_ag_ui-0.99.0-py3-none-any.whl", hash = "sha256:a5ad817e23bf9054f739b74405217354b315013ccd723c05bcbeb9ec5493f9e9", size = 245454, upload-time = "2026-12-08T12:26:56.826Z" },
+    { url = "https://files.pythonhosted.org/packages/64/87/88301e19fe11c9301bc219636119041c6012e5b05dd626bed79d19ccfcb1/django_ag_ui-0.100.0-py3-none-any.whl", hash = "sha256:ada6c2d755a2b2067597ad5266a02dd93f5e2161652bcc8e3c202154ca4f5cee", size = 249590, upload-time = "2026-12-08T20:19:14.374Z" },
 ]
 
 [package.optional-dependencies]
@@ -494,7 +494,7 @@ wheels = [
 
 [[package]]
 name = "django-spec-agents"
-version = "0.37.0"
+version = "0.38.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "anyio" },
@@ -504,9 +504,9 @@ dependencies = [
     { name = "pydantic-ai-slim" },
     { name = "typing-extensions" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/0b/35/1095aaff548463e6ae1c3a99e3b49dd30b4641ec7ed209959fa434ac020d/django_spec_agents-0.37.0.tar.gz", hash = "sha256:a77a5910f6ec017547a9933ba246c938cbf36d7b69bc313cc12282144a9e0268", size = 956942, upload-time = "2026-12-08T09:38:20.09Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/f7/2e/e8c49733f05f1d58d70e2669e72b0137c420fa532ccf438b12b600c5ff5a/django_spec_agents-0.38.0.tar.gz", hash = "sha256:f4952bff3c4a0191ba00cea065a12ae231a7b0f416b35dc256ceefedde4bc4f2", size = 962108, upload-time = "2026-12-08T19:28:59.649Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/72/43/1616b9274263da55201b34ed8cb1fede5e086a89884cd107ec438a899426/django_spec_agents-0.37.0-py3-none-any.whl", hash = "sha256:f7cb000bc1a72caab5b532463644c44de386e320656541479964edbb56342fa1", size = 342342, upload-time = "2026-12-08T09:38:18.694Z" },
+    { url = "https://files.pythonhosted.org/packages/d7/05/b9aea36e0bd76224e3ab1f9617aadccbd779d665749b48516b4e560b0dc5/django_spec_agents-0.38.0-py3-none-any.whl", hash = "sha256:064eff6b47fd31ac62342afafaba7f52769a5a2335504106c6c120a9e6d967d0", size = 344681, upload-time = "2026-12-08T19:28:57.855Z" },
 ]
 
 [package.optional-dependencies]

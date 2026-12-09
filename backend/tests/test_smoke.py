@@ -324,6 +324,19 @@ async def test_a_refused_move_is_reported_as_refused() -> None:
 
 
 @pytest.mark.django_db(transaction=True)
+async def test_a_refused_move_reads_back_the_pages_alert() -> None:
+    """The page's refusal banner, listed under `alerts`, is what the answer says."""
+    await _seed()
+    banner = "Thu 15:00 is already held by Release checklist."
+    refused = {**PAGE, "alerts": [{"text": banner}]}
+
+    settled = await _run(*(await _after_the_drag(refused)))
+
+    assert f"The board refused that: {banner}" in _text(settled)
+    assert "Standup has not moved" in _text(settled)
+
+
+@pytest.mark.django_db(transaction=True)
 async def test_a_filter_request_writes_the_hosts_own_state() -> None:
     """Through the tools `registerPageState` generated, not through the board API."""
     await _seed()

@@ -10,7 +10,7 @@ Dropping an event on a `slot-…` saves at once, so the user is asked to confirm
 first. Pick a slot whose `taken` is false.
 
 `drag_and_drop` reports only that the drag was dispatched, never whether the page accepted
-it. A refused move (a slot already taken) shows only as an error banner on the page. So
-after a drag, wait until `saving` is false, read the page, and check that the event now
-sits on that day and hour. If it does not, the board refused the move: say so, and offer
-a free slot.
+it. A refused move (a slot already taken) shows as an error banner, which the page lists
+under `alerts`. So after a drag, wait until `saving` is false and read the page: an alert
+shown after this drag means the board refused the move, so say what it says and offer a
+free slot.

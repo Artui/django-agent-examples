@@ -9,8 +9,9 @@ metadata:
 The backlog (`backlog`) is a drop target twice over:
 
 - Dropping a backlog card on another backlog card (`event-…`) reorders: the dragged card
-  moves to just before that card. This does not ask the user first. Only backlog cards
-  reorder; a scheduled event dropped on a backlog card is refused with a banner.
+  moves to just before that card. A reorder never asks the user first, whether by this
+  drag or by `reorder_event`. Only backlog cards reorder; a scheduled event dropped on a
+  backlog card is refused with a banner.
 - Dropping a scheduled event on the backlog itself (`backlog`) takes it off the week and
   puts it at the end of the backlog.
 

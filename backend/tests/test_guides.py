@@ -11,6 +11,7 @@ import pytest
 from django.contrib.auth import get_user_model
 from django.core import checks
 from django.test import AsyncClient
+from django_admin_agent import bundled_guides
 from django_spec_agents.guides import Guide
 
 import agent.scripted as scripted
@@ -142,21 +143,43 @@ def _admin_ran_on(route_id: str, tools: frozenset[str], seen: list[str]) -> str:
     return seen[0]
 
 
+ADMIN_CLIENT_TOOLS = frozenset(tool for guide in bundled_guides() for tool in guide.tools)
+
+
 @pytest.mark.parametrize(
-    ("route_id", "tools", "loads"),
+    ("route_id", "tools", "loaded"),
     [
-        ("board.event.changelist", guide_sets.ADMIN_CLIENT_TOOLS, True),
-        ("board.event.change", guide_sets.ADMIN_CLIENT_TOOLS, True),
-        ("board.event.delete", guide_sets.ADMIN_CLIENT_TOOLS, False),
-        ("board.event.changelist", guide_sets.ADMIN_CLIENT_TOOLS - {"get_page_snapshot"}, False),
+        ("board.event.changelist", ADMIN_CLIENT_TOOLS, {"admin-changelist"}),
+        ("board.event.change", ADMIN_CLIENT_TOOLS, {"admin-change-form"}),
+        ("board.event.add", ADMIN_CLIENT_TOOLS, {"admin-change-form"}),
+        ("board.event.delete", ADMIN_CLIENT_TOOLS, set()),
+        ("board.event.changelist", ADMIN_CLIENT_TOOLS - {"get_changelist_state"}, set()),
     ],
 )
-def test_the_admin_guide_loads_on_the_route_ids_the_sidebar_sends(
-    db: None, instructions: list[str], route_id: str, tools: frozenset[str], loads: bool
+def test_the_admin_guides_load_on_the_route_ids_the_sidebar_sends(
+    db: None, instructions: list[str], route_id: str, tools: frozenset[str], loaded: set[str]
 ) -> None:
     given = _admin_ran_on(route_id, tools, instructions)
 
-    assert ("# Guide: admin-pages" in given) is loads
+    assert set(re.findall(r"# Guide: (\S+)", given)) == loaded
+
+
+@pytest.mark.parametrize(
+    ("arm", "expected"),
+    [("off", {"bundled_guides": False}), ("deferred", 0), ("auto", 2)],
+)
+def test_the_admin_mount_takes_the_bundled_guides_under_each_arm(
+    monkeypatch: Any, arm: str, expected: Any
+) -> None:
+    monkeypatch.setenv("GALLERY_GUIDES", arm)
+    given = guide_sets.admin()
+
+    if isinstance(expected, dict):
+        assert given == expected
+    else:
+        names = [guide.name for guide in given["guides"]]
+        assert sorted(names) == ["admin-change-form", "admin-changelist"]
+        assert sum(guide.auto_load for guide in given["guides"]) == expected
 
 
 @pytest.mark.parametrize(("arm", "loaded"), [("off", 0), ("deferred", 0), ("auto", 4)])

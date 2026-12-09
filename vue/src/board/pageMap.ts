@@ -10,7 +10,7 @@
  * stays at the call site and this file is identical in every app in the gallery.
  */
 
-import type { PageMap } from "@artooi/agents-web-components";
+import { type PageMap, pageAlertsFrom } from "@artooi/agents-web-components";
 import type { EventRow } from "../api";
 import {
   HOURS,
@@ -70,5 +70,8 @@ export function buildPageMap(view: ViewName, days: Day[], board: BoardSnapshot):
       label: event.title,
       position: event.position,
     })),
+    // The refusal banner (`role="alert"`), so a drag the board refused reads back
+    // from the page rather than only as `{ dragged: true }`.
+    alerts: pageAlertsFrom(),
   };
 }
