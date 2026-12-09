@@ -25,12 +25,11 @@ from django_spec_agents.contrib.store.default_conversation_store import (
 )
 from django_spec_agents.policy.audit.logging_audit_logger import LoggingAuditLogger
 
+from agent import guide_sets
 from agent.delegation import delegation
-from agent.guide_sets import ADMIN_CLIENT_TOOLS
-from agent.guide_sets import load as load_guides
 from agent.model import build_demo_model
 
-# Behaviour only: how to work an admin page is the guide in `agent/guides/admin/`.
+# Behaviour only: how to work an admin page is django-admin-agent's bundled guides.
 INSTRUCTIONS = """
 You operate a Django admin on the user's behalf. Say what changed, in one sentence.
 """.strip()
@@ -45,10 +44,10 @@ agent = AdminAgentServer(
     # Here the sidebar draws the hand-off, and the planner's answer reads the
     # same table the changelist shows.
     capabilities=[delegation()],
-    # The admin pages' mechanics as a guide, loaded on a changelist, add or change page, the
-    # routes the sidebar's route map names.
-    guides=load_guides("admin"),
-    guide_client_tools=ADMIN_CLIENT_TOOLS,
+    # The admin pages' mechanics are the package's own guides (`admin-changelist`,
+    # `admin-change-form`), on the routes the sidebar's route map names; this passes
+    # them back only to apply `GALLERY_GUIDES`.
+    **guide_sets.admin(),
     # One table, one person, two agents: the demo user is staff here and holds
     # the board mount's token there, and a store keys a thread by owner and id.
     # Unscoped, the sidebar's drawer listed the board's conversations and
