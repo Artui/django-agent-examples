@@ -299,8 +299,9 @@ agent = AGUIServer(
     capabilities=[drain("mcp")],
     # Gated without naming the write. The bridge marks a tool destructive from
     # the annotations the server lists, and a service tool is not read-only, so
-    # the guard defers `create_event` on that alone. The board mount next door
-    # names its writes in `require_approval` instead.
+    # the guard defers `create_event` on that alone. The board mount next door is
+    # gated by its spec tools' annotations the same way, and names its moves and
+    # bookings as well.
     config=build_ag_ui_config(
         tool_guard=ToolGuardConfig(enabled=True),
         approval_prompts={"create_event": "Add this event to the board?"},

@@ -11,7 +11,7 @@ import pytest
 from django.contrib.auth import get_user_model
 from django.core import checks
 from django.test import AsyncClient
-from django_admin_agent.admin_client_tools import ADMIN_CLIENT_TOOLS
+from django_admin_agent import bundled_guides
 from django_spec_agents.guides import Guide
 
 import agent.scripted as scripted
@@ -141,6 +141,9 @@ def _admin_ran_on(route_id: str, tools: frozenset[str], seen: list[str]) -> str:
 
     async_to_sync(post)()
     return seen[0]
+
+
+ADMIN_CLIENT_TOOLS = frozenset(tool for guide in bundled_guides() for tool in guide.tools)
 
 
 @pytest.mark.parametrize(

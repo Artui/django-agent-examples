@@ -794,11 +794,12 @@ dependencies = [
     #     connector a run left out. The admin mounts no connectors, so its sidebar
     #     owes nothing for the row. The frontends owe the Svelte app's strings for
     #     the row; the route id needs nothing, since every app has a route map.
-    #   - A release that re-vendored, so the frontends' ranges moved with it: the
-    #     component that reads a guide load as "Reading the guide" and lists a page's
-    #     alerts in its page map. The admin ships its own page guides, which replace
-    #     this backend's; the frontends owe the Svelte app's `readingGuide` and
-    #     `alerts: pageAlertsFrom()` in each hand-built page map.
+    #   - A release that re-vendored 0.27.0 and 0.28.0, so the frontends' ranges
+    #     moved with it. 0.27.0 is packaging and a leaner `<ag-ui-answer>` reader:
+    #     nothing owed. 0.28.0 is the component that reads a guide load as "Reading
+    #     the guide" and lists a page's alerts in its page map. The admin ships its
+    #     own page guides, which replace this backend's; the frontends owe the Svelte
+    #     app's `readingGuide` and `alerts: pageAlertsFrom()` in each hand-built map.
     "django-admin-agent>=0.70.0",
     # Declared because `agent/tools.py` and `agent/scripted.py` import it
     # directly: `RunContext` and `ToolReturn` for the server-side tools, and
