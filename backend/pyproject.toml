@@ -341,10 +341,10 @@ dependencies = [
     # Raised to the transport whose `AnswersServer` keeps the stored answer until a
     # regenerate completes, which the component reads back after a failed one:
     # `test_answers.py` holds it. That arrived one release below this floor, which is
-    # the newest so the stack is raised together. This one runs a mount with a run
-    # store behind a sync-only middleware, and refuses a deferred call in an answer's
-    # run rather than parking it, which no answer here makes. Its check for two
-    # directory mounts on one unscoped store is quiet here: each mount scopes its own.
+    # the newest so the stack is raised together, and adds only that a deferred call in
+    # an answer's run is refused rather than parked, which no answer here makes. The
+    # check for two directory mounts on one unscoped store, also new since the last
+    # floor, is quiet here: each mount scopes its own.
     "django-ag-ui[specs,harness,mcp,connectors]>=0.105.0",
     # Declared because `connectors/` imports each directly; all four arrive under
     # the [connectors] extra above, which is rule 1's case.
