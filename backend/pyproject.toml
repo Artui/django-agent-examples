@@ -340,10 +340,11 @@ dependencies = [
     #
     # Raised to the transport whose `AnswersServer` keeps the stored answer until a
     # regenerate completes, which the component reads back after a failed one:
-    # `test_answers.py` holds it. It also runs a mount with a run store behind a
-    # sync-only middleware, and refuses a deferred call in an answer's run rather
-    # than parking it, which no answer here makes. Its check for two directory mounts
-    # on one unscoped store is quiet here: each mount scopes its own.
+    # `test_answers.py` holds it. That arrived one release below this floor, which is
+    # the newest so the stack is raised together. This one runs a mount with a run
+    # store behind a sync-only middleware, and refuses a deferred call in an answer's
+    # run rather than parking it, which no answer here makes. Its check for two
+    # directory mounts on one unscoped store is quiet here: each mount scopes its own.
     "django-ag-ui[specs,harness,mcp,connectors]>=0.105.0",
     # Declared because `connectors/` imports each directly; all four arrive under
     # the [connectors] extra above, which is rule 1's case.
@@ -518,7 +519,8 @@ dependencies = [
     #
     # Raised to the runtime whose tool catalog says what each field of a spec's
     # result is for, so the chat draws `list_events` as rows titled by the event with
-    # the id left out. `test_result_rows.py` reads it on both spec routes.
+    # the id left out. `test_result_rows.py` reads it on both spec routes. That arrived
+    # one release below this floor, which adds a role nothing here uses.
     "django-spec-agents>=0.42.0",
     # The spec kernel, declared because both spec sets are written in it:
     # `board/specs.py` with DRF in its seats, and `agent/mcp_server.py` with the
@@ -540,7 +542,7 @@ dependencies = [
     # schema fragment merge the transports below apply.
     #
     # Raised with the runtime above, whose extras require it: the kernel that names
-    # those roles from the markings on the board's presenters.
+    # those roles from the markings on the board's presenters did so one release below.
     "django-service-specs>=0.43.0",
     # The MCP server `/mcp-agent/` bridges, declared because
     # `agent/mcp_server.py` builds one; the transport's [mcp] extra pulls it too.
@@ -822,8 +824,10 @@ dependencies = [
     #     component is a file set now, which only a vendoring host sees: the apps
     #     import the package as before, and the sandbox proxy page is still served
     #     from the admin's copy. A spec's list result draws as titled rows with no
-    #     setting. The bottom sheet, the capabilities document and the rest are
-    #     opt-ins neither route sets, so neither owes any host wiring.
+    #     setting. The React agents home reads each mount's capabilities document and
+    #     gains a Connectors row, both through its provider from the directory entry.
+    #     The bottom sheet and the rest are opt-ins no app sets, so no host wiring is
+    #     owed.
     "django-admin-agent>=0.72.0",
     # Declared because `agent/tools.py` and `agent/scripted.py` import it
     # directly: `RunContext` and `ToolReturn` for the server-side tools, and

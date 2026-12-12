@@ -42,8 +42,9 @@ interface Props {
  * A selected card offers two one-click answers. `version` is the row's
  * `updated_at`, so a move drops the answer shown. A move to another slot mounts the
  * card again with its panel closed, and the next open asks; a backlog reorder keeps the
- * card, so an open panel stays open and reads the new version's answer at once. The
- * server resolves the version itself, so a stale page never reads a stale answer.
+ * card, so an open panel stays open, finds no answer for the new version and offers to
+ * write one. The server resolves the version itself, so a stale page never reads a
+ * stale answer.
  */
 export function EventCard({ event, selected, onSelect, compact = false }: Props) {
   return (

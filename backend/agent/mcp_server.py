@@ -90,7 +90,8 @@ class HoldsPermission(PermissionCheck):
 class EventRow:
     """What a model is told about an event. Rendered off the model row by
     attribute, so it is a declaration of the output and never instantiated. The
-    markings title each row in the chat by its event and leave the id out of it."""
+    markings title each row in the chat by its event and leave the id out of it, and
+    tell the model to name an event by its title."""
 
     id: Annotated[int, FieldMarking.handle()]
     title: Annotated[str, FieldMarking.label()]

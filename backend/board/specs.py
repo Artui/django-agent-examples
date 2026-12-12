@@ -37,8 +37,9 @@ from board.services import create_event, move_event, reorder_event, slot_is_free
 
 _signed_in = (DRFPermissionCheck([IsAuthenticated]),)
 # What each field of a row is for, which the tool catalog carries to the chat: it
-# draws a result as rows titled by the label and leaves the handle out. HTTP names no
-# audience, so the API's answers are unchanged.
+# draws a result as rows titled by the label and leaves the handle out. The model is
+# told to name an event by its title too, and still receives the id to act on. HTTP
+# names no audience, so the API's answers are unchanged.
 _roles = {"id": FieldMarking.handle(), "title": FieldMarking.label()}
 _rendered_event = SerializerPresenter(EventSerializer, field_audiences=_roles)
 
