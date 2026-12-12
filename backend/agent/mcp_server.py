@@ -27,12 +27,13 @@ from __future__ import annotations
 import datetime
 from dataclasses import dataclass
 from collections import Counter
-from typing import Any
+from typing import Annotated, Any
 
 from django_ag_ui import AGUIServer, ToolRegistry, build_ag_ui_config
 from django_service_specs import (
     DataclassPresenter,
     DataclassValidator,
+    FieldMarking,
     PermissionCheck,
     SelectorKind,
     SelectorSpec,
@@ -88,10 +89,11 @@ class HoldsPermission(PermissionCheck):
 @dataclass
 class EventRow:
     """What a model is told about an event. Rendered off the model row by
-    attribute, so it is a declaration of the output and never instantiated."""
+    attribute, so it is a declaration of the output and never instantiated. The
+    markings title each row in the chat by its event and leave the id out of it."""
 
-    id: int
-    title: str
+    id: Annotated[int, FieldMarking.handle()]
+    title: Annotated[str, FieldMarking.label()]
     room: str
     day: datetime.date | None
     start_hour: int | None

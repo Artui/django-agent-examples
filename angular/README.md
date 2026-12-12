@@ -108,7 +108,8 @@ default so it never competes with a host's own switch in the `header-actions` sl
   them. The client is the part that grew: from the protocol's 1.0 it validates every
   event against schemas it ships, which brings a zod runtime and the protobuf
   encoder along with it, and took this app from about 810 kB to 1.06 MB.
-  The chat element's own releases have grown it since, to 1.34 MB at 0.21.0.
+  The chat element's own releases grew it to 1.34 MB at 0.21.0; since 0.39.0 its
+  panels load on first use, and the initial bundle is 1.23 MB.
 - Reloading used to truncate the restored transcript: the server sends
   `"toolCalls": null` on an assistant turn that called no tool, and the replay
   guarded only against the key being absent, so a `TypeError` stopped it at the
