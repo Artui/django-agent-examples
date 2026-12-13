@@ -12,6 +12,7 @@ register a spec that declares none, so this module fails at import.
 from __future__ import annotations
 
 from django_service_specs import (
+    FieldMarking,
     Parameter,
     Parameters,
     SelectorKind,
@@ -35,7 +36,12 @@ from board.serializers import (
 from board.services import create_event, move_event, reorder_event, slot_is_free
 
 _signed_in = (DRFPermissionCheck([IsAuthenticated]),)
-_rendered_event = SerializerPresenter(EventSerializer)
+# What each field of a row is for, which the tool catalog carries to the chat: it
+# draws a result as rows titled by the label and leaves the handle out. The model is
+# told to name an event by its title too, and still receives the id to act on. HTTP
+# names no audience, so the API's answers are unchanged.
+_roles = {"id": FieldMarking.handle(), "title": FieldMarking.label()}
+_rendered_event = SerializerPresenter(EventSerializer, field_audiences=_roles)
 
 list_events_spec = SelectorSpec(
     kind=SelectorKind.LIST,
@@ -44,7 +50,9 @@ list_events_spec = SelectorSpec(
     # `EventSerializer` itself, so a selection can narrow the board and never the
     # answer to a move. `shaped=True` because a `fields` selection decides which
     # keys a row has, so the declared output promises none of them.
-    presenter=SerializerPresenter(SelectableEventSerializer, shaped=True),
+    presenter=SerializerPresenter(
+        SelectableEventSerializer, shaped=True, field_audiences=_roles
+    ),
     permissions=_signed_in,
     # What a caller with no query string has to be told. Over HTTP `?fields=` is
     # just there for the serializer to read; the agent has no URL, so the

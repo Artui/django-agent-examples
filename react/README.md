@@ -112,8 +112,9 @@ the same shadow DOM with `::part()`.
 
 ## Notes
 
-- The production bundle is around 640 kB unsplit, most of it the chat element and
-  `@ag-ui/client`. Code-split it in a real app; a demo does not need to.
+- The production bundle is around 1.1 MB, most of it the chat element and
+  `@ag-ui/client`. The element's panels, tray and mic are chunks of their own that
+  load on first use. Code-split the rest in a real app; a demo does not need to.
 - The element requests the current thread's messages on mount, which is a `404`
   for a thread that has never been saved. Harmless, and visible in the console on
   a first visit.

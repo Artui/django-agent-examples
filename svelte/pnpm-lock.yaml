@@ -9,8 +9,8 @@ importers:
   .:
     dependencies:
       '@artooi/agents-web-components':
-        specifier: '>=0.28.0 <1.0.0'
-        version: 0.28.0(zod@3.25.76)
+        specifier: '>=0.40.0 <1.0.0'
+        version: 0.40.0(zod@3.25.76)
       svelte:
         specifier: ^5.59.2
         version: 5.59.2
@@ -47,9 +47,10 @@ packages:
   '@ag-ui/proto@1.0.0':
     resolution: {integrity: sha512-RXEdjD3RfZ/8fUEX+ZqN5SrZAxrOZ9oQt0FlEhN4Ie/YEOKDVv0u1g83fOhGxWJTTVAmYSM/xf+ijwixsmz2RA==}
 
-  '@artooi/agents-web-components@0.28.0':
-    resolution: {integrity: sha512-l4e5U+MIWVgvYSOcVbMhD1Z1G5WcioppNUwidRAFGvUmZDBHapJA62An2Y301hEV18rqrMBCnvKxwk7U2qRpAw==}
+  '@artooi/agents-web-components@0.40.0':
+    resolution: {integrity: sha512-Ke87BlFHcgbL+Re62JaFtZKaZNVwdqKUi1py+PbsoUbH6N6g657H+6nFDmJkqQ/d7nX07oRQLfxcVUP1pSmgjA==}
     engines: {node: '>=22'}
+    hasBin: true
 
   '@bufbuild/protobuf@2.14.0':
     resolution: {integrity: sha512-C3UGsiCwSprE2NKIIFA3hCDlpXTMCAXRZuEVp88L1GY36Y41+rYL5fryE+nOFhp4p4JPQvdV8PQ4DWgHgeTE+w==}
@@ -532,7 +533,7 @@ snapshots:
       '@protobuf-ts/protoc': 2.11.1
       zod: 3.25.76
 
-  '@artooi/agents-web-components@0.28.0(zod@3.25.76)':
+  '@artooi/agents-web-components@0.40.0(zod@3.25.76)':
     dependencies:
       '@ag-ui/client': 1.0.0
       '@ag-ui/core': 1.0.0(zod@3.25.76)

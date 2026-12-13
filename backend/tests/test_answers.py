@@ -70,6 +70,34 @@ async def test_moving_the_event_makes_the_next_open_a_new_run() -> None:
 
 
 @pytest.mark.django_db(transaction=True)
+async def test_a_regenerate_that_fails_keeps_the_answer_it_would_have_replaced(
+    monkeypatch: Any,
+) -> None:
+    """The component reads the kept answer back, so the card shows it rather than nothing."""
+    from agent.answers_server import answer_model
+
+    async def broken(messages: Any, info: Any) -> Any:
+        raise RuntimeError("the model is down")
+        yield ""
+
+    event = await _seed()
+    await _post("explain-event", event.pk)
+    before = await _get("explain-event", event.pk)
+    monkeypatch.setattr(answer_model, "stream_function", broken)
+
+    response = await AsyncClient().post(
+        _url("explain-event"),
+        data=json.dumps({"subject": str(event.pk), "regenerate": True}),
+        content_type="application/json",
+        headers=AUTH,
+    )
+    sent = b"".join([chunk async for chunk in response.streaming_content])
+
+    assert b"RUN_ERROR" in sent, sent[:300]
+    assert await _get("explain-event", event.pk) == before
+
+
+@pytest.mark.django_db(transaction=True)
 async def test_no_answer_thread_reaches_the_inbox_or_the_board_s_threads() -> None:
     event = await _seed()
     await run(user_message("what is on the board?"), thread="t-board")

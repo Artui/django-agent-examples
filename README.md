@@ -88,7 +88,8 @@ app. It connects remote MCP servers over OAuth: discovery, dynamic client
 registration and PKCE, against any server that follows the MCP authorization spec.
 `backend/connectors/` is the consumer side of django-spec-agents' connectors: the
 model, the policy, a Fernet credential store that refreshes tokens, and the sign-in
-flow.
+flow. The React app's agents home has the same panel for the board agent, whose
+directory entry names its URL.
 
 - **Who connects what.** A member's connectors are their own. An admin's are the
   team's: members see them read-only, sign in to each as themselves, and every call
@@ -217,6 +218,7 @@ scripted model instead, which checks the driver without a key.
 | Run the whole thing in another language | the component's `strings`, in the Svelte app |
 | Dictate instead of typing | `transcription_backend=` and the composer's `data-transcribe-url` |
 | Narrow a read, and recover from narrowing the wrong thing | a `fields` shape on the list spec, and the retry the transport sends back |
+| Draw a tool's result as titled rows, ids left out | `FieldMarking` on the spec's presenter, in `board/specs.py` and `agent/mcp_server.py` |
 | Hand a question to a sub-agent, and show it working | `SubAgents` wrapped in `SubAgentObserver`, on the board and admin mounts |
 | Connect a remote MCP server over OAuth, for yourself or the team | `ConnectorMount` and the component's `data-connectors-url` ([Connectors](#connectors)) |
 
