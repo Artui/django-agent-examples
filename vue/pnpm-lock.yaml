@@ -10,7 +10,7 @@ importers:
     dependencies:
       '@artooi/agents-web-components':
         specifier: '>=0.40.0 <1.0.0'
-        version: 0.40.0(zod@3.25.76)
+        version: 0.40.0(zod@4.6.7)
       vue:
         specifier: ^3.5.47
         version: 3.5.47(typescript@5.9.3)
@@ -719,15 +719,15 @@ packages:
   webpack-virtual-modules@0.6.2:
     resolution: {integrity: sha512-66/V2i5hQanC51vBQKPH4aI8NMAcBW59FVBs+rC7eGHupMyfn34q7rZIE+ETlJ+XTevqfUhVVBgSUNSW2flEUQ==}
 
-  zod@3.25.76:
-    resolution: {integrity: sha512-gzUt/qt81nXsFGKIFcC3YnfEAx5NkunCfnDlvuBSSFS02bcXu4Lmea0AFIUwbLWxWPx3d9p8S5QoaujKcNQxcQ==}
+  zod@4.6.7:
+    resolution: {integrity: sha512-g8W2D2kU6a8untc053fX1uVBKzM7yqAxW/3zwk83+6RyF2+SKOuV+c0wBDhUwzV1PaGapmZH+rmcUzPf+3CGwg==}
 
 snapshots:
 
   '@ag-ui/client@1.0.0':
     dependencies:
-      '@ag-ui/core': 1.0.0(zod@3.25.76)
-      '@ag-ui/encoder': 1.0.0(zod@3.25.76)
+      '@ag-ui/core': 1.0.0(zod@4.6.7)
+      '@ag-ui/encoder': 1.0.0(zod@4.6.7)
       '@ag-ui/proto': 1.0.0
       '@types/uuid': 10.0.0
       compare-versions: 6.1.1
@@ -735,30 +735,30 @@ snapshots:
       rxjs: 7.8.1
       untruncate-json: 0.0.1
       uuid: 11.1.1
-      zod: 3.25.76
+      zod: 4.6.7
 
-  '@ag-ui/core@1.0.0(zod@3.25.76)':
+  '@ag-ui/core@1.0.0(zod@4.6.7)':
     optionalDependencies:
-      zod: 3.25.76
+      zod: 4.6.7
 
-  '@ag-ui/encoder@1.0.0(zod@3.25.76)':
+  '@ag-ui/encoder@1.0.0(zod@4.6.7)':
     dependencies:
-      '@ag-ui/core': 1.0.0(zod@3.25.76)
+      '@ag-ui/core': 1.0.0(zod@4.6.7)
       '@ag-ui/proto': 1.0.0
     transitivePeerDependencies:
       - zod
 
   '@ag-ui/proto@1.0.0':
     dependencies:
-      '@ag-ui/core': 1.0.0(zod@3.25.76)
+      '@ag-ui/core': 1.0.0(zod@4.6.7)
       '@bufbuild/protobuf': 2.14.0
       '@protobuf-ts/protoc': 2.11.1
-      zod: 3.25.76
+      zod: 4.6.7
 
-  '@artooi/agents-web-components@0.40.0(zod@3.25.76)':
+  '@artooi/agents-web-components@0.40.0(zod@4.6.7)':
     dependencies:
       '@ag-ui/client': 1.0.0
-      '@ag-ui/core': 1.0.0(zod@3.25.76)
+      '@ag-ui/core': 1.0.0(zod@4.6.7)
       dompurify: 3.5.1
       marked: 18.0.11
     transitivePeerDependencies:
@@ -1319,4 +1319,4 @@ snapshots:
 
   webpack-virtual-modules@0.6.2: {}
 
-  zod@3.25.76: {}
+  zod@4.6.7: {}
