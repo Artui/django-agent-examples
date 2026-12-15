@@ -8,7 +8,8 @@ from ag_ui.core import AssistantMessage, Message, ToolMessage
 from django.http import HttpRequest
 from django_ag_ui import ThreadActivity, a2ui_activity
 
-# The React app's catalog (`react/src/assistant/boardCatalog.ts`): a call does not name it.
+# The React app's catalog (`react/src/assistant/boardCatalog.ts`): a call does not name it,
+# so a second id would need the old surfaces told apart here.
 BOARD_CATALOG_ID = "https://github.com/Artui/django-agent-examples/a2ui/board/v1"
 
 
@@ -36,7 +37,7 @@ class StoredSurfaces:
 
 def _was_painted(result: ToolMessage) -> bool:
     """Whether the call drew: a refused one is stored too, answered with its problems."""
-    return result.content.startswith("Surface ") and result.content.endswith(" rendered.")
+    return result.content.startswith("Surface ")
 
 
 def _surface(result: ToolMessage, arguments: dict[str, Any]) -> ThreadActivity:

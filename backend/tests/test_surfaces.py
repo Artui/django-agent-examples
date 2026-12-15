@@ -11,9 +11,11 @@ from asgiref.sync import async_to_sync
 from django.contrib.auth import get_user_model
 from django.test import Client, RequestFactory
 from django_ag_ui import A2UI_SCHEMA_CONTEXT_DESCRIPTION
+from django_spec_agents import AgentDeps
 from rest_framework.authtoken.models import Token
 
 from agent import surfaces
+from agent.staff_reads import _staff_request
 from agent.stored_surfaces import BOARD_CATALOG_ID, StoredSurfaces
 from board.models import Event
 from tests.connectors_server import free_port, rooms_server
@@ -140,11 +142,14 @@ def test_a_connector_s_rooms_are_drawn_once_the_call_is_allowed(issuer: Any) -> 
         connector = _add_facilities(origin)
         sign_in(_browser("demo"), connector, "alice")
         _approve_with_views(connector)
+        undrawn = async_to_sync(run)(asked)
         deferred = async_to_sync(partial(run, context=POSTED))(asked)
         settled = async_to_sync(partial(run, context=POSTED))(
             asked, *transcript(deferred), resume=approve(deferred)
         )
 
+    (listed,) = tool_calls(undrawn)
+    assert listed.endswith("__show_rooms"), "a page with no catalog still gets the rooms, in words"
     painted = [
         event for event in settled if event.get("activityType") in (None, "a2ui-surface")
     ]
@@ -187,7 +192,7 @@ async def test_a_page_that_posts_no_catalog_is_told_so_before_anything_is_read(b
     events = await run(user_message("draw my week"))
 
     assert calls(events) == []
-    assert "no A2UI catalog" in text(events)
+    assert "not offered `render_a2ui`" in text(events)
 
 
 @pytest.mark.django_db(transaction=True)
@@ -202,7 +207,7 @@ async def test_query_model_is_offered_to_staff_alone(board: Any) -> None:
 
 
 @pytest.mark.django_db(transaction=True)
-async def test_query_model_reads_only_what_the_user_s_admin_shows(board: Any) -> None:
+async def test_query_model_needs_the_admin_s_view_permission(board: Any) -> None:
     board.is_superuser = False
     await board.asave()
 
@@ -210,6 +215,85 @@ async def test_query_model_reads_only_what_the_user_s_admin_shows(board: Any) ->
 
     assert tool_calls(events) == ["query_model"]
     assert [event for event in events if event.get("type") == "RUN_ERROR"]
+
+
+@pytest.mark.django_db(transaction=True)
+def test_query_model_leaves_out_another_owner_s_events_even_for_a_superuser(board: Any) -> None:
+    other = get_user_model().objects.create(username="other")
+    Event.objects.create(
+        owner=other, title="Theirs", day="2026-08-12", start_hour=9, duration_hours=9
+    )
+
+    events = async_to_sync(partial(run, context=POSTED))(user_message("draw the longest bookings"))
+
+    _, _, data = _drawn(events)
+    assert [row["title"] for row in data["rows"]] == ["Workshop", "Planning", "Standup"]
+
+
+@pytest.mark.parametrize(("app_label", "model"), [("auth", "user"), ("board", "skill")])
+@pytest.mark.django_db(transaction=True)
+async def test_query_model_refuses_any_other_model_and_nothing_is_drawn(
+    board: Any, monkeypatch: pytest.MonkeyPatch, app_label: str, model: str
+) -> None:
+    arguments = {"app_label": app_label, "model": model}
+    drawing = surfaces.Drawing("query_model", arguments, surfaces.longest_bookings)
+    monkeypatch.setattr("agent.scripted.drawing_for", lambda text: drawing)
+
+    events = await run(user_message("draw the longest bookings"), context=POSTED)
+
+    assert set(tool_calls(events)) == {"query_model"}
+    assert "I could not read what to draw" in text(events)
+
+
+@pytest.mark.django_db
+def test_query_model_is_not_offered_to_a_run_with_no_request(board: Any) -> None:
+    assert not _staff_request(AgentDeps(user=board))
+    assert _staff_request(AgentDeps(user=board, call_context={"request": object()}))
+
+
+@pytest.mark.django_db(transaction=True)
+def test_hours_per_room_count_every_event_past_a_first_page(board: Any) -> None:
+    Event.objects.bulk_create(
+        Event(owner=board, title=f"Slot {n}", day="2026-08-12", start_hour=9, duration_hours=1)
+        for n in range(150)
+    )
+
+    events = async_to_sync(partial(run, context=POSTED))(user_message("draw the hours per room"))
+
+    _, _, data = _drawn(events)
+    assert data["rows"][0] == {"room": "No room", "hours": 150}
+
+
+@pytest.mark.django_db(transaction=True)
+def test_the_longest_bookings_stop_at_five(board: Any) -> None:
+    for title in ("A", "B", "C"):
+        Event.objects.create(
+            owner=board, title=title, day="2026-08-12", start_hour=9, duration_hours=1
+        )
+
+    events = async_to_sync(partial(run, context=POSTED))(user_message("draw the longest bookings"))
+
+    assert _drawn(events)[2]["count"] == 5
+
+
+@pytest.mark.parametrize("context", [POSTED, []])
+@pytest.mark.django_db(transaction=True)
+async def test_drawing_the_facilities_rooms_unconnected_says_how_to_connect(
+    board: Any, context: list[Any]
+) -> None:
+    events = await run(user_message("draw the facilities rooms"), context=context)
+
+    assert calls(events) == []
+    assert "No facilities connector offers" in text(events)
+
+
+def test_a_connector_s_odd_rooms_are_drawn_rather_than_ending_the_run() -> None:
+    answer = {"rooms": [{"name": "A"}, "B", {"name": "C", "seats": "x"}, {"name": "D", "seats": 3}]}
+
+    data = surfaces.room_seats(answer)["data"]
+
+    assert [(row["name"], row["seats"]) for row in data["rows"]] == [("A", 0), ("C", 0), ("D", 3)]
+    assert data["most"] == 3
 
 
 @pytest.mark.django_db(transaction=True)
@@ -227,7 +311,7 @@ async def test_the_catalog_reaches_the_model_whole_behind_a_full_board_s_page_ma
 @pytest.mark.parametrize(
     ("builder", "answer"),
     [
-        (surfaces.room_hours, []),
+        (surfaces.room_hours, {"items": []}),
         (surfaces.week_days, "The board is empty."),
         (surfaces.room_seats, {"rooms": []}),
         (surfaces.longest_bookings, []),
@@ -241,6 +325,9 @@ def test_an_empty_answer_still_makes_a_surface(builder: Any, answer: Any) -> Non
 
 def test_drawing_the_board_is_left_to_the_mcp_view() -> None:
     assert surfaces.drawing_for("draw the board") is None
+    assert surfaces.drawing_for("draw the board for this week") is None
+    assert surfaces.drawing_for("Draw the board with my rooms") is None
+    assert surfaces.drawing_for("drawer space in the rooms") is None
     assert surfaces.drawing_for("book a prize draw for the week") is None
 
 
@@ -277,3 +364,26 @@ def test_a_stored_call_whose_arguments_never_parsed_does_not_stop_a_thread_openi
     )
 
     assert found == []
+
+
+def test_only_a_surface_call_is_redrawn_and_one_without_data_has_no_data_to_fill() -> None:
+    arguments = json.dumps({"surfaceId": "s", "components": [{"id": "root", "component": "Card"}]})
+    stored = [
+        AssistantMessage(
+            id="a",
+            tool_calls=[
+                {"id": call_id, "function": {"name": name, "arguments": arguments}}
+                for call_id, name in [("c1", "render_a2ui"), ("c2", "other_tool")]
+            ],
+        ),
+        ToolMessage(id="t1", tool_call_id="c1", content="Surface 's' rendered."),
+        ToolMessage(id="t2", tool_call_id="c2", content="Surface 's' rendered."),
+    ]
+
+    (found,) = async_to_sync(StoredSurfaces().activities_for)(
+        "thread-test", messages=stored, request=RequestFactory().get("/")
+    )
+
+    assert found.after_message_id == "t1"
+    (created, updated) = found.event.content["a2ui_operations"]
+    assert "createSurface" in created and "updateComponents" in updated

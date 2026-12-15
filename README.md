@@ -92,10 +92,10 @@ calls `render_a2ui` with components and the rows to fill them.
   catalog: A2UI's basic components plus one of the app's own, `LoadBar`, a labelled bar.
   `registerA2ui(chat, { catalog })` posts it with each run, and the backend offers
   `render_a2ui` only to a page that did. The other three apps post none, so there the
-  agent says it has nothing to draw with.
+  agent says it has nothing to draw with, and lists the facilities rooms in words.
 - **Four surfaces, four reads.** Hours per room come from `list_events`, the week from
-  `week_overview`, the longest bookings from `query_model` (django-admin-agent's, which
-  reads as the user's own admin would, and is offered to staff only), and *draw the
+  `week_overview`, the longest bookings from `query_model` (django-admin-agent's, kept
+  here to the user's own events and offered to staff only), and *draw the
   facilities rooms* from the Facilities connector's `show_rooms`, set up
   [below](#connectors).
 - **Values are bound, not written in.** The tool's rows go in the surface's data and the

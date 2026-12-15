@@ -110,7 +110,8 @@ agent = AGUIServer(
     # settles; the report wakes this thread, and `drain` hands it to the model. The tool
     # result names the child's thread, which is what the card links to after a reload.
     #
-    # And the admin agent's `query_model`, for a staff user alone: see `agent/staff_reads.py`.
+    # And the admin agent's `query_model`, for staff and their own events alone: see
+    # `agent/staff_reads.py`.
     toolsets=[child_sessions(), staff_reads()],
     inbound_queue=inbound_queue,
     child_threads=runner,

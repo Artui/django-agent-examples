@@ -233,7 +233,7 @@ def _respond(turn: Turn, available: set[str], instructions: str = "") -> list[An
     if _MCP_AGENT.search(text):
         return _child_session_script(turn, available)
     # Before the facilities branch, which answers the same question in a sentence. A
-    # drawing names its subject, so "draw the board" still falls through to the view.
+    # drawing names its subject, and one that names the board falls through to the view.
     drawing = drawing_for(text)
     if drawing is not None:
         return _surface_script(turn, available, drawing, instructions)
@@ -314,17 +314,16 @@ def _surface_script(
     turn: Turn, available: set[str], drawing: Drawing, instructions: str = ""
 ) -> list[Any]:
     """Read with one tool, then draw its rows, if the page posted a catalog to draw from."""
-    if "render_a2ui" not in available:
-        return [
-            "This page has registered no A2UI catalog, so I have nothing to draw with. "
-            "The React app has one."
-        ]
+    tool = drawing.tool if drawing.tool in available else None
     if drawing.tool == "show_rooms":
         tool = next((name for name in sorted(available) if name.endswith("__show_rooms")), None)
-        if tool is None:
+        if tool is None or "render_a2ui" not in available:
             return _facilities_script(turn, available, instructions)
-    else:
-        tool = drawing.tool if drawing.tool in available else None
+    if "render_a2ui" not in available:
+        return [
+            "This run is not offered `render_a2ui`, so I have nothing to draw with. The board "
+            "assistant has it in the React app, which posts an A2UI catalog."
+        ]
     if tool is None:
         return [f"This run is not offered `{drawing.tool}`, so I cannot read what to draw."]
     if turn.round == 0:

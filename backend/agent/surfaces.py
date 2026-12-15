@@ -20,22 +20,16 @@ class Drawing:
 
 
 def drawing_for(prompt: str) -> Drawing | None:
-    """The drawing a prompt that opens with "draw" names, or `None` when it names none."""
+    """The drawing a prompt opening with "draw" names; the board itself is the MCP view's."""
     text = prompt.strip().lower()
-    if re.match(r"draw\b", text) is None:
+    if re.match(r"draw\b", text) is None or "the board" in text:
         return None
     return next((drawing for cue, drawing in _DRAWINGS if re.search(cue, text)), None)
 
 
-def rows_of(content: Any) -> list[dict[str, Any]]:
-    """The rows of a read, whether the tool answers a list or a page of `items`."""
-    rows = content.get("items") if isinstance(content, dict) else content
-    return [row for row in rows if isinstance(row, dict)] if isinstance(rows, list) else []
-
-
 def room_hours(content: Any) -> dict[str, Any]:
     hours: Counter[str] = Counter()
-    for event in rows_of(content):
+    for event in content["items"]:
         if event.get("day") is not None:
             hours[event.get("room") or "No room"] += event["duration_hours"]
     rows = [{"room": room, "hours": booked} for room, booked in hours.most_common()]
@@ -67,12 +61,15 @@ def week_days(content: Any) -> dict[str, Any]:
 
 
 def room_seats(content: Any) -> dict[str, Any]:
-    rooms = content.get("rooms") if isinstance(content, dict) else None
-    kept = ("name", "floor", "seats")
+    """Another server's answer, so a room it half describes is drawn empty, not raised on."""
+    rooms = [room for room in content["rooms"] if isinstance(room, dict)]
     return _bars(
         "room-seats",
         title="Seats per room, as Facilities lists them",
-        rows=[{key: room.get(key) for key in kept} for room in rooms or []],
+        rows=[
+            {"name": room.get("name"), "floor": room.get("floor"), "seats": _amount(room, "seats")}
+            for room in rooms
+        ],
         amount="seats",
         label=_format("${name}, floor ${floor}"),
         text=_counted("seats", "seat"),
@@ -84,7 +81,7 @@ def longest_bookings(content: Any) -> dict[str, Any]:
     return _bars(
         "longest-bookings",
         title="Longest bookings",
-        rows=rows_of(content),
+        rows=content,
         amount="duration_hours",
         label={"@path": "title"},
         text=_counted("duration_hours", "hour"),
@@ -134,6 +131,11 @@ def _bars(
     }
 
 
+def _amount(row: dict[str, Any], key: str) -> int | float:
+    value = row.get(key)
+    return value if isinstance(value, int | float) else 0
+
+
 def _function(name: str, **args: Any) -> dict[str, Any]:
     return {"@call": name, "args": args}
 
@@ -171,6 +173,6 @@ _DRAWINGS: tuple[tuple[str, Drawing], ...] = (
             longest_bookings,
         ),
     ),
-    (r"\bhours\b|\brooms?\b", Drawing("list_events", {}, room_hours)),
+    (r"\bhours\b|\brooms?\b", Drawing("list_events", {"limit": 1000}, room_hours)),
     (r"\bweek\b|\bdays?\b", Drawing("week_overview", {}, week_days)),
 )
