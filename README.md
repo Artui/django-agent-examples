@@ -93,11 +93,11 @@ calls `render_a2ui` with components and the rows to fill them.
   `registerA2ui(chat, { catalog })` posts it with each run, and the backend offers
   `render_a2ui` only to a page that did. The other three apps post none, so there the
   agent says it has nothing to draw with, and lists the facilities rooms in words.
-- **Four surfaces, four reads.** Hours per room come from `list_events`, the week from
+- **Five surfaces, five reads.** Hours per room come from `list_events`, the week from
   `week_overview`, the longest bookings from `query_model` (django-admin-agent's, kept
-  here to the user's own events and offered to staff only), and *draw the
-  facilities rooms* from the Facilities connector's `show_rooms`, set up
-  [below](#connectors).
+  here to the user's own events and offered to staff only), *draw what is on my screen*
+  from the page's own `read_board`, and *draw the facilities rooms* from the Facilities
+  connector's `show_rooms`, set up [below](#connectors).
 - **Values are bound, not written in.** The tool's rows go in the surface's data and the
   components point at them, so the same components can be filled again from a later read.
 - **A reopened thread draws them again.** A surface is pushed beside the conversation,
@@ -108,6 +108,7 @@ calls `render_a2ui` with components and the rows to fill them.
 
 A drawn surface can outlive its conversation. In the React app, press **Save as a widget**
 under one: a live widget reads its data again, a snapshot keeps it as it was.
+[The backend's README](backend/README.md#saved-widgets) says which can be live and who may share.
 
 - **On the board**, `<ag-ui-widgets>` lists them under **Saved widgets**, to refresh or pin.
   A button that writes first shows the call and asks, and the board reloads after it.

@@ -543,7 +543,7 @@ dependencies = [
     #
     # Raised to the runtime the transport requires. `AbstractWidget`, `AbstractWidgetPin`
     # and `WidgetPolicy`, which `board/` subclasses, arrived below it.
-    "django-spec-agents>=0.49.0",
+    "django-spec-agents>=0.50.0",
     # The spec kernel, declared because both spec sets are written in it:
     # `board/specs.py` with DRF in its seats, and `agent/mcp_server.py` with the
     # kernel's own validator, presenters and permission checks, over the same
