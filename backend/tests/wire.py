@@ -50,6 +50,8 @@ async def run(
     path: str = "/agent/",
     auth: dict[str, str] | None = None,
     context: list[dict[str, Any]] | None = None,
+    forwarded: dict[str, Any] | None = None,
+    run_id: str | None = None,
 ) -> list[dict[str, Any]]:
     """POST one `RunAgentInput` and collect the events it streams back.
 
@@ -58,12 +60,12 @@ async def run(
     """
     payload: dict[str, Any] = {
         "threadId": thread,
-        "runId": f"run-{uuid.uuid4().hex[:8]}",
+        "runId": run_id or f"run-{uuid.uuid4().hex[:8]}",
         "messages": list(messages),
         "tools": NO_CLIENT_TOOLS if tools is None else tools,
         "context": [] if context is None else context,
         "state": {} if state is None else state,
-        "forwardedProps": {},
+        "forwardedProps": {} if forwarded is None else forwarded,
     }
     if resume is not None:
         payload["resume"] = resume

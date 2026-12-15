@@ -30,11 +30,12 @@ from agent.child_sessions import child_sessions, drain, inbound_queue, run_store
 from agent.delegation import delegation
 from agent.guide_sets import BOARD_CLIENT_TOOLS
 from agent.guide_sets import load as load_guides
-from agent.model import build_demo_model, build_reviewer_model
+from agent.model import build_demo_model, build_reviewer_model, build_widget_compiler_model
 from agent.staff_reads import staff_reads
 from agent.stored_surfaces import StoredSurfaces
 from agent.tools import registry as tool_registry
 from agent.transcribe import ScriptedTranscriptionBackend
+from agent.widgets import widget_mount
 from board.models import Routine, Skill
 from connectors.models import Connector
 from connectors.oauth_flow import McpOAuthFlow
@@ -74,6 +75,8 @@ skills.add(
 )
 
 
+board_tools = SpecToolset(spec_registry, descriptions=spec_descriptions)
+
 agent = AGUIServer(
     tool_registry,
     id="board",
@@ -85,7 +88,7 @@ agent = AGUIServer(
     # agent as tools with no MCP hop in the path.
     # Pre-built so each tool carries its description: a registry source would
     # reach the model with none.
-    service_specs=SpecToolset(spec_registry, descriptions=spec_descriptions),
+    service_specs=board_tools,
     # A sub-agent, the planner, which this agent can hand a question to. The
     # wrapper is what makes the hand-off visible: see `agent/delegation.py`.
     #
@@ -169,6 +172,12 @@ agent = AGUIServer(
     # A surface is pushed beside the conversation rather than stored in it, so a reopened
     # thread would say "drawn above" under nothing: see `agent/stored_surfaces.py`.
     thread_activity_source=StoredSurfaces(),
+    # Saved widgets: `widgets/` keeps a drawn surface outside the chat, refreshes it by
+    # replaying its reads as whoever looks, and runs its button. It reads the surface back
+    # from `step_store` below, never from what the browser sends. `agent/widgets.py` binds the
+    # button itself, so no model is asked what it does, and every click still asks the person.
+    # Who may see and share a widget is `board/widget_policy.py`.
+    widgets=widget_mount(str(board_tools.id)),
     # Uploads. One argument turns on three things at once: the composer grows a
     # clip, `attachments/` is mounted beside the run endpoint, and the agent gains
     # a per-request `read_attachment` tool scoped to the acting user.
@@ -272,11 +281,13 @@ agent = AGUIServer(
         # field, so the wording lives here, beside the policy that gates it.
         approval_prompts={
             "create_event": "Add this event to the board?",
-            "move_event": "Move this event, saving straight away?",
+            "move_event": "Move this event now? With no day, it goes back to the backlog.",
         },
         # A2UI surfaces: a page that posts a catalog is offered `render_a2ui`, which draws
         # from that catalog. The React app posts one; the others are not offered the tool.
         a2ui_enabled=True,
+        # A live save asks this model once for the recipe its refreshes follow; no refresh does.
+        widget_compiler_model=build_widget_compiler_model(),
         # The catalog shares one ceiling with what else the page posts, and the page map,
         # which grows with the board, goes ahead of it: under the default a full week
         # would cut the catalog short for the model.

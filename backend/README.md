@@ -32,6 +32,8 @@ ASGI is not optional — the agent endpoint streams.
 | `agent/tools.py` | Server-side tools that are not board operations. |
 | `agent/staff_reads.py` | django-admin-agent's `query_model` on the board mount, for staff. |
 | `agent/surfaces.py` | The A2UI surfaces the offline model draws, and the read each is fed by. |
+| `agent/widgets.py` | Which of those may be kept as [saved widgets](#saved-widgets), and what their button calls. |
+| `agent/scripted_compiler.py` | The offline model that writes a live widget's recipe. |
 | `agent/stored_surfaces.py` | Puts a reopened thread's surfaces back, from the calls it stores. |
 | `agent/scripted.py` | The offline model. |
 | `agent/transcribe.py` | The offline speech-to-text, on the same terms. |
@@ -54,6 +56,11 @@ ASGI is not optional — the agent endpoint streams.
 | `GET /agent/runs/` | Which runs have a snapshot, for the ⭯ checkpoint panel. |
 | `POST /agent/resume/<id>/` | A new run seeded from that run's snapshot. |
 | `POST /agent/fork/<id>/` | The same, for a run the chat puts in a conversation of its own. |
+| `GET`, `POST /agent/widgets/` | The caller's saved widgets (`?pinned=1`, `?scope=shared`); save a drawn surface. |
+| `GET`, `DELETE /agent/widgets/<id>/` | One widget as this viewer may see it; delete it. |
+| `POST /agent/widgets/<id>/refresh/` | Read a live widget's data again, as this viewer. |
+| `POST /agent/widgets/<id>/actions/` | A press on its button: asks first, then runs the tool. |
+| `PUT`, `DELETE /agent/widgets/<id>/pin/` | This viewer's own pin. |
 | `POST /agent/transcribe/` | A clip in, a transcript out; scripted, so no provider. |
 | `/admin/` | The board through `django.contrib.admin`, with the agent in its chrome. |
 | `POST /admin-agent/` | The admin's own AG-UI endpoint: session principal, CSRF on. |
@@ -251,6 +258,46 @@ In a deployment, the second is a cron line or a systemd timer, not a shell loop:
 
 SQLite ignores the row lock `run_due_routines` takes, so run one sweep at a time here;
 on PostgreSQL two overlapping sweeps fire a routine once.
+
+## Saved widgets
+
+A surface the board agent drew can be kept outside the chat, as a **snapshot** of its data
+or **live**. A live widget holds a recipe: which of the chat's tool calls to make again, and
+an expression for each value of its data. `agent/scripted_compiler.py` writes that recipe
+offline (with `DEMO_MODEL` set, the real model does), and the server keeps only what gives
+the drawn data again. A refresh asks no model: it makes the calls as whoever is looking.
+
+| Ask for | Live | Fed by |
+| --- | --- | --- |
+| *draw the hours booked per room* | yes | `list_events` |
+| *draw the longest bookings* | yes; filled for staff only | `query_model` |
+| *draw what is on my screen* | yes; the browser answers | `read_board`, a tool of the page's |
+| *draw my week* | snapshot only | `week_overview` |
+| *draw the facilities rooms* | snapshot only | a connector's `show_rooms` |
+
+The last two cannot be live because a refresh calls only a tool that says it reads and that
+asks nobody. `week_overview` carries no read-only hint, and its answer is a sentence rather
+than rows; the connector's tool asks before it runs. Saving either live is a `400`.
+
+- **Who sees and shares.** `board/widget_policy.py` decides. Everyone keeps widgets of their
+  own, and an organisation's admin (the `demo` user) may share a live one with it. The
+  `member` user sees shared widgets and cannot share. A shared snapshot is refused, since it
+  would show everyone the saver's own data.
+- **A shared widget shows each viewer their own board.** `seed_board` gives `member` a small
+  week in another room, so the two users' "hours per room" differ. The longest bookings stay
+  empty for `member`: `query_model` is offered to staff alone.
+- **The button.** "To backlog" on a booking calls `move_event`, bound in `agent/widgets.py`,
+  so no model decides what it does. Every press shows the question first. Pressed in the
+  chat, before anything is saved, the agent makes the same call behind the same approval.
+- **Once a minute.** One viewer refreshes one widget at most once in 60 seconds; sooner is a
+  `429` with `Retry-After`. A button that worked lets one refresh through early. A chat
+  about a widget reads it through the same allowance.
+- **One process.** The minute, the values last shown, a refresh that waits for the browser
+  and the keys that keep a repeated save from making two widgets are in Django's cache. This
+  project sets no `CACHES`, so that is the memory of the one `uvicorn` process. A second
+  process needs a cache they share, such as Redis.
+
+`tests/test_widgets.py` drives all of it over HTTP.
 
 ## Errors
 
