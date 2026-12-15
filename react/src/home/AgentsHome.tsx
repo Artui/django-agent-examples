@@ -6,9 +6,10 @@
  * on the user (`<ag-ui-inbox variant="list">`, with a badge in the header), the
  * widgets they pinned on the board (`<ag-ui-widgets pinned>`), the
  * conversations of the agent in front (`<ag-ui-threads>`, a rail on a wide page
- * and pills on a narrow one), and the chat as the page. The gallery draws no
- * section of its own: the run marks on each row (running, waiting, unread) are
- * the threads element's, from the mount's thread status.
+ * and pills on a narrow one), and the chat as the page. The gallery adds
+ * only the fold and heading over the pinned ones: the run marks on each row
+ * (running, waiting, unread) are the threads element's, from the mount's thread
+ * status.
  *
  * The same order of operations as `Assistant.tsx`: create, configure, append.
  * The provider reads the directory on connect, with its own headers, and the
@@ -79,7 +80,7 @@ export function AgentsHome({ onBoard }: { onBoard: () => void }) {
         noPinnedWidgets:
           "Nothing pinned yet. Press Pin on a saved widget on the scheduling board.",
         unread:
-          "Some of this data could not be read. What is on the board's screen can only be read there.",
+          "Some of this data could not be read. If it was drawn from the board's screen, open the board to read it.",
       }),
     );
     pinned.querySelector("ag-ui-widgets")?.setAttribute("pinned", "");
