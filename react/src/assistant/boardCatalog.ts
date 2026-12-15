@@ -1,0 +1,97 @@
+/**
+ * The gallery's A2UI catalog: the component's basic one, plus one of this app's own.
+ *
+ * A surface the agent draws names components from here and nothing else, so a host
+ * widens what can be drawn by adding to this object, never by accepting markup. The
+ * schema is what the agent reads, and the renderer is what the page draws.
+ *
+ * It is exported as one object because every place that draws a stored surface needs
+ * the same one: a surface keeps the catalog id it was drawn under. A change that
+ * breaks a drawn surface takes a new id.
+ */
+
+import type { registerA2ui } from "@artooi/agents-web-components/a2ui";
+import "./surfaces.css";
+
+type HostCatalog = NonNullable<NonNullable<Parameters<typeof registerA2ui>[1]>["catalog"]>;
+type Renderer = HostCatalog["renderers"][string];
+
+const DYNAMIC_STRING = { $ref: "DynamicString" };
+const DYNAMIC_NUMBER = { $ref: "DynamicNumber" };
+
+/** A finite number, or 0: the data is the agent's, so nothing here may throw on it. */
+function amount(value: unknown): number {
+  const read = typeof value === "number" ? value : Number.NaN;
+  return Number.isFinite(read) ? read : 0;
+}
+
+function words(value: unknown): string {
+  return typeof value === "string" || typeof value === "number" ? String(value) : "";
+}
+
+/**
+ * One labelled bar. Each property is read through `scope.watch`, which is what
+ * redraws it when the surface's data changes, and every word is set as text.
+ *
+ * The element's root part is named by the component (`a2ui-load-bar`); the inner
+ * parts are named here, and `surfaces.css` styles all of them from the page.
+ */
+const loadBar: Renderer = (component, scope) => {
+  const root = document.createElement("div");
+  const piece = (role: string, tag = "span"): HTMLElement => {
+    const element = document.createElement(tag);
+    element.setAttribute("part", `a2ui-load-bar-${role}`);
+    return element;
+  };
+  const label = piece("label");
+  const reading = piece("value");
+  const track = piece("track", "div");
+  const fill = piece("fill", "div");
+  // The label and the reading already say it in words.
+  track.setAttribute("aria-hidden", "true");
+  track.append(fill);
+  root.append(label, reading, track);
+
+  let value = 0;
+  let max = 0;
+  let text = "";
+  const draw = () => {
+    const share = max > 0 ? Math.min(Math.max(value / max, 0), 1) : 0;
+    fill.style.inlineSize = `${share * 100}%`;
+    reading.textContent = text === "" ? String(value) : text;
+  };
+  scope.watch(component["label"], (read) => {
+    label.textContent = words(read);
+  });
+  scope.watch(component["value"], (read) => {
+    value = amount(read);
+    draw();
+  });
+  scope.watch(component["max"], (read) => {
+    max = amount(read);
+    draw();
+  });
+  scope.watch(component["text"], (read) => {
+    text = words(read);
+    draw();
+  });
+  return root;
+};
+
+export const boardCatalog: HostCatalog = {
+  catalogId: "https://github.com/Artui/django-agent-examples/a2ui/board/v1",
+  components: {
+    LoadBar: {
+      description:
+        "One labelled horizontal bar showing value against max. Repeat it over rows to compare amounts; give every bar the same max.",
+      properties: {
+        label: { ...DYNAMIC_STRING, description: "What the bar measures, such as a room." },
+        value: { ...DYNAMIC_NUMBER, description: "The amount the bar shows." },
+        max: { ...DYNAMIC_NUMBER, description: "The amount that fills the bar." },
+        text: { ...DYNAMIC_STRING, description: "The amount in words; the bare value if left out." },
+      },
+      required: ["label", "value", "max"],
+    },
+  },
+  renderers: { LoadBar: loadBar },
+};

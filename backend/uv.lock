@@ -10,6 +10,15 @@ resolution-markers = [
 ]
 
 [[package]]
+name = "ag-ui-a2ui-toolkit"
+version = "0.0.6"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/7b/fd/31d73e2b31dd82c3c8104a3699023b9be06af580cffcc8ce7ae28bb56362/ag_ui_a2ui_toolkit-0.0.6.tar.gz", hash = "sha256:063576165d92149957e1b9cf17626b6feff0b9d758d4cf9fdebc81fa3f5be746", size = 19329, upload-time = "2026-11-02T19:58:59.686Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/6e/22/5ee5d58ae73bd25963c28e59e577186ae0be5dc540451d1280ecce6016ab/ag_ui_a2ui_toolkit-0.0.6-py3-none-any.whl", hash = "sha256:c4730b485f322b50cae40861cb2cf2ed617258917ffcb1c0d2a1d5f434c8d371", size = 21670, upload-time = "2026-11-02T19:58:58.829Z" },
+]
+
+[[package]]
 name = "ag-ui-gallery-backend"
 version = "0.1.0"
 source = { virtual = "." }
@@ -18,7 +27,7 @@ dependencies = [
     { name = "cryptography" },
     { name = "django" },
     { name = "django-admin-agent" },
-    { name = "django-ag-ui", extra = ["connectors", "harness", "mcp", "specs"] },
+    { name = "django-ag-ui", extra = ["a2ui", "connectors", "harness", "mcp", "specs"] },
     { name = "django-service-specs" },
     { name = "django-spec-agents" },
     { name = "django-spec-cli" },
@@ -51,7 +60,7 @@ requires-dist = [
     { name = "cryptography", specifier = ">=44.0" },
     { name = "django", specifier = ">=5.2" },
     { name = "django-admin-agent", specifier = ">=0.73.0" },
-    { name = "django-ag-ui", extras = ["specs", "harness", "mcp", "connectors"], specifier = ">=0.109.0" },
+    { name = "django-ag-ui", extras = ["specs", "harness", "mcp", "connectors", "a2ui"], specifier = ">=0.110.0" },
     { name = "django-service-specs", specifier = ">=0.43.0" },
     { name = "django-spec-agents", specifier = ">=0.48.0" },
     { name = "django-spec-cli", specifier = ">=0.9.0" },
@@ -436,7 +445,7 @@ wheels = [
 
 [[package]]
 name = "django-ag-ui"
-version = "0.109.0"
+version = "0.110.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "ag-ui-protocol" },
@@ -445,12 +454,15 @@ dependencies = [
     { name = "django-spec-agents" },
     { name = "pydantic-ai-slim", extra = ["ag-ui"] },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/30/a1/9ed98f6be3bea9b83f31d2e8ee16414481847baf99d293e0691a9873dbab/django_ag_ui-0.109.0.tar.gz", hash = "sha256:7e919d5b3bc5aabd23616ae03f41abbccbb99c2af624430d914910d3734cc482", size = 1048121, upload-time = "2026-12-14T15:20:38.042Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/26/d0/1c012a59f461942c753176d0b418652db699e8bfbfb9283b7d7f77d9e395/django_ag_ui-0.110.0.tar.gz", hash = "sha256:4dc7a6ee79148ae1435d1f96e40316c7a3f50f03c839cc9b4a8f1c38aa3cfa1d", size = 1052204, upload-time = "2026-12-15T10:05:41.456Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/3d/0d/3bc447d88949e34c085e672770a2bd121401414822a3ac89e415955a2497/django_ag_ui-0.109.0-py3-none-any.whl", hash = "sha256:a653fe09aea04403ac9dac9cea4bd6bfe5206bb4ab6d4fc075dfb4892c731725", size = 277927, upload-time = "2026-12-14T15:20:36.656Z" },
+    { url = "https://files.pythonhosted.org/packages/5c/49/ab5aab8beeab31afbf3746f625bcd1993fb3914dc644d43a0712507eac23/django_ag_ui-0.110.0-py3-none-any.whl", hash = "sha256:29cdbdde963f980eff52bd3f0cc343ffea5d7f19e4eb36a1762eecf74187573d", size = 278559, upload-time = "2026-12-15T10:05:40.071Z" },
 ]
 
 [package.optional-dependencies]
+a2ui = [
+    { name = "ag-ui-a2ui-toolkit" },
+]
 connectors = [
     { name = "django-spec-agents", extra = ["connectors"] },
 ]

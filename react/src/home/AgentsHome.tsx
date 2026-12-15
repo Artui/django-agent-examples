@@ -15,12 +15,14 @@
  */
 
 import { defineAgents } from "@artooi/agents-web-components";
+import { registerA2ui } from "@artooi/agents-web-components/a2ui";
 import { defineChat } from "@artooi/agents-web-components/chat";
 import { registerMcpApps } from "@artooi/agents-web-components/mcp-apps";
 import { defineInbox } from "@artooi/agents-web-components/inbox";
 import { defineThreads } from "@artooi/agents-web-components/threads";
 import { useEffect, useRef, useState } from "react";
 import { SANDBOX_PROXY_URL, authHeaders } from "../api";
+import { boardCatalog } from "../assistant/boardCatalog";
 import "./home.css";
 
 const NARROW = "(max-width: 640px)";
@@ -76,6 +78,12 @@ export function AgentsHome({ onBoard }: { onBoard: () => void }) {
       sandboxProxyUrl: SANDBOX_PROXY_URL,
     });
 
+    // The board's catalog, so a board thread opened here draws its surfaces too. Posted to
+    // whichever agent is in front; one whose mount has A2UI off is not offered the tool.
+    const stopPosting = registerA2ui(chat as unknown as Parameters<typeof registerA2ui>[0], {
+      catalog: boardCatalog,
+    });
+
     // `/home?agent=mcp&thread=<id>` opens that thread once the directory lists its agent:
     // how a child-session link on the board's own chat lands here.
     const wanted = new URLSearchParams(window.location.search);
@@ -116,6 +124,7 @@ export function AgentsHome({ onBoard }: { onBoard: () => void }) {
       providerRef.current = null;
       narrow.removeEventListener("change", fit);
       badge.remove();
+      stopPosting();
       provider.remove();
     };
   }, []);

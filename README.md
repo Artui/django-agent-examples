@@ -62,6 +62,8 @@ Ask the assistant:
 - *move standup to Friday* — a day and no hour, so it asks which slot
 - *ask the planner when Friday is free* — the agent hands the question to a
   sub-agent, and the tool card shows the planner working until it answers
+- *draw the hours booked per room*, *draw my week* or *draw the longest bookings*, in
+  the React app, whose catalog the agent draws from ([Drawn surfaces](#drawn-surfaces))
 
 To be someone else, set `VITE_DEMO_TOKEN` before `pnpm dev` or `pnpm build` in the
 React, Vue or Svelte app, or put it in that app's `.env.local` (git-ignored).
@@ -80,6 +82,27 @@ Or attach [`samples/week.csv`](samples/week.csv) with the clip in the composer a
 say *import these events*. The file uploads out of band, the agent reads it
 server-side, and each row it finds asks before it is written — so that one sentence
 also shows what a batch of gated writes looks like.
+
+## Drawn surfaces
+
+In the React app the agent can answer with an A2UI surface: it reads with a tool, then
+calls `render_a2ui` with components and the rows to fill them.
+
+- **The page brings the components.** `react/src/assistant/boardCatalog.ts` is the
+  catalog: A2UI's basic components plus one of the app's own, `LoadBar`, a labelled bar.
+  `registerA2ui(chat, { catalog })` posts it with each run, and the backend offers
+  `render_a2ui` only to a page that did. The other three apps post none, so there the
+  agent says it has nothing to draw with.
+- **Four surfaces, four reads.** Hours per room come from `list_events`, the week from
+  `week_overview`, the longest bookings from `query_model` (django-admin-agent's, which
+  reads as the user's own admin would, and is offered to staff only), and *draw the
+  facilities rooms* from the Facilities connector's `show_rooms`, set up
+  [below](#connectors).
+- **Values are bound, not written in.** The tool's rows go in the surface's data and the
+  components point at them, so the same components can be filled again from a later read.
+- **A reopened thread draws them again.** A surface is pushed beside the conversation,
+  not stored in it. `backend/agent/stored_surfaces.py` rebuilds each one from the stored
+  `render_a2ui` call.
 
 ## Connectors
 

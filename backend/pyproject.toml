@@ -352,7 +352,11 @@ dependencies = [
     # though their composers send an upload's ref, never the bytes. Runs recorded below
     # this floor can still lose an inline image on a resume. Saved widgets arrived on the
     # way and stay off: no mount passes `widgets=`.
-    "django-ag-ui[specs,harness,mcp,connectors]>=0.109.0",
+    #
+    # [a2ui] is the validator behind `render_a2ui`: the board mount enables A2UI, and a
+    # mount that does without this extra fails at import. The floor is the newest release;
+    # `test_surfaces.py` draws through it.
+    "django-ag-ui[specs,harness,mcp,connectors,a2ui]>=0.110.0",
     # Declared because `connectors/` imports each directly; all four arrive under
     # the [connectors] extra above, which is rule 1's case.
     #
