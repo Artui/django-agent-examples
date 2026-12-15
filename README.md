@@ -104,6 +104,21 @@ calls `render_a2ui` with components and the rows to fill them.
   not stored in it. `backend/agent/stored_surfaces.py` rebuilds each one from the stored
   `render_a2ui` call.
 
+### Saved widgets
+
+A drawn surface can outlive its conversation. In the React app, press **Save as a widget**
+under one: a live widget reads its data again, a snapshot keeps it as it was.
+
+- **On the board**, `<ag-ui-widgets>` lists them under **Saved widgets**, to refresh or pin.
+  A button that writes first shows the call and asks, and the board reloads after it.
+- **On the agents home**, the pinned ones are in the rail.
+- **Some data is the page's.** *Draw what is on my screen* is refreshed by the server asking
+  the page to run `read_board`, which `react/src/widgets/SavedWidgets.tsx` registers as
+  `refreshable`. The home has no board to read, so there that widget says its data could not
+  be read.
+- **Chat about this** names the widget to the chat, which shows it as a chip. On the home the
+  board agent comes to the front first, since it is the one that can read a widget.
+
 ## Connectors
 
 The header's **More** menu has a **Connectors** panel on the board mount of every

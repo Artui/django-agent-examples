@@ -10,6 +10,12 @@ ag-ui-chat::part(a2ui-card) {
   background: var(--ag-ui-assistant-bg);
 }
 
+/* A list of saved widgets does not pass its cards' surface parts on, so there the same
+   surface is set by token, and the LoadBar rules below do not reach. */
+ag-ui-widgets {
+  --ag-ui-wash: var(--ag-ui-assistant-bg);
+}
+
 ag-ui-chat::part(a2ui-load-bar) {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;

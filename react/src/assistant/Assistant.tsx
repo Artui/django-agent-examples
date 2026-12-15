@@ -17,9 +17,11 @@ import type { PageMap, RouteMap, UiStrings } from "@artooi/agents-web-components
 import { registerA2ui } from "@artooi/agents-web-components/a2ui";
 import { defineChat } from "@artooi/agents-web-components/chat";
 import { registerMcpApps, type McpAppsHost } from "@artooi/agents-web-components/mcp-apps";
+import { CHAT_ABOUT_EVENT, type WidgetReference } from "@artooi/agents-web-components/widget";
 import { useEffect, useRef } from "react";
 import { useLocation } from "react-router-dom";
 import { SANDBOX_PROXY_URL, authHeaders } from "../api";
+import { WIDGETS_URL } from "../widgets/widgetList";
 import { boardCatalog } from "./boardCatalog";
 
 export interface AssistantProps {
@@ -61,6 +63,8 @@ type ChatElement = HTMLElement & {
   confirmPredicate: (name: string, args: Record<string, unknown>) => boolean;
   strings: Partial<UiStrings>;
   refreshPlace: () => void;
+  setCollapsed: (collapsed: boolean) => void;
+  chatAbout: (reference: WidgetReference | null) => void;
   registerPageState: (binding: {
     name: string;
     read: () => unknown;
@@ -111,6 +115,9 @@ export function Assistant(props: AssistantProps) {
     // organisation's. Sign-in opens a popup, which the server's callback answers.
     chat.setAttribute("data-connectors-url", "/agent/connectors/");
     chat.setAttribute("data-threads-url", "/agent/threads/");
+    // A Save as a widget button under each drawn surface. A surface reads this when it is
+    // drawn, a restored one included, so it is set before the conversation is.
+    chat.setAttribute("data-widgets-url", WIDGETS_URL);
     // The clip in the composer. Without this attribute the endpoint is still
     // mounted and the button is not built at all, so uploads are opt-in per host
     // rather than per deployment.
@@ -264,9 +271,18 @@ export function Assistant(props: AssistantProps) {
       latest.current.navigate(`/home?${query}`);
     });
 
+    // Chat about this, on a saved widget beside the chat. The event names the widget and
+    // holds none of its data; the agent reads that on the server, as this user.
+    const chatAbout = (event: Event) => {
+      chat.setCollapsed(false);
+      chat.chatAbout((event as CustomEvent<WidgetReference>).detail);
+    };
+    document.addEventListener(CHAT_ABOUT_EVENT, chatAbout);
+
     host.current?.appendChild(chat);
     element.current = chat;
     return () => {
+      document.removeEventListener(CHAT_ABOUT_EVENT, chatAbout);
       element.current = null;
       stopPosting();
       chat.remove();
