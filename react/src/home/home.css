@@ -43,6 +43,20 @@
   box-shadow: 4px 0 20px rgb(0 0 0 / 12%);
 }
 
+/* The inbox's own heading, beside it in the rail. */
+.home-pinned summary {
+  padding: 6px 10px 4px;
+  color: var(--ink-muted);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.home-pinned ag-ui-widgets {
+  --ag-ui-pad: 12px;
+  padding: 4px 0 8px;
+}
+
 .home ag-ui-chat {
   --ag-ui-inset: 52px 0 0 292px;
   --ag-ui-width: calc(100vw - 292px);

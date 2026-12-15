@@ -1,31 +1,38 @@
 /**
  * The agents home: every agent this user may talk to, on one page.
  *
- * Three elements the library already has, under one `<ag-ui-agents>` provider,
+ * Elements the library already has, under one `<ag-ui-agents>` provider,
  * as the agents-web-components "An agents home" recipe lays them out: what waits
  * on the user (`<ag-ui-inbox variant="list">`, with a badge in the header), the
+ * widgets they pinned on the board (`<ag-ui-widgets pinned>`), the
  * conversations of the agent in front (`<ag-ui-threads>`, a rail on a wide page
- * and pills on a narrow one), and the chat as the page. The gallery draws no
- * section of its own: the run marks on each row (running, waiting, unread) are
- * the threads element's, from the mount's thread status.
+ * and pills on a narrow one), and the chat as the page. The gallery adds
+ * only the fold and heading over the pinned ones: the run marks on each row
+ * (running, waiting, unread) are the threads element's, from the mount's thread
+ * status.
  *
  * The same order of operations as `Assistant.tsx`: create, configure, append.
  * The provider reads the directory on connect, with its own headers, and the
  * chat keeps its own for its requests, so both get the token before insertion.
  */
 
-import { defineAgents } from "@artooi/agents-web-components";
+import { THREAD_EVENT, defineAgents } from "@artooi/agents-web-components";
 import { registerA2ui } from "@artooi/agents-web-components/a2ui";
 import { defineChat } from "@artooi/agents-web-components/chat";
 import { registerMcpApps } from "@artooi/agents-web-components/mcp-apps";
 import { defineInbox } from "@artooi/agents-web-components/inbox";
 import { defineThreads } from "@artooi/agents-web-components/threads";
+import { CHAT_ABOUT_EVENT, type WidgetReference } from "@artooi/agents-web-components/widget";
 import { useEffect, useRef, useState } from "react";
 import { SANDBOX_PROXY_URL, authHeaders } from "../api";
 import { boardCatalog } from "../assistant/boardCatalog";
+import { createSavedWidgets } from "../widgets/widgetList";
 import "./home.css";
 
 const NARROW = "(max-width: 640px)";
+
+/** The agent whose mount keeps the widgets, and whose tools can read one. */
+const WIDGETS_AGENT = "board";
 
 type WithHeaders = HTMLElement & { headers: Record<string, string> };
 type Provider = WithHeaders & {
@@ -60,9 +67,29 @@ export function AgentsHome({ onBoard }: { onBoard: () => void }) {
     const needsYou = document.createElement("ag-ui-inbox");
     needsYou.setAttribute("variant", "list");
     const threads = document.createElement("ag-ui-threads");
-    rail.append(needsYou, threads);
 
-    const chat = document.createElement("ag-ui-chat") as WithHeaders & { endpoint: string };
+    const pinned = document.createElement("details");
+    pinned.className = "home-pinned";
+    const pinnedTitle = document.createElement("summary");
+    pinnedTitle.textContent = "Pinned widgets";
+    // No `read_board` here: there is no board to read. A widget drawn from it comes back
+    // with that data empty, and the element's own line does not say why.
+    pinned.append(
+      pinnedTitle,
+      createSavedWidgets({
+        noPinnedWidgets:
+          "Nothing pinned yet. Press Pin on a saved widget on the scheduling board.",
+        unread:
+          "Some of this data could not be read. If it was drawn from the board's screen, open the board to read it.",
+      }),
+    );
+    pinned.querySelector("ag-ui-widgets")?.setAttribute("pinned", "");
+    rail.append(needsYou, pinned, threads);
+
+    const chat = document.createElement("ag-ui-chat") as WithHeaders & {
+      endpoint: string;
+      chatAbout: (reference: WidgetReference | null) => void;
+    };
     chat.setAttribute("placement", "page");
     chat.setAttribute("title-text", "Agents home");
     // Runs outlive this page, so a thread left mid-answer is joined again when opened.
@@ -82,6 +109,7 @@ export function AgentsHome({ onBoard }: { onBoard: () => void }) {
     // whichever agent is in front; one whose mount has A2UI off is not offered the tool.
     const stopPosting = registerA2ui(chat as unknown as Parameters<typeof registerA2ui>[0], {
       catalog: boardCatalog,
+      blockRemoteImages: true,
     });
 
     // `/home?agent=mcp&thread=<id>` opens that thread once the directory lists its agent:
@@ -91,6 +119,29 @@ export function AgentsHome({ onBoard }: { onBoard: () => void }) {
       wanted.get("agent") !== null && wanted.get("thread") !== null
         ? { agent: wanted.get("agent") as string, thread: wanted.get("thread") as string }
         : null;
+
+    // Chat about this, on a pinned widget: the agent that can read it comes to the front
+    // first. Its conversation is restored some time after the switch, and the chat drops a
+    // reference given before that as belonging to the last one, so it waits for the thread.
+    let about: WidgetReference | null = null;
+    let restored = false;
+    const giveAbout = () => {
+      if (about !== null && restored && provider.agent === WIDGETS_AGENT) {
+        chat.chatAbout(about);
+        about = null;
+      }
+    };
+    chat.addEventListener(THREAD_EVENT, () => {
+      restored = true;
+      giveAbout();
+    });
+    provider.addEventListener(CHAT_ABOUT_EVENT, (event) => {
+      about = (event as CustomEvent<WidgetReference>).detail;
+      if (provider.agent !== WIDGETS_AGENT) {
+        provider.agent = WIDGETS_AGENT;
+      }
+      giveAbout();
+    });
 
     provider.append(rail, chat);
     provider.addEventListener("ag-ui-agents-change", (event) => {
@@ -104,7 +155,12 @@ export function AgentsHome({ onBoard }: { onBoard: () => void }) {
       }
     });
     provider.addEventListener("ag-ui-agent-change", (event) => {
-      setCurrent((event as CustomEvent<{ agent: Entry }>).detail.agent.id);
+      const { id } = (event as CustomEvent<{ agent: Entry }>).detail.agent;
+      setCurrent(id);
+      restored = false;
+      if (id !== WIDGETS_AGENT) {
+        about = null;
+      }
     });
 
     // The badge sits outside the provider, in the header, bound by the provider's id.
@@ -115,6 +171,8 @@ export function AgentsHome({ onBoard }: { onBoard: () => void }) {
     const narrow = window.matchMedia(NARROW);
     const fit = () => threads.setAttribute("variant", narrow.matches ? "pills" : "list");
     fit();
+    // Folded in the strip, where an open card would push the conversations out of sight.
+    pinned.open = !narrow.matches;
     narrow.addEventListener("change", fit);
 
     host.current?.appendChild(provider);

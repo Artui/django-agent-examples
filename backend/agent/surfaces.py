@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import re
 from collections import Counter
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import Any
 
@@ -77,7 +77,41 @@ def room_seats(content: Any) -> dict[str, Any]:
     )
 
 
+def on_screen(content: Any) -> dict[str, Any]:
+    """The page's own answer from `read_board`: the two counts it shows, under its room filter."""
+    counts = {key: _amount(content, key) for key in ("scheduled", "backlog")}
+    bars = [
+        {
+            "id": key,
+            "component": "LoadBar",
+            "label": label,
+            "value": {"@path": f"/{key}"},
+            "max": {"@path": "/most"},
+            "text": _counted(f"/{key}", "event"),
+        }
+        for key, label in (("scheduled", "On the week"), ("backlog", "In the backlog"))
+    ]
+    return {
+        "surfaceId": "on-screen",
+        "components": [
+            {"id": "root", "component": "Card", "child": "body"},
+            {"id": "body", "component": "Column", "children": ["title", *counts, "caption"]},
+            {"id": "title", "component": "Text", "text": "**What is on your screen**"},
+            *bars,
+            {
+                "id": "caption",
+                "component": "Text",
+                "variant": "caption",
+                "text": _format("Room filter: ${/filter}"),
+            },
+        ],
+        "data": {**counts, "most": max(counts.values()), "filter": content.get("filter")},
+    }
+
+
 def longest_bookings(content: Any) -> dict[str, Any]:
+    """Each booking with a button, whose event names the row's own id."""
+    unplace = {"name": "send_to_backlog", "context": {"event_id": {"@path": "id"}}}
     return _bars(
         "longest-bookings",
         title="Longest bookings",
@@ -86,6 +120,23 @@ def longest_bookings(content: Any) -> dict[str, Any]:
         label={"@path": "title"},
         text=_counted("duration_hours", "hour"),
         caption=_tally("booking"),
+        repeated="booking",
+        around=[
+            {
+                "id": "booking",
+                "component": "Row",
+                "align": "center",
+                "children": ["amount", "to-backlog"],
+            },
+            {"id": "amount", "component": "Column", "weight": 1, "children": ["bar"]},
+            {
+                "id": "to-backlog",
+                "component": "Button",
+                "child": "to-backlog-label",
+                "action": {"event": unplace},
+            },
+            {"id": "to-backlog-label", "component": "Text", "text": "To backlog"},
+        ],
     )
 
 
@@ -98,9 +149,11 @@ def _bars(
     label: Any,
     text: Any,
     caption: Any,
+    repeated: str = "bar",
+    around: Sequence[dict[str, Any]] = (),
     **more: Any,
 ) -> dict[str, Any]:
-    """`render_a2ui` arguments whose every value is a binding, so new `data` alone redraws them."""
+    """Every value is bound, so new `data` redraws it; `repeated` is each row's outer component."""
     return {
         "surfaceId": surface_id,
         "components": [
@@ -110,7 +163,7 @@ def _bars(
             {
                 "id": "bars",
                 "component": "Column",
-                "children": {"componentId": "bar", "path": "/rows"},
+                "children": {"componentId": repeated, "path": "/rows"},
             },
             {
                 "id": "bar",
@@ -120,6 +173,7 @@ def _bars(
                 "max": {"@path": "/most"},
                 "text": text,
             },
+            *around,
             {"id": "caption", "component": "Text", "variant": "caption", "text": caption},
         ],
         "data": {
@@ -157,6 +211,7 @@ def _tally(noun: str) -> dict[str, Any]:
 
 
 _DRAWINGS: tuple[tuple[str, Drawing], ...] = (
+    (r"\bon (?:my|the) screen\b", Drawing("read_board", {}, on_screen)),
     (r"\bfacilities\b", Drawing("show_rooms", {}, room_seats)),
     (
         r"\blongest\b",
@@ -167,7 +222,7 @@ _DRAWINGS: tuple[tuple[str, Drawing], ...] = (
                 "model": "event",
                 "filter": {"day__isnull": False},
                 "order_by": ["-duration_hours", "title"],
-                "fields": ["title", "duration_hours"],
+                "fields": ["id", "title", "duration_hours"],
                 "limit": 5,
             },
             longest_bookings,

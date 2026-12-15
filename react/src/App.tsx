@@ -9,6 +9,7 @@ import {
 } from "react-router-dom";
 import { Assistant } from "./assistant/Assistant";
 import { AgentsHome } from "./home/AgentsHome";
+import { SavedWidgets } from "./widgets/SavedWidgets";
 import { WeekNote } from "./board/WeekNote";
 import { AgendaView } from "./board/AgendaView";
 import { Backlog } from "./board/Backlog";
@@ -78,6 +79,16 @@ function Board() {
       : "week";
   const visibleDays = view === "day" ? [today] : days;
 
+  // One reader for the chat's `read_board` and the saved widgets' own, so a widget
+  // refreshes to what the agent would have been told.
+  const readBoardState = () => ({
+    view,
+    filter: board.filter,
+    selection: board.selection,
+    scheduled: board.scheduled.length,
+    backlog: board.backlog.length,
+  });
+
   return (
     <div className="layout">
       <header className="topbar">
@@ -126,6 +137,17 @@ function Board() {
           </Routes>
           <Backlog board={board} />
           <WeekNote note={note} onEdit={setNote} />
+          {board.loading ? null : (
+            <SavedWidgets
+              readBoardState={() => {
+                if (!board.loaded) {
+                  throw new Error("The board has not been read.");
+                }
+                return readBoardState();
+              }}
+              reload={() => void board.reload()}
+            />
+          )}
         </div>
 
         <Assistant
@@ -149,13 +171,7 @@ function Board() {
           // refuses to send a prompt with an unfilled hole rather than sending a
           // question about nothing.
           skillContext={() => (view === "day" ? { day: today.label } : {})}
-          readBoardState={() => ({
-            view,
-            filter: board.filter,
-            selection: board.selection,
-            scheduled: board.scheduled.length,
-            backlog: board.backlog.length,
-          })}
+          readBoardState={readBoardState}
           writeBoardState={(patch) => {
             if (typeof patch["room"] === "string") {
               board.setFilter(patch["room"]);

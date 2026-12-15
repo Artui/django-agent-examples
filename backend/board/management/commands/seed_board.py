@@ -63,6 +63,14 @@ BACKLOG = [
     "Book the offsite room",
 ]
 
+# The member's own week, in a room the demo user never books, so a widget the admin shares
+# shows each of them something else.
+MEMBER_SCHEDULED = [
+    ("Lab session", 1, 13, 3, "Cobalt"),
+    ("Reading hour", 3, 10, 1, "Aurora"),
+]
+MEMBER_BACKLOG = ["Order the lab supplies"]
+
 
 class Command(BaseCommand):
     help = "Seed the demo user, token and scheduling board."
@@ -71,7 +79,7 @@ class Command(BaseCommand):
         parser.add_argument(
             "--reset",
             action="store_true",
-            help="Delete the demo user's events before seeding.",
+            help="Delete the demo user's and the member's events before seeding.",
         )
 
     def handle(self, *args: Any, **options: Any) -> None:
@@ -100,29 +108,13 @@ class Command(BaseCommand):
             user.is_superuser = True
             user.save(update_fields=["is_staff", "is_superuser"])
         Token.objects.get_or_create(user=user, defaults={"key": DEMO_TOKEN})
-        _seed_organisation(user_model, user)
+        member = _seed_organisation(user_model, user)
 
         if options["reset"]:
-            Event.objects.filter(owner=user).delete()
+            Event.objects.filter(owner__in=[user, member]).delete()
 
-        monday = _monday_of_this_week()
-        for title, day_offset, hour, duration, room in SCHEDULED:
-            Event.objects.get_or_create(
-                owner=user,
-                title=title,
-                defaults={
-                    "day": monday + datetime.timedelta(days=day_offset),
-                    "start_hour": hour,
-                    "duration_hours": duration,
-                    "room": room,
-                },
-            )
-        for position, title in enumerate(BACKLOG):
-            Event.objects.get_or_create(
-                owner=user,
-                title=title,
-                defaults={"position": position},
-            )
+        _seed_events(user, SCHEDULED, BACKLOG)
+        _seed_events(member, MEMBER_SCHEDULED, MEMBER_BACKLOG)
 
         total = Event.objects.filter(owner=user).count()
         self.stdout.write(
@@ -138,8 +130,27 @@ def _monday_of_this_week() -> datetime.date:
     return today - datetime.timedelta(days=today.weekday())
 
 
-def _seed_organisation(user_model: Any, admin: Any) -> None:
-    """One organisation, the demo user its admin, a plain member, and one company skill."""
+def _seed_events(
+    owner: Any, scheduled: list[tuple[str, int, int, int, str]], backlog: list[str]
+) -> None:
+    monday = _monday_of_this_week()
+    for title, day_offset, hour, duration, room in scheduled:
+        Event.objects.get_or_create(
+            owner=owner,
+            title=title,
+            defaults={
+                "day": monday + datetime.timedelta(days=day_offset),
+                "start_hour": hour,
+                "duration_hours": duration,
+                "room": room,
+            },
+        )
+    for position, title in enumerate(backlog):
+        Event.objects.get_or_create(owner=owner, title=title, defaults={"position": position})
+
+
+def _seed_organisation(user_model: Any, admin: Any) -> Any:
+    """One organisation, the demo user its admin, and the plain member, whom it returns."""
     organisation, _ = Organisation.objects.get_or_create(name=ORGANISATION)
     Membership.objects.get_or_create(
         user=admin, defaults={"organisation": organisation, "is_admin": True}
@@ -168,3 +179,4 @@ def _seed_organisation(user_model: Any, admin: Any) -> None:
             ),
         },
     )
+    return member

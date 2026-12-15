@@ -350,13 +350,16 @@ dependencies = [
     # forked: the inline files a client sent are written back, and two replies with the
     # same text no longer cost a turn. The checkpoint panel does both in all four apps,
     # though their composers send an upload's ref, never the bytes. Runs recorded below
-    # this floor can still lose an inline image on a resume. Saved widgets arrived on the
-    # way and stay off: no mount passes `widgets=`.
+    # this floor can still lose an inline image on a resume.
+    #
+    # Raised to the transport that serves the board mount's saved widgets
+    # (`WidgetMount` in `agent/widgets.py`): a save sent twice makes one widget, and a
+    # chat about a widget is offered `read_widget`. `test_widgets.py` holds both.
     #
     # [a2ui] is the validator behind `render_a2ui`: the board mount enables A2UI, and a
     # mount that does without this extra fails at import. The floor is the newest release;
     # `test_surfaces.py` draws through it.
-    "django-ag-ui[specs,harness,mcp,connectors,a2ui]>=0.110.0",
+    "django-ag-ui[specs,harness,mcp,connectors,a2ui]>=0.111.0",
     # Declared because `connectors/` imports each directly; all four arrive under
     # the [connectors] extra above, which is rule 1's case.
     #
@@ -382,7 +385,8 @@ dependencies = [
     # both names, with the `event_stream_handler` the observer installs itself
     # on; the one below it has them only under `pydantic_ai_harness.subagents`,
     # so the import as written fails.
-    "pydantic-ai-harness>=0.21",
+    # Raised to the one the transport's [harness] extra requires; nothing here compacts.
+    "pydantic-ai-harness>=0.81",
     # Declared because this backend imports it directly -- `ToolGuardConfig`,
     # `AgentDeps`, and `contrib.store` both as an app and as an import path.
     #
@@ -536,7 +540,13 @@ dependencies = [
     # Raised to the runtime the transport requires, which keeps each stored message in a
     # row of its own. Stop every process on the old version before `migrate`: it copies
     # each thread and then drops the old column. No file here reads that column.
-    "django-spec-agents>=0.48.0",
+    #
+    # Raised past what the transport requires, to the runtime whose saved widgets follow
+    # the rules a capability adds by wrapping the toolset: a tool hidden or held back that
+    # way is refused on a refresh too. No capability here does that, so no test holds this
+    # floor. `AbstractWidget`, `AbstractWidgetPin` and `WidgetPolicy`, which `board/`
+    # subclasses, arrived below it.
+    "django-spec-agents>=0.50.0",
     # The spec kernel, declared because both spec sets are written in it:
     # `board/specs.py` with DRF in its seats, and `agent/mcp_server.py` with the
     # kernel's own validator, presenters and permission checks, over the same
@@ -853,7 +863,13 @@ dependencies = [
     #     mount has no step store and so no panel. The frontends owe the Svelte app's
     #     `resumeUnavailable` and `conversationNotLoaded`, and Agents home takes the
     #     recipe's new layering. Saved widgets are an opt-in no app sets.
-    "django-admin-agent>=0.73.0",
+    #   - A release that re-vendored the component the frontends' ranges ask for, and
+    #     whose `query_model` checks every model a path reaches, not only the one the
+    #     call names: each has to be registered in the admin and show this person every
+    #     row. An event reaches only its owner, and Django's own admin registers users.
+    #     The board mount's `query_model` is that function too. The sidebar's own saved
+    #     widgets are an opt-in not set here: the board's are the React app's.
+    "django-admin-agent>=0.74.0",
     # Declared because `agent/tools.py` and `agent/scripted.py` import it
     # directly: `RunContext` and `ToolReturn` for the server-side tools, and
     # `FunctionModel` plus the message parts for the scripted stand-in. It arrives
@@ -872,14 +888,14 @@ dependencies = [
     # a copy of this file does not admit the exposed range if that stops being
     # true. Raised to 2.66 with the transport, for the three adapter-path
     # advisories that release fixes, which the transport note above names, then
-    # to 2.69, the floor a later django-ag-ui requires. The ceiling is there
+    # to the floors later releases of django-ag-ui and its harness require. The ceiling is there
     # because a major is a different library.
     #
     # No extra either, and that is load-bearing rather than tidy: naming
     # `[ag-ui]` here would bring back the cap the transport note above describes,
     # and the resolver would settle below that cap again without reporting a
     # conflict.
-    "pydantic-ai-slim>=2.69,<3",
+    "pydantic-ai-slim>=2.81,<3",
     # Declared because `agent/tools.py` builds a `StateSnapshotEvent` itself --
     # the AG-UI wire type that carries shared state back to the page. Rule 1
     # again: it is django-ag-ui's dependency, and this backend's import.

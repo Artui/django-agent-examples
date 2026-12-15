@@ -30,17 +30,30 @@ function words(value: unknown): string {
 }
 
 /**
+ * LoadBar's look, set on its own elements: a list of saved widgets does not pass its
+ * cards' surface parts on, so `::part()` rules would style the chat's bars and no others.
+ * Colours are the component's tokens, so both colour schemes follow the page.
+ */
+const LOOK = {
+  root: "display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; align-items: baseline",
+  label: "overflow-wrap: anywhere",
+  value: "color: var(--ag-ui-muted); font-variant-numeric: tabular-nums",
+  track:
+    "grid-column: 1 / -1; block-size: 8px; border-radius: 4px; background: var(--ag-ui-border); overflow: hidden",
+  fill: "block-size: 100%; border-radius: 4px; background: var(--ag-ui-accent)",
+};
+
+/**
  * One labelled bar. Each property is read through `scope.watch`, which is what
  * redraws it when the surface's data changes, and every word is set as text.
- *
- * The element's root part is named by the component (`a2ui-load-bar`); the inner
- * parts are named here, and `surfaces.css` styles all of them from the page.
  */
 const loadBar: Renderer = (component, scope) => {
   const root = document.createElement("div");
-  const piece = (role: string, tag = "span"): HTMLElement => {
+  root.style.cssText = LOOK.root;
+  const piece = (role: Exclude<keyof typeof LOOK, "root">, tag = "span"): HTMLElement => {
     const element = document.createElement(tag);
     element.setAttribute("part", `a2ui-load-bar-${role}`);
+    element.style.cssText = LOOK[role];
     return element;
   };
   const label = piece("label");

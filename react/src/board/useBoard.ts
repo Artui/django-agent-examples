@@ -20,6 +20,8 @@ export interface BoardState {
   selection: number | null;
   error: string | null;
   loading: boolean;
+  /** Whether the events have been read at least once: until then, none is not an empty board. */
+  loaded: boolean;
   /**
    * True while a move is being saved. It is reported in the page map on purpose:
    * a page action returns as soon as it has dispatched the DOM event, so an
@@ -42,11 +44,13 @@ export function useBoard(): BoardState {
   const [selection, select] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loaded, setLoaded] = useState(false);
   const [saving, setSaving] = useState(false);
 
   const reload = useCallback(async () => {
     try {
       setEvents(await listEvents());
+      setLoaded(true);
       setError(null);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : String(cause));
@@ -97,6 +101,7 @@ export function useBoard(): BoardState {
     selection,
     error,
     loading,
+    loaded,
     saving,
     setFilter,
     select,

@@ -29,7 +29,17 @@ from tests.test_connector_views import (  # noqa: F401
 )
 from tests.test_connectors_oauth import _browser, sign_in
 from tests.test_guides import instructions  # noqa: F401
-from tests.wire import AUTH, approve, calls, run, text, tool_calls, transcript, user_message
+from tests.wire import (
+    AUTH,
+    answered,
+    approve,
+    calls,
+    run,
+    text,
+    tool_calls,
+    transcript,
+    user_message,
+)
 
 REPO = Path(__file__).resolve().parents[2]
 # What the React app posts, captured from a run it sent.
@@ -133,8 +143,42 @@ def test_a_surface_is_drawn_from_a_tool_s_rows_with_the_host_component(
     assert tool_calls(events) == [tool, "render_a2ui"]
     surface, components, data = _drawn(events)
     assert surface["catalogId"] == CATALOG["catalogId"]
-    assert (data["rows"], data["most"]) == (rows, most)
+    shown = [{key: row[key] for key in row if key != "id"} for row in data["rows"]]
+    assert (shown, data["most"]) == (rows, most)
     _assert_bound(components, data)
+
+
+@pytest.mark.django_db(transaction=True)
+def test_each_of_the_longest_bookings_has_a_button_that_names_its_own_event(board: Any) -> None:
+    events = async_to_sync(partial(run, context=POSTED))(user_message("draw the longest bookings"))
+
+    _, components, data = _drawn(events)
+    ids = {event.pk: event.title for event in Event.objects.filter(day__isnull=False)}
+    assert {row["id"]: row["title"] for row in data["rows"]} == ids
+    by_id = {component["id"]: component for component in components}
+    assert by_id["bars"]["children"]["componentId"] == "booking"
+    assert "to-backlog" in by_id["booking"]["children"]
+    button = by_id["to-backlog"]
+    assert by_id[button["child"]]["text"] == "To backlog"
+    event = {"name": "send_to_backlog", "context": {"event_id": {"@path": "id"}}}
+    assert button["action"] == {"event": event}
+
+
+@pytest.mark.django_db(transaction=True)
+def test_what_is_on_screen_is_drawn_from_the_page_s_own_answer(board: Any) -> None:
+    tools = [{"name": "read_board", "description": "The board.", "parameters": {"type": "object"}}]
+    drive = async_to_sync(partial(run, context=POSTED, tools=tools))
+    asked = user_message("draw what is on my screen")
+    page = {"view": "week", "filter": "Basalt", "selection": 3, "scheduled": 2, "backlog": 5}
+
+    events = drive(*answered([asked], drive(asked), page))
+
+    _, components, data = _drawn(events)
+    assert data == {"scheduled": 2, "backlog": 5, "most": 5, "filter": "Basalt"}
+    bars = [component for component in components if component["component"] == "LoadBar"]
+    assert [bar["value"] for bar in bars] == [{"@path": "/scheduled"}, {"@path": "/backlog"}]
+    read = {path[1:] for path in _paths(components)}
+    assert read == data.keys(), "each value is shown, and nothing is read that is not there"
 
 
 def test_a_connector_s_rooms_are_drawn_once_the_call_is_allowed(issuer: Any) -> None:  # noqa: F811

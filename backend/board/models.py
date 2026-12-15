@@ -14,6 +14,9 @@ from django.conf import settings
 from django.db import models
 from django_spec_agents.routines import AbstractRoutine, RoutinePolicy, RoutineSweep
 from django_spec_agents.skills import AbstractSkill, SkillPolicy
+from django_spec_agents.widgets.abstract_widget import AbstractWidget
+from django_spec_agents.widgets.abstract_widget_pin import AbstractWidgetPin
+from django_spec_agents.widgets.types.widget_policy import WidgetPolicy
 
 
 class Event(models.Model):
@@ -130,3 +133,35 @@ class Routine(AbstractRoutine):
         from board.spec_tasks import thread_waits
 
         return thread_waits(thread_id, principal)
+
+
+class Widget(AbstractWidget):
+    """A drawn surface a person kept: their own, or with `scope` shared, their organisation's."""
+
+    organisation = models.ForeignKey(
+        Organisation, null=True, blank=True, related_name="widgets", on_delete=models.CASCADE
+    )
+    owner = models.ForeignKey(
+        settings.AUTH_USER_MODEL, related_name="widgets", on_delete=models.CASCADE
+    )
+
+    class Meta:
+        ordering = ("-created_at", "-pk")
+
+    def __str__(self) -> str:
+        return f"{self.title} ({self.scope}, {self.owner})"
+
+    @classmethod
+    def widget_policy(cls) -> WidgetPolicy[Widget] | None:
+        from board.widget_policy import OrganisationWidgetPolicy
+
+        return OrganisationWidgetPolicy()
+
+
+class WidgetPin(AbstractWidgetPin):
+    """One person's pin of a widget they can see, which nobody else's list shows."""
+
+    widget = models.ForeignKey(Widget, related_name="pins", on_delete=models.CASCADE)
+
+    class Meta(AbstractWidgetPin.Meta):
+        pass

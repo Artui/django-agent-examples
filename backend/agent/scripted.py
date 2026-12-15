@@ -73,8 +73,8 @@ HELP = (
     "- *ask the planner when Friday is free* (a sub-agent answers it)\n"
     "- *ask the MCP agent what is on the board* (a child session on another agent)\n"
     "- *show the facilities rooms* (a connector's view, once `run_rooms_mcp` is connected)\n"
-    "- *draw the hours booked per room*, *draw my week* or *draw the longest bookings*"
-    " (surfaces, which the React app is the one that draws)"
+    "- *draw the hours booked per room*, *draw my week*, *draw the longest bookings* or"
+    " *draw what is on my screen* (surfaces, which the React app is the one that draws)"
 )
 
 WEEKDAYS = ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")
@@ -223,6 +223,16 @@ def _respond(turn: Turn, available: set[str], instructions: str = "") -> list[An
     if text.startswith("<task_output"):
         return _report_script(turn)
 
+    pressed = _pressed(turn.prompt)
+    if pressed is not None:
+        return _pressed_script(turn, available, pressed)
+
+    # Offered on every turn while a widget is attached, so the words decide, as for a file.
+    # A chip attached while a call waits joins a turn that began without it, and stays out.
+    widget = "read_widget" in available and (turn.round == 0 or "read_widget" in turn.names)
+    if widget and _ABOUT_THE_WIDGET.search(text):
+        return _widget_script(turn)
+
     # Which surface is this? The tools the client declared say so, and they differ
     # completely: the board apps register page actions, the admin registers
     # admin-aware ones. Routing on capability rather than on configuration is how
@@ -281,6 +291,8 @@ def _respond(turn: Turn, available: set[str], instructions: str = "") -> list[An
         return _note_script(turn, available)
     if re.search(r"\b(what|which|list|how many|summar|overview|busy)\b", text):
         return _overview_script(turn, available)
+    if widget:
+        return _widget_script(turn)
     return [HELP]
 
 
@@ -329,7 +341,8 @@ def _surface_script(
     if turn.round == 0:
         return [_call(tool, drawing.arguments)]
     if turn.round == 1:
-        if turn.last_outcome != "success":
+        unread = drawing.tool == "read_board" and not isinstance(turn.last, dict)
+        if turn.last_outcome != "success" or unread:
             return [f"I could not read what to draw: {turn.last}"]
         # Sent once: a scripted call the server refused would be refused again.
         refused = turn.retried("render_a2ui")
@@ -337,6 +350,90 @@ def _surface_script(
             return [f"The server refused the surface: {refused[-1]}"]
         return [_call("render_a2ui", drawing.surface(turn.last))]
     return ["There it is, drawn above."]
+
+
+_PRESSED = re.compile(r"^A2UI user action:\n(\{.*\})\s*$", re.M | re.S)
+
+
+def _pressed(prompt: str) -> dict[str, Any] | None:
+    """The action of a button pressed in the chat: a user turn of JSON, so no verb may read it."""
+    found = _PRESSED.search(prompt)
+    if found is None:
+        return None
+    return _as_page(found.group(1)) or None
+
+
+def _pressed_script(turn: Turn, available: set[str], action: dict[str, Any]) -> list[Any]:
+    """What a saved widget's button does with no model: the same call, behind the same question."""
+    event_id = (action.get("context") or {}).get("event_id")
+    if action.get("name") != "send_to_backlog" or event_id is None:
+        return [f"I do not know what to do with the button {action.get('name')!r}."]
+    if "move_event" not in available:
+        return [_missing_tools("move_event")]
+    refused = turn.retried("move_event")
+    if refused:
+        return [f"The board would not take that: {refused[-1]}"]
+    if turn.round == 0:
+        return [_call("move_event", {"event_id": event_id})]
+    if turn.last_outcome == "failed":
+        return [f"Nothing moved: {_board_refused(turn)}"]
+    if _refused(turn):
+        return ["I left it where it was."]
+    title = _as_page(turn.last).get("title", "The event")
+    return [f"{title} is back in the backlog. Draw the bookings again to see them without it."]
+
+
+_KEPT = "ok", "saved"
+_ABOUT_THE_WIDGET = re.compile(
+    r"\bwidget\b|^(what|which|how|who|why|when)\b(?!.*\b(board|backlog|day)\b)"
+)
+
+
+def _widget_script(turn: Turn) -> list[Any]:
+    """Answer about the attached widget, from what `read_widget` may share of it."""
+    if turn.round == 0:
+        return [_call("read_widget", {})]
+    widget = turn.last
+    if not isinstance(widget, dict):
+        return [f"I could not read it. {widget}"]
+    kind = "a live widget"
+    if widget["mode"] == "snapshot":
+        saver, day = widget.get("savedBy", "somebody"), widget["savedAt"][:10]
+        kind = f"a snapshot {saver} saved on {day}"
+    opening = f"*{widget['title']}* is {kind}."
+    if "data" not in widget:
+        texts = _literal_texts(widget.get("operations") or [])
+        return [f"{opening} You let me see how it is drawn, not its data. It says: {texts}."]
+    missing = {path.get("status", "ok") for path in widget["paths"]} - set(_KEPT)
+    if "client" in missing:
+        return [f"{opening} Its values come from your browser. Refresh it, then ask again."]
+    if missing:
+        return [f"{opening} Its values could not be read for you ({_join(sorted(missing))})."]
+    return [f"{opening} It shows {_widget_values(widget['data'])}."]
+
+
+def _widget_values(writes: list[dict[str, Any]]) -> str:
+    """Its rows, each as `name (what: how much)`, or its plain values where it has no rows."""
+    data = writes[-1]["value"] if writes else {}
+    if "rows" not in data:
+        return ", ".join(f"{key}: {value}" for key, value in data.items())
+    said = []
+    for row in data["rows"]:
+        name, *rest = [(key, value) for key, value in row.items() if key != "id"]
+        details = ", ".join(f"{key.split('_')[-1]}: {value}" for key, value in rest)
+        said.append(f"{name[1]} ({details})")
+    return _join(said) if said else "nothing yet"
+
+
+def _literal_texts(operations: list[dict[str, Any]]) -> str:
+    """The words written into the surface itself, which are no data."""
+    components = [
+        component
+        for operation in operations
+        for component in operation.get("updateComponents", {}).get("components", [])
+    ]
+    texts = [one["text"] for one in components if isinstance(one.get("text"), str)]
+    return ", ".join(text.strip("*") for text in texts)
 
 
 def _view_script(turn: Turn, available: set[str]) -> list[Any]:

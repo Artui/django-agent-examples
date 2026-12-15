@@ -165,22 +165,27 @@ body {
   grid-template-columns: minmax(0, 1fr) 24rem;
 }
 
+/* The column scrolls: saved widgets make it longer than any window. The rows are not
+   auto: a scroll container's automatic minimum is zero, so the grid would give up its
+   whole height to the rows below it. */
 .board {
   min-width: 0;
   display: grid;
-  grid-template-rows: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr);
+  grid-auto-rows: max-content;
   gap: 1rem;
   padding: 1rem 1.25rem;
-  overflow: hidden;
+  overflow-y: auto;
 }
 
-/* Bounded on both axes: the scroll the agent performs is a real one. */
+/* Bounded on both axes: the scroll the agent performs is a real one. Part of a short
+   window too, so the backlog it takes cards from stays in view. */
 .grid-scroller {
   overflow: auto;
   border: 1px solid var(--line);
   border-radius: var(--radius);
   background: var(--card);
-  max-height: 26rem;
+  max-height: min(26rem, 55vh);
 }
 
 .grid {
@@ -279,7 +284,7 @@ body {
   width: 100%;
 }
 
-/* The backlog sits at the foot of a clipped board, so there the answers stay in flow. */
+/* The backlog sits at the foot of the board, so there the answers stay in flow. */
 .card-compact .card-answers {
   position: static;
   width: auto;
@@ -306,7 +311,8 @@ body {
   background: var(--card);
 }
 
-.backlog h2 {
+.backlog h2,
+.saved-widgets h2 {
   margin: 0 0 0.5rem;
   font-size: 0.8rem;
   text-transform: uppercase;
@@ -338,6 +344,7 @@ body {
 
 .agenda {
   overflow: auto;
+  max-height: min(26rem, 55vh);
   padding: 0.5rem 0;
 }
 
@@ -430,14 +437,12 @@ body {
   }
 
   .board {
-    grid-template-columns: minmax(0, 1fr);
-    /* Not auto: a scroll container's automatic minimum is zero, so the grid
-       would give up its whole height to the rows below it. */
-    grid-template-rows: none;
-    grid-auto-rows: max-content;
     gap: 0.75rem;
     padding: 0.75rem;
-    overflow-y: auto;
+  }
+
+  .agenda {
+    max-height: none;
   }
 
   /* Short enough that the backlog shows below it on a tall phone. */
