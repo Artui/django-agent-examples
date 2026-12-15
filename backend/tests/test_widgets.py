@@ -492,6 +492,15 @@ def _asked_about(url: str, include: str, auth: dict[str, str] = AUTH) -> str:
     return text(events)
 
 
+def test_a_chat_about_a_widget_still_takes_the_board_s_own_requests(people: Any) -> None:
+    drive = async_to_sync(partial(run, context=_about(_saved(HOURS), "both")))
+
+    assert tool_calls(drive(user_message("draw my week"))) != ["read_widget"]
+    assert "read_widget" not in tool_calls(drive(user_message("move the standup to friday")))
+    assert "read_widget" not in tool_calls(drive(user_message("what is on the board?")))
+    assert tool_calls(drive(user_message("thanks, and the widget?"))) == ["read_widget"]
+
+
 def test_a_chat_given_only_the_look_of_a_widget_says_it_has_no_values(people: Any) -> None:
     said = _asked_about(_saved(HOURS), "widget")
 
@@ -508,7 +517,7 @@ def test_a_chat_about_a_snapshot_says_whose_and_a_page_s_values_say_where_they_a
 
     said = _asked_about(_saved(SCREEN, page=PAGE), "data")
 
-    assert "Only your browser can read" in said, said
+    assert "come from your browser" in said, said
 
 
 def test_a_chat_about_a_widget_the_person_may_not_see_says_so(people: Any) -> None:

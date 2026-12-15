@@ -227,7 +227,8 @@ def _respond(turn: Turn, available: set[str], instructions: str = "") -> list[An
     if pressed is not None:
         return _pressed_script(turn, available, pressed)
 
-    if "read_widget" in available:
+    # Offered on every turn while a widget is attached, so the words decide, as for a file.
+    if "read_widget" in available and _ABOUT_THE_WIDGET.search(text):
         return _widget_script(turn)
 
     # Which surface is this? The tools the client declared say so, and they differ
@@ -288,6 +289,8 @@ def _respond(turn: Turn, available: set[str], instructions: str = "") -> list[An
         return _note_script(turn, available)
     if re.search(r"\b(what|which|list|how many|summar|overview|busy)\b", text):
         return _overview_script(turn, available)
+    if "read_widget" in available:
+        return _widget_script(turn)
     return [HELP]
 
 
@@ -379,10 +382,13 @@ def _pressed_script(turn: Turn, available: set[str], action: dict[str, Any]) -> 
 
 
 _KEPT = "ok", "saved"
+_ABOUT_THE_WIDGET = re.compile(
+    r"\bwidget\b|^(what|which|how|who|why|when)\b(?!.*\b(board|backlog|day)\b)"
+)
 
 
 def _widget_script(turn: Turn) -> list[Any]:
-    """`read_widget` is offered on every turn of a chat about a widget, so each is answered here."""
+    """Answer about the attached widget, from what `read_widget` may share of it."""
     if turn.round == 0:
         return [_call("read_widget", {})]
     widget = turn.last
@@ -398,7 +404,7 @@ def _widget_script(turn: Turn) -> list[Any]:
         return [f"{opening} You let me see how it is drawn, not its data. It says: {texts}."]
     missing = {path.get("status", "ok") for path in widget["paths"]} - set(_KEPT)
     if "client" in missing:
-        return [f"{opening} Only your browser can read its values, so open the widget for them."]
+        return [f"{opening} Its values come from your browser. Refresh it, then ask again."]
     if missing:
         return [f"{opening} Its values could not be read for you ({_join(sorted(missing))})."]
     return [f"{opening} It shows {_widget_values(widget['data'])}."]
