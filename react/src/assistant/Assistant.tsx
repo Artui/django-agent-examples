@@ -115,7 +115,7 @@ export function Assistant(props: AssistantProps) {
     chat.setAttribute("data-attachments-url", "/agent/attachments/");
     // The ⭯ panel in the header, which only exists when this is set: it lists the
     // runs the server says have a snapshot to seed from. Type the next turn, then
-    // pick resume or fork -- the continuation streams into this same transcript.
+    // pick resume, which continues this conversation, or fork, which opens a new one.
     chat.setAttribute("data-runs-url", "/agent/runs/");
     // The mic, on the same terms as the clip: built only when a host points at
     // an endpoint, so an app that says nothing gets no dead control.

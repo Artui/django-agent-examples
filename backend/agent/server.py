@@ -189,9 +189,9 @@ agent = AGUIServer(
     # signal that a side effect may or may not have landed.
     #
     # Mounting it adds `runs/`, `resume/<id>/` and `fork/<id>/`, which is what
-    # `data-runs-url` in the apps points at. Resume and fork are one mechanism
-    # under two names: both seed a *new* run from a saved snapshot, and the verb
-    # only says what the user meant by it.
+    # `data-runs-url` in the apps points at. Both seed a *new* run from a saved
+    # snapshot. The chat sends a resume under the conversation on screen, and a
+    # fork under a new one, so the first keeps every turn.
     step_store=DefaultStepStore,
     # Runs outlive their connection. With a store the mount claims each thread for
     # one run at a time (a second start is a 409 naming it), logs the run's events,

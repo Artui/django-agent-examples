@@ -7,7 +7,7 @@ three owner-scoped endpoints, and those three are the whole client contract:
 
 - `GET runs/` — which runs have a snapshot worth continuing
 - `POST resume/<id>/` — a new run seeded from that snapshot
-- `POST fork/<id>/` — the same mechanism, under the verb that says why
+- `POST fork/<id>/` — the same, for a run the chat puts in a conversation of its own
 
 The part that catches people is what a resumed request carries: **only the new
 turn**. The prior history comes from the snapshot, so re-sending it duplicates it,
