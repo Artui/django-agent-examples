@@ -276,8 +276,8 @@ the drawn data again. A refresh asks no model: it makes the calls as whoever is 
 | *draw the facilities rooms* | snapshot only | a connector's `show_rooms` |
 
 The last two cannot be live because a refresh calls only a tool that says it reads and that
-asks nobody. `week_overview` carries no read-only hint, and its answer is a sentence rather
-than rows; the connector's tool asks before it runs. Saving either live is a `400`.
+asks nobody. `week_overview` carries no read-only hint, and the connector's tool asks before
+it runs. Saving either live is a `400`.
 
 - **Who sees and shares.** `board/widget_policy.py` decides. Everyone keeps widgets of their
   own, and an organisation's admin (the `demo` user) may share a live one with it. The

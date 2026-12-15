@@ -284,7 +284,7 @@ body {
   width: 100%;
 }
 
-/* The backlog sits at the foot of a clipped board, so there the answers stay in flow. */
+/* The backlog sits at the foot of the board, so there the answers stay in flow. */
 .card-compact .card-answers {
   position: static;
   width: auto;

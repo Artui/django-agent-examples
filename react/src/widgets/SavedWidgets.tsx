@@ -8,7 +8,7 @@ import { useEffect, useRef } from "react";
 import { createSavedWidgets } from "./widgetList";
 
 export interface SavedWidgetsProps {
-  /** What the chat's `read_board` answers. Mount this once the board has loaded, or a first refresh reads an empty one. */
+  /** What the chat's `read_board` answers. It throws where the board was not read, so a refresh draws no zeros. */
   readBoardState: () => unknown;
   /** Refetch the board: a widget's button may have written to it. */
   reload: () => void;

@@ -138,7 +138,15 @@ function Board() {
           <Backlog board={board} />
           <WeekNote note={note} onEdit={setNote} />
           {board.loading ? null : (
-            <SavedWidgets readBoardState={readBoardState} reload={() => void board.reload()} />
+            <SavedWidgets
+              readBoardState={() => {
+                if (!board.loaded) {
+                  throw new Error("The board has not been read.");
+                }
+                return readBoardState();
+              }}
+              reload={() => void board.reload()}
+            />
           )}
         </div>
 

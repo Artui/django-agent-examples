@@ -228,7 +228,9 @@ def _respond(turn: Turn, available: set[str], instructions: str = "") -> list[An
         return _pressed_script(turn, available, pressed)
 
     # Offered on every turn while a widget is attached, so the words decide, as for a file.
-    if "read_widget" in available and _ABOUT_THE_WIDGET.search(text):
+    # A chip attached while a call waits joins a turn that began without it, and stays out.
+    widget = "read_widget" in available and (turn.round == 0 or "read_widget" in turn.names)
+    if widget and _ABOUT_THE_WIDGET.search(text):
         return _widget_script(turn)
 
     # Which surface is this? The tools the client declared say so, and they differ
@@ -289,7 +291,7 @@ def _respond(turn: Turn, available: set[str], instructions: str = "") -> list[An
         return _note_script(turn, available)
     if re.search(r"\b(what|which|list|how many|summar|overview|busy)\b", text):
         return _overview_script(turn, available)
-    if "read_widget" in available:
+    if widget:
         return _widget_script(turn)
     return [HELP]
 

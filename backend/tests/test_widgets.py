@@ -14,6 +14,8 @@ from django.core.management import call_command
 from django.test import Client, RequestFactory
 from rest_framework.authtoken.models import Token
 
+from agent.scripted import Turn, _pressed_script
+from agent.scripted_compiler import _RECIPES, _rows
 from board.management.commands.seed_board import MEMBER_TOKEN
 from board.models import Event, Membership, Organisation
 from tests.connectors_server import free_port, rooms_server
@@ -312,6 +314,27 @@ def test_the_week_is_kept_as_a_snapshot_but_cannot_be_live(people: Any, earlier:
     _assert_a_snapshot_alone(painted["messageId"])
 
 
+# Reads "Scheduled per day: <day>: <events>, ... Backlog: <n>." back into the drawing's values.
+_WEEK = (
+    '$week := $split(CALL, ". Backlog: ");'
+    ' $days := $split($substringAfter($week[0], "day: "), ", ");'
+    ' $rows := [$days.{"day": $substringBefore($, ": "),'
+    ' "events": $number($substringAfter($, ": "))}];'
+)
+
+
+def test_a_working_recipe_for_the_week_would_not_make_it_live(
+    people: Any, monkeypatch: Any
+) -> None:
+    """It is the tool's missing read-only hint that refuses, not a compiler at a loss."""
+    backlog = '$number($substringBefore($split(CALL, ". Backlog: ")[1], "."))'
+    values = _rows(_WEEK, "events") | {"backlog": backlog}
+    monkeypatch.setitem(_RECIPES, "week_overview", ({"day", "events"}, values))
+    unmarked, _ = _draw("draw my week")
+
+    _assert_a_snapshot_alone(unmarked)
+
+
 def _assert_a_snapshot_alone(message_id: str) -> None:
     live = _save(message_id)
     assert live.status_code == 400, live.content
@@ -501,6 +524,22 @@ def test_a_chat_about_a_widget_still_takes_the_board_s_own_requests(people: Any)
     assert tool_calls(drive(user_message("thanks, and the widget?"))) == ["read_widget"]
 
 
+@pytest.mark.parametrize("title", ["retro", "widget review"])
+def test_a_widget_attached_while_a_booking_waits_does_not_take_its_answer(
+    people: Any, title: str
+) -> None:
+    """The chat sends its chip on a resume too, after a round the widget had no part in."""
+    asked = user_message(f"book a {title} on friday at 3pm")
+    deferred = async_to_sync(run)(asked)
+    about = _about(_saved(HOURS))
+
+    drive = async_to_sync(partial(run, context=about))
+    settled = drive(asked, *transcript(deferred), resume=approve(deferred))
+
+    assert settled[-1]["type"] == "RUN_FINISHED", settled[-1]
+    assert "Booked" in text(settled), text(settled)
+
+
 def test_a_chat_given_only_the_look_of_a_widget_says_it_has_no_values(people: Any) -> None:
     said = _asked_about(_saved(HOURS), "widget")
 
@@ -571,6 +610,14 @@ def test_a_button_pressed_in_the_chat_itself_asks_then_reports(
     event.refresh_from_db()
     assert (event.day is None) == moved
     assert said in text(settled), text(settled)
+
+
+def test_a_button_whose_tool_the_agent_lacks_says_so() -> None:
+    press = CLICK | {"context": {"event_id": 1}}
+
+    (said,) = _pressed_script(Turn(prompt="", returns=()), set(), press)
+
+    assert "move_event" in said
 
 
 def test_a_page_that_cannot_say_what_is_on_it_is_not_drawn_as_an_empty_one(people: Any) -> None:
