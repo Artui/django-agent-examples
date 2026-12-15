@@ -336,29 +336,30 @@ body {
   min-width: 0;
 }
 
-/* Below this the fixed chat column leaves the board less than its content needs,
-   so the two stack. They share the screen rather than making one long page: the
-   agent works on the board, and the reader should see both at once. The board
-   scrolls inside its half. */
-@media (max-width: 720px) {
+/* Beside the fixed chat column the board needs a window of about 650px, so a
+   little above that the two stack. They share the screen rather than making one
+   long page: the agent works on the board, and the reader should see both at
+   once. The board scrolls inside its part. A short window, such as a phone on
+   its side, has no height to share and keeps the columns. */
+@media (max-width: 720px) and (min-height: 480px) {
   .layout {
     height: 100dvh;
   }
 
-  .topbar {
+  .layout .topbar {
     flex-wrap: wrap;
     gap: 0.5rem;
     padding: 0.5rem 0.75rem;
   }
 
-  .topbar nav {
+  .layout .topbar nav {
     flex-wrap: wrap;
     gap: 0;
     order: 1;
     width: 100%;
   }
 
-  .topbar button {
+  .layout .topbar button {
     padding: 0.25rem 0.4rem;
     font-size: 0.85rem;
   }
@@ -384,7 +385,7 @@ body {
     overflow-y: auto;
   }
 
-  /* Short enough that the backlog shows below it. */
+  /* Short enough that the backlog shows below it on a tall phone. */
   .grid-scroller {
     max-height: 13rem;
   }
