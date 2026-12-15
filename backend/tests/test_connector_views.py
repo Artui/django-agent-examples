@@ -1,7 +1,9 @@
 from __future__ import annotations
 
 import json
+import re
 from collections.abc import Iterator
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -17,6 +19,9 @@ from tests.wire import AUTH, approve, interrupts, run, text, transcript, user_me
 ROUTE = "/agent/mcp-apps/"
 CHANGED_URI = "ui://facilities/rooms-v2"
 ASK = "show the facilities rooms"
+REPO = Path(__file__).resolve().parents[2]
+APPS = ["react", "vue", "svelte", "angular"]
+REGISTRATION = re.compile(r"registerMcpApps\((?P<call>.*?)\n\s*\}\);", re.S)
 
 
 @pytest.fixture
@@ -253,3 +258,17 @@ def test_the_sandbox_proxy_page_is_served_frameable_and_read_only() -> None:
     assert "ui/notifications/sandbox-proxy-ready" in page.content.decode()
     assert "X-Frame-Options" not in page
     assert Client().post("/sandbox-proxy/").status_code == 405
+
+
+def test_every_chat_that_draws_views_frames_them_through_the_sandbox_proxy() -> None:
+    """Without `sandboxProxyUrl` the component withholds a connector's view, as the home did."""
+    calls = [
+        (source.relative_to(REPO).as_posix(), match["call"])
+        for app in APPS
+        for source in sorted((REPO / app / "src").rglob("*.*"))
+        for match in REGISTRATION.finditer(source.read_text(encoding="utf-8"))
+    ]
+
+    assert {name.split("/")[0] for name, _ in calls} == set(APPS)
+    assert "react/src/home/AgentsHome.tsx" in [name for name, _ in calls]
+    assert [name for name, call in calls if "sandboxProxyUrl: SANDBOX_PROXY_URL" not in call] == []

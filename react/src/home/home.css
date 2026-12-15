@@ -11,9 +11,9 @@
   background: var(--card);
   color: var(--ink);
   border-bottom: 1px solid var(--line);
-  /* A fixed header is its own stacking context: one above the page chat, or the
-     chat paints over the inbox popover. */
-  z-index: calc(var(--ag-ui-z-index, 2147483000) + 1);
+  /* A fixed header is its own stacking context: two above the page chat, or the
+     chat or the rail paints over the inbox popover. */
+  z-index: calc(var(--ag-ui-z-index, 2147483000) + 2);
 }
 
 .home-header h1 {
@@ -38,12 +38,17 @@
   box-sizing: border-box;
   background: var(--paper);
   border-right: 1px solid var(--line);
+  /* Between the two, so its shadow falls on the chat. */
+  z-index: calc(var(--ag-ui-z-index, 2147483000) + 1);
+  box-shadow: 4px 0 20px rgb(0 0 0 / 12%);
 }
 
 .home ag-ui-chat {
   --ag-ui-inset: 52px 0 0 292px;
   --ag-ui-width: calc(100vw - 292px);
   --ag-ui-height: calc(100dvh - 52px);
+  /* The chat's own shadow would fall on the rail. */
+  --ag-ui-shadow: none;
 }
 
 @media (max-width: 640px) {
