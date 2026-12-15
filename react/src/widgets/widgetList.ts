@@ -15,6 +15,8 @@ export function createSavedWidgets(strings: Partial<AgUiWidgets["strings"]>): Ag
   const list = document.createElement("ag-ui-widgets") as AgUiWidgets;
   list.setAttribute("data-widgets-url", WIDGETS_URL);
   list.setAttribute("chat-about", "");
+  // As the chat draws them: see `blockRemoteImages` in `Assistant.tsx`.
+  list.setAttribute("block-remote-images", "");
   list.headers = authHeaders();
   list.catalog = boardCatalog;
   list.strings = strings;

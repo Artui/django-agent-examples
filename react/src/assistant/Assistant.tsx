@@ -166,6 +166,9 @@ export function Assistant(props: AssistantProps) {
     // posts the catalog on each run, and only a run that carries one is offered the tool.
     const stopPosting = registerA2ui(chat as unknown as Parameters<typeof registerA2ui>[0], {
       catalog: boardCatalog,
+      // The agent reads text people type, and text can ask it to draw an image whose
+      // address carries what it read to another server.
+      blockRemoteImages: true,
     });
     chat.getPageMap = () => latest.current.getPageMap();
     // A skill whose prompt carries `{day}` is filled from here. An absent value

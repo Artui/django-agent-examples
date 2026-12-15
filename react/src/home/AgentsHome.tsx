@@ -109,6 +109,7 @@ export function AgentsHome({ onBoard }: { onBoard: () => void }) {
     // whichever agent is in front; one whose mount has A2UI off is not offered the tool.
     const stopPosting = registerA2ui(chat as unknown as Parameters<typeof registerA2ui>[0], {
       catalog: boardCatalog,
+      blockRemoteImages: true,
     });
 
     // `/home?agent=mcp&thread=<id>` opens that thread once the directory lists its agent:
