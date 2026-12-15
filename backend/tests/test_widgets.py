@@ -521,7 +521,9 @@ def test_a_chat_about_a_widget_still_takes_the_board_s_own_requests(people: Any)
     assert tool_calls(drive(user_message("draw my week"))) != ["read_widget"]
     assert "read_widget" not in tool_calls(drive(user_message("move the standup to friday")))
     assert "read_widget" not in tool_calls(drive(user_message("what is on the board?")))
-    assert tool_calls(drive(user_message("thanks, and the widget?"))) == ["read_widget"]
+    by_name = "what is on the board and the widget?"
+    for only_the_widget_s in (by_name, "thanks"):
+        assert tool_calls(drive(user_message(only_the_widget_s))) == ["read_widget"]
 
 
 @pytest.mark.parametrize("title", ["retro", "widget review"])
