@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+from functools import partial
 from pathlib import Path
 from typing import Any
 
@@ -123,7 +124,7 @@ def _assert_bound(components: list[Any], data: dict[str, Any]) -> None:
 def test_a_surface_is_drawn_from_a_tool_s_rows_with_the_host_component(
     board: Any, asked: str, tool: str, rows: list[Any], most: int
 ) -> None:
-    events = async_to_sync(run)(user_message(asked), context=POSTED)
+    events = async_to_sync(partial(run, context=POSTED))(user_message(asked))
 
     assert tool_calls(events) == [tool, "render_a2ui"]
     surface, components, data = _drawn(events)
@@ -139,9 +140,9 @@ def test_a_connector_s_rooms_are_drawn_once_the_call_is_allowed(issuer: Any) -> 
         connector = _add_facilities(origin)
         sign_in(_browser("demo"), connector, "alice")
         _approve_with_views(connector)
-        deferred = async_to_sync(run)(asked, context=POSTED)
-        settled = async_to_sync(run)(
-            asked, *transcript(deferred), resume=approve(deferred), context=POSTED
+        deferred = async_to_sync(partial(run, context=POSTED))(asked)
+        settled = async_to_sync(partial(run, context=POSTED))(
+            asked, *transcript(deferred), resume=approve(deferred)
         )
 
     painted = [
@@ -154,7 +155,7 @@ def test_a_connector_s_rooms_are_drawn_once_the_call_is_allowed(issuer: Any) -> 
 
 @pytest.mark.django_db(transaction=True)
 def test_a_reopened_thread_holds_the_surface_exactly_as_it_was_pushed(board: Any) -> None:
-    events = async_to_sync(run)(user_message("draw my week"), context=POSTED)
+    events = async_to_sync(partial(run, context=POSTED))(user_message("draw my week"))
     (pushed,) = [event for event in events if event.get("type") == "ACTIVITY_SNAPSHOT"]
 
     stored = Client(headers=AUTH).get("/agent/threads/thread-test/").json()["messages"]
@@ -174,7 +175,7 @@ def test_a_refused_surface_is_not_drawn_when_its_thread_is_reopened(
     drawing = surfaces.Drawing("week_overview", {}, lambda content: broken)
     monkeypatch.setattr("agent.scripted.drawing_for", lambda text: drawing)
 
-    events = async_to_sync(run)(user_message("draw my week"), context=POSTED)
+    events = async_to_sync(partial(run, context=POSTED))(user_message("draw my week"))
     stored = Client(headers=AUTH).get("/agent/threads/thread-test/").json()["messages"]
 
     assert "The server refused the surface" in text(events)
