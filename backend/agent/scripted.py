@@ -44,6 +44,8 @@ from pydantic_ai.messages import (
 )
 from pydantic_ai.models.function import AgentInfo, DeltaToolCall, FunctionModel
 
+from agent.surfaces import Drawing, drawing_for
+
 # One backend serves all four frontends, so this list is read in all four -- and
 # the model cannot tell which one is asking. The tool catalogue is identical
 # (`read_week_note` and `write_week_note` are mounted once, for everyone), and the
@@ -70,7 +72,9 @@ HELP = (
     "- attach `samples/week.csv` and say *import these events*\n"
     "- *ask the planner when Friday is free* (a sub-agent answers it)\n"
     "- *ask the MCP agent what is on the board* (a child session on another agent)\n"
-    "- *show the facilities rooms* (a connector's view, once `run_rooms_mcp` is connected)"
+    "- *show the facilities rooms* (a connector's view, once `run_rooms_mcp` is connected)\n"
+    "- *draw the hours booked per room*, *draw my week* or *draw the longest bookings*"
+    " (surfaces, which the React app is the one that draws)"
 )
 
 WEEKDAYS = ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")
@@ -228,6 +232,11 @@ def _respond(turn: Turn, available: set[str], instructions: str = "") -> list[An
 
     if _MCP_AGENT.search(text):
         return _child_session_script(turn, available)
+    # Before the facilities branch, which answers the same question in a sentence. A
+    # drawing names its subject, and one that names the board falls through to the view.
+    drawing = drawing_for(text)
+    if drawing is not None:
+        return _surface_script(turn, available, drawing, instructions)
     # Before every verb below: "show the facilities rooms" holds "show" and "room".
     if _FACILITIES.search(text):
         return _facilities_script(turn, available, instructions)
@@ -299,6 +308,35 @@ def _facilities_script(turn: Turn, available: set[str], instructions: str = "") 
     if not rooms:
         return [f"The facilities server answered: {turn.last}"]
     return ["Facilities lists " + _join([str(room.get("name")) for room in rooms]) + "."]
+
+
+def _surface_script(
+    turn: Turn, available: set[str], drawing: Drawing, instructions: str = ""
+) -> list[Any]:
+    """Read with one tool, then draw its rows, if the page posted a catalog to draw from."""
+    tool = drawing.tool if drawing.tool in available else None
+    if drawing.tool == "show_rooms":
+        tool = next((name for name in sorted(available) if name.endswith("__show_rooms")), None)
+        if tool is None or "render_a2ui" not in available:
+            return _facilities_script(turn, available, instructions)
+    if "render_a2ui" not in available:
+        return [
+            "This run is not offered `render_a2ui`, so I have nothing to draw with. The board "
+            "assistant has it in the React app, which posts an A2UI catalog."
+        ]
+    if tool is None:
+        return [f"This run is not offered `{drawing.tool}`, so I cannot read what to draw."]
+    if turn.round == 0:
+        return [_call(tool, drawing.arguments)]
+    if turn.round == 1:
+        if turn.last_outcome != "success":
+            return [f"I could not read what to draw: {turn.last}"]
+        # Sent once: a scripted call the server refused would be refused again.
+        refused = turn.retried("render_a2ui")
+        if refused:
+            return [f"The server refused the surface: {refused[-1]}"]
+        return [_call("render_a2ui", drawing.surface(turn.last))]
+    return ["There it is, drawn above."]
 
 
 def _view_script(turn: Turn, available: set[str]) -> list[Any]:
