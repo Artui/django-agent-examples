@@ -22,7 +22,7 @@ class Drawing:
 def drawing_for(prompt: str) -> Drawing | None:
     """The drawing a prompt opening with "draw" names; the board itself is the MCP view's."""
     text = prompt.strip().lower()
-    if re.match(r"draw\b", text) is None or "the board" in text:
+    if re.match(r"draw\b(?! the board\b)", text) is None:
         return None
     return next((drawing for cue, drawing in _DRAWINGS if re.search(cue, text)), None)
 
@@ -62,7 +62,7 @@ def week_days(content: Any) -> dict[str, Any]:
 
 def room_seats(content: Any) -> dict[str, Any]:
     """Another server's answer, so a room it half describes is drawn empty, not raised on."""
-    rooms = [room for room in content["rooms"] if isinstance(room, dict)]
+    rooms = [room for room in content.get("rooms") or [] if isinstance(room, dict)]
     return _bars(
         "room-seats",
         title="Seats per room, as Facilities lists them",

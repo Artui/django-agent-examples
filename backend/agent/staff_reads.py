@@ -8,6 +8,11 @@ from django_spec_agents import AgentDeps
 from pydantic_ai import FunctionToolset, ModelRetry, RunContext
 from pydantic_ai.toolsets import AbstractToolset
 
+from board.models import Event
+
+# A relation is left out, since a path through one leads to other people's rows.
+_OWN_FIELDS = {field.name for field in Event._meta.concrete_fields if not field.is_relation}
+
 
 def query_model(
     ctx: RunContext[AgentDeps],
@@ -21,6 +26,9 @@ def query_model(
     """Read the user's own `board.event` rows through the admin; `filter` takes Django lookups."""
     if (app_label.lower(), model.lower()) != ("board", "event"):
         raise ModelRetry("This agent reads board.event only.")
+    named = [*(fields or []), *(key.lstrip("-") for key in order_by or [])]
+    if not {*named, *(key.split("__")[0] for key in filter or {})} <= _OWN_FIELDS:
+        raise ModelRetry(f"Name an event's own fields only: {', '.join(sorted(_OWN_FIELDS))}.")
     own = {**(filter or {}), "owner": ctx.deps.user.pk}
     with bind_acting_request(ctx.deps.call_context["request"]):
         return admin_query_model(

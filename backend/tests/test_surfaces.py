@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 from functools import partial
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -12,10 +13,11 @@ from django.contrib.auth import get_user_model
 from django.test import Client, RequestFactory
 from django_ag_ui import A2UI_SCHEMA_CONTEXT_DESCRIPTION
 from django_spec_agents import AgentDeps
+from pydantic_ai import ModelRetry
 from rest_framework.authtoken.models import Token
 
 from agent import surfaces
-from agent.staff_reads import _staff_request
+from agent.staff_reads import _staff_request, query_model
 from agent.stored_surfaces import BOARD_CATALOG_ID, StoredSurfaces
 from board.models import Event
 from tests.connectors_server import free_port, rooms_server
@@ -245,6 +247,42 @@ async def test_query_model_refuses_any_other_model_and_nothing_is_drawn(
     assert "I could not read what to draw" in text(events)
 
 
+SPAN = "owner__membership__organisation__memberships__user__username"
+
+
+@pytest.mark.parametrize(
+    "arguments",
+    [
+        {"fields": ["title", SPAN]},
+        {"order_by": [f"-{SPAN}"]},
+        {"filter": {f"{SPAN}__startswith": "o"}},
+        {"fields": ["owner"]},
+    ],
+)
+@pytest.mark.django_db
+def test_query_model_follows_no_relation_out_of_the_user_s_events(
+    board: Any, arguments: dict[str, Any]
+) -> None:
+    with pytest.raises(ModelRetry, match="own fields"):
+        _query(board, **arguments)
+
+
+@pytest.mark.django_db
+def test_query_model_still_takes_lookups_and_descending_order(board: Any) -> None:
+    found = _query(
+        board, filter={"duration_hours__gte": 2}, order_by=["-duration_hours"], fields=["title"]
+    )
+
+    assert [row["title"] for row in found] == ["Workshop", "Planning"]
+
+
+def _query(user: Any, **arguments: Any) -> list[dict[str, Any]]:
+    request = RequestFactory().get("/")
+    request.user = user
+    deps = AgentDeps(user=user, call_context={"request": request})
+    return query_model(SimpleNamespace(deps=deps), "board", "event", **arguments)
+
+
 @pytest.mark.django_db
 def test_query_model_is_not_offered_to_a_run_with_no_request(board: Any) -> None:
     assert not _staff_request(AgentDeps(user=board))
@@ -314,6 +352,7 @@ async def test_the_catalog_reaches_the_model_whole_behind_a_full_board_s_page_ma
         (surfaces.room_hours, {"items": []}),
         (surfaces.week_days, "The board is empty."),
         (surfaces.room_seats, {"rooms": []}),
+        (surfaces.room_seats, {"rooms": None}),
         (surfaces.longest_bookings, []),
     ],
 )
@@ -327,6 +366,7 @@ def test_drawing_the_board_is_left_to_the_mcp_view() -> None:
     assert surfaces.drawing_for("draw the board") is None
     assert surfaces.drawing_for("draw the board for this week") is None
     assert surfaces.drawing_for("Draw the board with my rooms") is None
+    assert surfaces.drawing_for("draw the hours per room on the board") is not None
     assert surfaces.drawing_for("drawer space in the rooms") is None
     assert surfaces.drawing_for("book a prize draw for the week") is None
 
