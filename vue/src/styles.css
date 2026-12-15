@@ -336,6 +336,69 @@ body {
   min-width: 0;
 }
 
+/* Below this the fixed chat column leaves the board less than its content needs,
+   so the two stack. They share the screen rather than making one long page: the
+   agent works on the board, and the reader should see both at once. The board
+   scrolls inside its half. */
+@media (max-width: 720px) {
+  .layout {
+    height: 100dvh;
+  }
+
+  .topbar {
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    padding: 0.5rem 0.75rem;
+  }
+
+  .topbar nav {
+    flex-wrap: wrap;
+    gap: 0;
+    order: 1;
+    width: 100%;
+  }
+
+  .topbar button {
+    padding: 0.25rem 0.4rem;
+    font-size: 0.85rem;
+  }
+
+  .main {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 2fr) minmax(0, 3fr);
+  }
+
+  /* The element reflects its collapse button here; the board takes the space. */
+  .main:has(ag-ui-chat[collapsed]) {
+    grid-template-rows: minmax(0, 1fr) auto;
+  }
+
+  .board {
+    grid-template-columns: minmax(0, 1fr);
+    /* Not auto: a scroll container's automatic minimum is zero, so the grid
+       would give up its whole height to the rows below it. */
+    grid-template-rows: none;
+    grid-auto-rows: max-content;
+    gap: 0.75rem;
+    padding: 0.75rem;
+    overflow-y: auto;
+  }
+
+  /* Short enough that the backlog shows below it. */
+  .grid-scroller {
+    max-height: 13rem;
+  }
+
+  .main:has(ag-ui-chat[collapsed]) .grid-scroller {
+    max-height: 26rem;
+  }
+
+  .assistant {
+    border-left: none;
+    border-top: 1px solid var(--line);
+  }
+}
+
 /* ---------------------------------------------------------------------------
    Theming the chat with `::part()`.
    ---------------------------------------------------------------------------
