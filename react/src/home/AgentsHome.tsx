@@ -20,7 +20,7 @@ import { registerMcpApps } from "@artooi/agents-web-components/mcp-apps";
 import { defineInbox } from "@artooi/agents-web-components/inbox";
 import { defineThreads } from "@artooi/agents-web-components/threads";
 import { useEffect, useRef, useState } from "react";
-import { authHeaders } from "../api";
+import { SANDBOX_PROXY_URL, authHeaders } from "../api";
 import "./home.css";
 
 const NARROW = "(max-width: 640px)";
@@ -70,8 +70,10 @@ export function AgentsHome({ onBoard }: { onBoard: () => void }) {
     chat.headers = authHeaders();
     // A view is read through the mount of the agent in front: the MCP agent's first-party
     // views and the board agent's connector views each reach their own `mcp-apps/` route.
+    // A connector's view is withheld without the proxy, as in `Assistant.tsx`.
     registerMcpApps(chat as unknown as Parameters<typeof registerMcpApps>[0], {
       url: () => `${chat.endpoint}mcp-apps/`,
+      sandboxProxyUrl: SANDBOX_PROXY_URL,
     });
 
     // `/home?agent=mcp&thread=<id>` opens that thread once the directory lists its agent:

@@ -225,6 +225,10 @@ export const CHAT: Partial<UiStrings> = {
     "Warte, bis das Gespräch geladen ist, und wähle dann einen Lauf zum Fortsetzen.",
   continueWhileRunning:
     "Warte auf die aktuelle Antwort oder halte sie an und wähle dann einen Lauf zum Fortsetzen.",
+  resumeUnavailable:
+    "Dieser Lauf lässt sich nicht mehr fortsetzen. Verzweige ihn, um von dort in einem neuen Gespräch weiterzumachen.",
+  conversationNotLoaded:
+    "Das Gespräch konnte nicht vom Server geladen werden, deshalb wurde nichts gesendet. Versuch es noch einmal.",
   // Attachments and voice.
   removeAttachment: "Anhang entfernen",
   retryUpload: "Hochladen wiederholen",

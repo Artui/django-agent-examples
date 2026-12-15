@@ -345,7 +345,14 @@ dependencies = [
     # an answer's run is refused rather than parked, which no answer here makes. The
     # check for two directory mounts on one unscoped store, also new since the last
     # floor, is quiet here: each mount scopes its own.
-    "django-ag-ui[specs,harness,mcp,connectors]>=0.105.0",
+    #
+    # Raised to the transport that leaves a stored thread whole when a run is resumed or
+    # forked: the inline files a client sent are written back, and two replies with the
+    # same text no longer cost a turn. The checkpoint panel does both in all four apps,
+    # though their composers send an upload's ref, never the bytes. Runs recorded below
+    # this floor can still lose an inline image on a resume. Saved widgets arrived on the
+    # way and stay off: no mount passes `widgets=`.
+    "django-ag-ui[specs,harness,mcp,connectors]>=0.109.0",
     # Declared because `connectors/` imports each directly; all four arrive under
     # the [connectors] extra above, which is rule 1's case.
     #
@@ -521,7 +528,11 @@ dependencies = [
     # result is for, so the chat draws `list_events` as rows titled by the event with
     # the id left out. `test_result_rows.py` reads it on both spec routes. That arrived
     # one release below this floor, which adds a role nothing here uses.
-    "django-spec-agents>=0.42.0",
+    #
+    # Raised to the runtime the transport requires, which keeps each stored message in a
+    # row of its own. Stop every process on the old version before `migrate`: it copies
+    # each thread and then drops the old column. No file here reads that column.
+    "django-spec-agents>=0.48.0",
     # The spec kernel, declared because both spec sets are written in it:
     # `board/specs.py` with DRF in its seats, and `agent/mcp_server.py` with the
     # kernel's own validator, presenters and permission checks, over the same
@@ -559,7 +570,11 @@ dependencies = [
     #
     # Raised to the release that serves a `SpecSource` as a tool and answers a
     # question no elicitation form can render with its schema, not an internal error.
-    "django-spec-mcp>=0.19.0",
+    #
+    # Raised to the newest release for currency. Its per-caller hooks
+    # (`call_context_base=`, `tool_gate=`, `result_cut=`) are opt-ins that
+    # `agent/mcp_server.py` does not pass, and a server without them answers as before.
+    "django-spec-mcp>=0.21.0",
     # The same specs as server-rendered pages: `tests/test_spec_portability.py`
     # mounts one registry on every transport, and this is the HTML one. The
     # floor labels a list page's rows without a label marking and advertises
@@ -828,7 +843,13 @@ dependencies = [
     #     gains a Connectors row, both through its provider from the directory entry.
     #     The bottom sheet and the rest are opt-ins no app sets, so no host wiring is
     #     owed.
-    "django-admin-agent>=0.72.0",
+    #   - A release that re-vendored, so the frontends' ranges moved with it: the
+    #     component whose Fork opens a conversation of its own and whose Resume is
+    #     offered on the newest run alone, so neither drops a stored turn. The admin
+    #     mount has no step store and so no panel. The frontends owe the Svelte app's
+    #     `resumeUnavailable` and `conversationNotLoaded`, and Agents home takes the
+    #     recipe's new layering. Saved widgets are an opt-in no app sets.
+    "django-admin-agent>=0.73.0",
     # Declared because `agent/tools.py` and `agent/scripted.py` import it
     # directly: `RunContext` and `ToolReturn` for the server-side tools, and
     # `FunctionModel` plus the message parts for the scripted stand-in. It arrives

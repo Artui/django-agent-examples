@@ -524,10 +524,13 @@ the behaviour the question replaced.
 
 Not a stream you rejoin. The ↺ panel lists runs the server says have a snapshot; type
 the next turn, pick *Resume* or *Fork*, and the component posts **only that turn** to
-`resume/<id>/` — the prior history comes from the snapshot, so sending it again would
-duplicate it. The two verbs are one mechanism: both branch a new run with a fresh id
-and `parent_run_id` pointing back, so a fork never spends the snapshot it came from
-and the source stays continuable.
+`resume/<id>/` or `fork/<id>/` — the prior history comes from the snapshot, so sending it
+again would duplicate it. Both start a new run with a fresh id and `parent_run_id`
+pointing back, so neither spends the snapshot it came from.
+
+They differ in the conversation the run lands in. *Resume* continues the one on screen,
+so only its newest run offers it. *Fork* opens a new conversation from the run you
+picked, and the one it came from keeps every turn.
 
 What you do *not* get is stream resumability: if a connection drops mid-run, those
 events are gone and the run is lost — resume is a deliberate action afterwards, not a

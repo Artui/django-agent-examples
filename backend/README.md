@@ -50,7 +50,7 @@ ASGI is not optional — the agent endpoint streams.
 | `GET /agent/attachments/<id>/` | Download one, owner-checked. |
 | `GET /agent/runs/` | Which runs have a snapshot, for the ⭯ checkpoint panel. |
 | `POST /agent/resume/<id>/` | A new run seeded from that run's snapshot. |
-| `POST /agent/fork/<id>/` | The same mechanism, under the verb that says why. |
+| `POST /agent/fork/<id>/` | The same, for a run the chat puts in a conversation of its own. |
 | `POST /agent/transcribe/` | A clip in, a transcript out; scripted, so no provider. |
 | `/admin/` | The board through `django.contrib.admin`, with the agent in its chrome. |
 | `POST /admin-agent/` | The admin's own AG-UI endpoint: session principal, CSRF on. |
