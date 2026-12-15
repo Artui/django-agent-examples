@@ -14,11 +14,13 @@
  */
 
 import type { PageMap, RouteMap, UiStrings } from "@artooi/agents-web-components";
+import { registerA2ui } from "@artooi/agents-web-components/a2ui";
 import { defineChat } from "@artooi/agents-web-components/chat";
 import { registerMcpApps, type McpAppsHost } from "@artooi/agents-web-components/mcp-apps";
 import { useEffect, useRef } from "react";
 import { useLocation } from "react-router-dom";
 import { SANDBOX_PROXY_URL, authHeaders } from "../api";
+import { boardCatalog } from "./boardCatalog";
 
 export interface AssistantProps {
   /** The board's addressable surface, recomputed per tool round. */
@@ -153,6 +155,11 @@ export function Assistant(props: AssistantProps) {
       url: "/agent/mcp-apps/",
       sandboxProxyUrl: SANDBOX_PROXY_URL,
     });
+    // A2UI: the agent may draw a surface, from this catalog and nothing else. Registering
+    // posts the catalog on each run, and only a run that carries one is offered the tool.
+    const stopPosting = registerA2ui(chat as unknown as Parameters<typeof registerA2ui>[0], {
+      catalog: boardCatalog,
+    });
     chat.getPageMap = () => latest.current.getPageMap();
     // A skill whose prompt carries `{day}` is filled from here. An absent value
     // is not an error: the component blocks the send and names what is missing,
@@ -261,6 +268,7 @@ export function Assistant(props: AssistantProps) {
     element.current = chat;
     return () => {
       element.current = null;
+      stopPosting();
       chat.remove();
     };
     // Configured once, on mount, on purpose: recreating the element would throw

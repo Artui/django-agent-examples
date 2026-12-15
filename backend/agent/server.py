@@ -7,7 +7,7 @@ hook that establishes who is acting.
 
 from __future__ import annotations
 
-from django_ag_ui import AGUIServer, SkillRegistry, build_ag_ui_config
+from django_ag_ui import AGUIServer, RunContextConfig, SkillRegistry, build_ag_ui_config
 from django_ag_ui.connectors import ConnectorMount
 from django_spec_agents import (
     ApprovalReviewerConfig,
@@ -31,6 +31,8 @@ from agent.delegation import delegation
 from agent.guide_sets import BOARD_CLIENT_TOOLS
 from agent.guide_sets import load as load_guides
 from agent.model import build_demo_model, build_reviewer_model
+from agent.staff_reads import staff_reads
+from agent.stored_surfaces import StoredSurfaces
 from agent.tools import registry as tool_registry
 from agent.transcribe import ScriptedTranscriptionBackend
 from board.models import Routine, Skill
@@ -107,7 +109,10 @@ agent = AGUIServer(
     # the MCP agent, which runs headless and reports into this thread's inbox when it
     # settles; the report wakes this thread, and `drain` hands it to the model. The tool
     # result names the child's thread, which is what the card links to after a reload.
-    toolsets=[child_sessions()],
+    #
+    # And the admin agent's `query_model`, for staff and their own events alone: see
+    # `agent/staff_reads.py`.
+    toolsets=[child_sessions(), staff_reads()],
     inbound_queue=inbound_queue,
     child_threads=runner,
     capabilities=[
@@ -161,6 +166,9 @@ agent = AGUIServer(
     # for the same person: unscoped, each drawer listed the other's threads, and
     # opening one continued it under the wrong agent. See `admin_server.py`.
     conversation_store=ScopedConversationStore(DefaultConversationStore(), scope="board"),
+    # A surface is pushed beside the conversation rather than stored in it, so a reopened
+    # thread would say "drawn above" under nothing: see `agent/stored_surfaces.py`.
+    thread_activity_source=StoredSurfaces(),
     # Uploads. One argument turns on three things at once: the composer grows a
     # clip, `attachments/` is mounted beside the run endpoint, and the agent gains
     # a per-request `read_attachment` tool scoped to the acting user.
@@ -266,6 +274,15 @@ agent = AGUIServer(
             "create_event": "Add this event to the board?",
             "move_event": "Move this event, saving straight away?",
         },
+        # A2UI surfaces: a page that posts a catalog is offered `render_a2ui`, which draws
+        # from that catalog. The React app posts one; the others are not offered the tool.
+        a2ui_enabled=True,
+        # The catalog shares one ceiling with what else the page posts, and the page map,
+        # which grows with the board, goes ahead of it: under the default a full week
+        # would cut the catalog short for the model.
+        run_context=RunContextConfig(
+            client_context=True, attachment_manifest=True, max_chars=40_000
+        ),
         # `RUN_FINISHED` carries the run's token usage, which the React app's
         # `show-usage` draws under each finished turn. Per endpoint like the rest:
         # the MCP mount and the admin keep the default and send none.
