@@ -1177,7 +1177,10 @@ def _titles(content: Any) -> list[str]:
 
 # --- routines -----------------------------------------------------------------
 
-_ROUTINE = re.compile(r"\b(routines?|weekly recap)\b")
+# A routine as a thing, not as in "book a routine checkup", which is a booking.
+_ROUTINE = re.compile(
+    r"\b(weekly recap|routines|routine(?=\W*$|[.,?!:]| (that|to|for|called)\b))\b"
+)
 _NEW_ROUTINE = re.compile(r"\b(weekly recap|create|make|set up|schedule)\b")
 _RECAP = {
     "name": "Weekly recap",
@@ -1188,7 +1191,7 @@ _RECAP = {
 
 
 def _routine_script(turn: Turn, available: set[str], text: str) -> list[Any]:
-    """Write the one routine this model knows, behind its approval card, or list the caller's."""
+    """Write or list routines; not through `_refused`, which reads the tool's reply as a decline."""
     if "create_routine" not in available:
         return [_missing_tools("create_routine")]
     if _NEW_ROUTINE.search(text) is None or "pause" in text:
@@ -1199,7 +1202,6 @@ def _routine_script(turn: Turn, available: set[str], text: str) -> list[Any]:
         return [f"Your routines are {_join(named)}." if named else "You have no routines yet."]
     if turn.round == 0:
         return [_call("create_routine", _RECAP)]
-    # Not `_refused`, which reads any sentence as a decline: this tool answers in one.
     if turn.last_outcome == "denied":
         return ["No routine was written."]
     if not str(turn.last).startswith("Created"):

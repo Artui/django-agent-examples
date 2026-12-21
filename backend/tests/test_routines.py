@@ -380,3 +380,30 @@ def test_a_firing_is_not_offered_the_routine_tools(offered: list[set[str]]) -> N
 def _messages(thread_id: str) -> list[dict[str, Any]]:
     response = Client().get(f"/agent/threads/{thread_id}/", headers=AUTH)
     return json.loads(response.content)["messages"]
+
+
+@pytest.mark.parametrize(
+    ("prompt", "tool"),
+    [
+        ("book a routine checkup on Friday at 10", "create_event"),
+        ("schedule a routine inspection tomorrow", "create_event"),
+        ("move the routine review to Friday", None),
+        ("set up a weekly recap", "create_routine"),
+        ("create a routine", "create_routine"),
+        ("create a routine that sums up the week", "create_routine"),
+        ("list my routines", "list_routines"),
+    ],
+)
+def test_the_offline_model_tells_a_routine_from_a_routine_booking(
+    prompt: str, tool: str | None
+) -> None:
+    called = _first_calls(prompt)
+
+    assert called == [tool] if tool else not AUTHORING & set(called)
+
+
+def _first_calls(prompt: str) -> list[str]:
+    """The tools the offline model calls first for `prompt`, with every board tool offered."""
+    offered = AUTHORING | {"create_event", "list_events", "move_event"}
+    parts = scripted._respond(scripted.Turn(prompt=prompt, returns=()), offered)
+    return [call.name for part in parts if isinstance(part, dict) for call in part.values()]
