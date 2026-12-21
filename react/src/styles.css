@@ -479,7 +479,7 @@ body {
   padding: 12px;
   border: 1px solid var(--line);
   border-radius: 10px;
-  background: var(--panel);
+  background: var(--card);
 }
 
 .week-note-title {
@@ -488,7 +488,7 @@ body {
   font-weight: 600;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: var(--muted);
+  color: var(--ink-muted);
 }
 
 .week-note-body {
@@ -497,13 +497,13 @@ body {
   padding: 8px;
   border: 1px solid var(--line);
   border-radius: 8px;
-  background: var(--bg);
-  color: var(--fg);
+  background: var(--paper);
+  color: var(--ink);
   font: inherit;
 }
 
 .week-note-hint {
   margin: 0;
   font-size: 12px;
-  color: var(--muted);
+  color: var(--ink-muted);
 }
