@@ -546,7 +546,13 @@ dependencies = [
     # way is refused on a refresh too. No capability here does that, so no test holds this
     # floor. `AbstractWidget`, `AbstractWidgetPin` and `WidgetPolicy`, which `board/`
     # subclasses, arrived below it.
-    "django-spec-agents>=0.50.0",
+    #
+    # Raised to the runtime that marks the line waking a parent thread when the runner is
+    # behind a `__getattr__` proxy, as `MountsRunner` in `agent/child_sessions.py` is: on
+    # Python 3.12 and later the line was stored unmarked, so the chat could not hide it.
+    # `test_child_sessions.py` holds that, though the floor job's Python 3.11 cannot show it
+    # failing. A child session's thread is also titled from its first message.
+    "django-spec-agents>=0.51.0",
     # The spec kernel, declared because both spec sets are written in it:
     # `board/specs.py` with DRF in its seats, and `agent/mcp_server.py` with the
     # kernel's own validator, presenters and permission checks, over the same
@@ -568,7 +574,10 @@ dependencies = [
     #
     # Raised with the runtime above, whose extras require it: the kernel that names
     # those roles from the markings on the board's presenters did so one release below.
-    "django-service-specs>=0.43.0",
+    #
+    # Raised with the runtime again, whose [specs] and [mcp] extras require it at their
+    # floor. Its context arguments and raw values are opt-ins no spec here takes.
+    "django-service-specs>=0.45.0",
     # The MCP server `/mcp-agent/` bridges, declared because
     # `agent/mcp_server.py` builds one; the transport's [mcp] extra pulls it too.
     # The floor is the release that extra's bridge requires. `test_mcp_bridge.py`
@@ -588,7 +597,10 @@ dependencies = [
     # Raised to the newest release for currency. Its per-caller hooks
     # (`call_context_base=`, `tool_gate=`, `result_cut=`) are opt-ins that
     # `agent/mcp_server.py` does not pass, and a server without them answers as before.
-    "django-spec-mcp>=0.21.0",
+    #
+    # Raised with the runtime, whose [mcp] extra requires it at its floor, so both spec
+    # routes take the same arguments.
+    "django-spec-mcp>=0.22.0",
     # The same specs as server-rendered pages: `tests/test_spec_portability.py`
     # mounts one registry on every transport, and this is the HTML one. The
     # floor labels a list page's rows without a label marking and advertises

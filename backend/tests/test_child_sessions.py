@@ -93,3 +93,32 @@ async def test_the_parent_answers_from_the_childs_report() -> None:
     assert child and "Retro" in child[-1]
     assert texts[-1].startswith("The MCP agent reports")
     assert "Retro" in texts[-1]
+
+
+@pytest.mark.django_db(transaction=True)
+async def test_the_line_that_wakes_the_parent_is_marked_so_the_chat_can_hide_it() -> None:
+    await _seed()
+    await run(user_message(ASK), thread="t-parent")
+    client = AsyncClient()
+    await _settled(client, "t-parent")
+
+    messages = (await _thread(client, "/agent/threads/t-parent/"))["messages"]
+
+    said = [m for m in messages if m["role"] == "user"]
+    typed, woken = [m for m in said if "<task_output" not in m["content"]]
+    assert typed["content"] == ASK
+    assert "origin" not in (typed.get("metadata") or {})
+    assert woken["metadata"]["origin"] == "wake"
+
+
+@pytest.mark.django_db(transaction=True)
+async def test_the_child_thread_is_titled_from_the_question_it_was_asked() -> None:
+    await _seed()
+    receipt = _receipt(await run(user_message(ASK), thread="t-parent"))
+    client = AsyncClient()
+    await _settled(client, "t-parent")
+
+    rows = (await _thread(client, "/mcp-agent/threads/"))["threads"]
+
+    [child] = [row for row in rows if row["thread_id"] == receipt["thread_id"]]
+    assert child["title"] == "what is on the board"

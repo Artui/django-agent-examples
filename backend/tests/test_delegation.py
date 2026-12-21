@@ -75,8 +75,13 @@ def _delegation(events: list[dict[str, Any]]) -> dict[str, Any]:
     started = [event for event in events if event["type"] == "SUBAGENT_STARTED"]
     finished = [event for event in events if event["type"] == "SUBAGENT_FINISHED"]
     failed = [event for event in events if event["type"] == "SUBAGENT_ERROR"]
+    # The steps that carry a tool: the transport also says when a delegation can be stopped.
     steps = [
-        event for event in events if event["type"] == "CUSTOM" and event.get("name") == SUBAGENT
+        event
+        for event in events
+        if event["type"] == "CUSTOM"
+        and event.get("name") == SUBAGENT
+        and event["value"].get("tool") is not None
     ]
     order = ["STEP" if event in steps else event["type"] for event in events]
     return {
