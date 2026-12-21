@@ -355,11 +355,9 @@ body {
     padding: 0.5rem 0.75rem;
   }
 
+  /* The buttons wrap beside the title, so two rows hold them and the filter in markup order. */
   .layout .topbar nav {
-    flex-wrap: wrap;
-    gap: 0;
-    order: 1;
-    width: 100%;
+    display: contents;
   }
 
   .layout .topbar button {

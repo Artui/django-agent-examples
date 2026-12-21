@@ -414,11 +414,9 @@ body {
     padding: 0.5rem 0.75rem;
   }
 
+  /* The buttons wrap beside the title, so two rows hold them and the filter in markup order. */
   .layout .topbar nav {
-    flex-wrap: wrap;
-    gap: 0;
-    order: 1;
-    width: 100%;
+    display: contents;
   }
 
   .layout .topbar button {
@@ -448,6 +446,26 @@ body {
   /* Short enough that the backlog shows below it on a tall phone. */
   .grid-scroller {
     max-height: 13rem;
+    container-type: inline-size;
+  }
+
+  /* A card scrolled up for its answer passes under the day names, not over them. */
+  .grid-day-head {
+    z-index: 4;
+  }
+
+  .grid-corner {
+    z-index: 5;
+  }
+
+  /* The hour column covers the grid's left edge, so the answers get the rest of its width. */
+  .grid .card-answers {
+    width: min(max(100%, 20rem), calc(100cqw - 5.25rem));
+  }
+
+  /* Scrolled into view, an answer stops clear of the day heads and the hour column. */
+  .grid .card-answers ag-ui-answer {
+    scroll-margin: 4rem 0.5rem 0 5.75rem;
   }
 
   .main:has(ag-ui-chat[collapsed]) .grid-scroller {
@@ -470,7 +488,7 @@ body {
   padding: 12px;
   border: 1px solid var(--line);
   border-radius: 10px;
-  background: var(--panel);
+  background: var(--card);
 }
 
 .week-note-title {
@@ -479,7 +497,7 @@ body {
   font-weight: 600;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: var(--muted);
+  color: var(--ink-muted);
 }
 
 .week-note-body {
@@ -488,13 +506,13 @@ body {
   padding: 8px;
   border: 1px solid var(--line);
   border-radius: 8px;
-  background: var(--bg);
-  color: var(--fg);
+  background: var(--paper);
+  color: var(--ink);
   font: inherit;
 }
 
 .week-note-hint {
   margin: 0;
   font-size: 12px;
-  color: var(--muted);
+  color: var(--ink-muted);
 }
