@@ -241,6 +241,8 @@ thread instead, and the thread shows under "Needs you" in the agents home.
   SQLite file and no broker is involved.
 - The board mount serves the routines editor under `/agent/routines/`, and each row
   of `/agent/threads/` names the routine whose firing started it.
+- Asked for one in the chat (*set up a weekly recap*), the agent writes it itself: nothing
+  is saved until the member approves the card, and a firing cannot write routines.
 
 Nothing fires until two processes run beside the backend:
 

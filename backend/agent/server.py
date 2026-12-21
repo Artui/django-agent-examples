@@ -153,7 +153,10 @@ agent = AGUIServer(
     # Routines: `routines/` lets the page list, write, pause and fire the caller's
     # routines on this mount, and each firing's thread names its routine in `threads/`.
     # The model, its policy and its queue are `board/`; `make routines` fires them.
+    # Authoring lets the agent list, write and pause the caller's own under the same policy:
+    # every write waits on a card, and a routine's own firing is never offered the tools.
     routine_model=Routine,
+    routine_authoring=True,
     # Connectors: remote MCP servers a member adds for themself and an admin for the
     # whole organisation, with the panel's editor, the read-only list members see,
     # and sign-in over OAuth. The model, the policy, the Fernet store and the flow

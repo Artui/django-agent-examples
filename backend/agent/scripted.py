@@ -72,6 +72,7 @@ HELP = (
     "- attach `samples/week.csv` and say *import these events*\n"
     "- *ask the planner when Friday is free* (a sub-agent answers it)\n"
     "- *ask the MCP agent what is on the board* (a child session on another agent)\n"
+    "- *set up a weekly recap* or *list my routines* (prompts that run on a schedule)\n"
     "- *show the facilities rooms* (a connector's view, once `run_rooms_mcp` is connected)\n"
     "- *draw the hours booked per room*, *draw my week*, *draw the longest bookings* or"
     " *draw what is on my screen* (surfaces, which the React app is the one that draws)"
@@ -266,6 +267,9 @@ def _respond(turn: Turn, available: set[str], instructions: str = "") -> list[An
     if turn.attached and _ABOUT_THE_FILE.search(text):
         return _attachment_script(turn, available)
 
+    # Before the booking branch, which would take "create a routine".
+    if _ROUTINE.search(text):
+        return _routine_script(turn, available, text)
     # Before the move branch: "book" and "schedule" are both scheduling verbs, and
     # this one writes through the server rather than through the page.
     if re.search(r"\b(book|schedule|create)\b", text) or re.search(r"^add\b", text):
@@ -1169,6 +1173,35 @@ def _titles(content: Any) -> list[str]:
     # The page says whether it is the whole board, so the answer can too.
     suffix = ", and there are more on the next page." if more else "."
     return [f"The titles on the board are {_join(titles)}{suffix}"]
+
+
+# --- routines -----------------------------------------------------------------
+
+_ROUTINE = re.compile(r"\b(routines?|weekly recap)\b")
+_NEW_ROUTINE = re.compile(r"\b(weekly recap|create|make|set up|schedule)\b")
+_RECAP = {
+    "name": "Weekly recap",
+    "prompt": "Summarise the week on the board",
+    "schedule": {"kind": "weekly", "weekdays": [4], "at": "16:00"},
+    "timezone": "Europe/London",
+}
+
+
+def _routine_script(turn: Turn, available: set[str], text: str) -> list[Any]:
+    """Write the one routine this model knows, behind its approval card, or list the caller's."""
+    if "create_routine" not in available:
+        return [_missing_tools("create_routine")]
+    if _NEW_ROUTINE.search(text) is None or "pause" in text:
+        if turn.round == 0:
+            return [_call("list_routines", {})]
+        rows = turn.last if isinstance(turn.last, list) else []
+        named = [f"{row['name']}{'' if row['enabled'] else ' (paused)'}" for row in rows]
+        return [f"Your routines are {_join(named)}." if named else "You have no routines yet."]
+    if turn.round == 0:
+        return [_call("create_routine", _RECAP)]
+    if _refused(turn):
+        return ["No routine was written."]
+    return [f"{turn.last} It is in this chat's Routines view, where you can change or pause it."]
 
 
 # --- delegation ---------------------------------------------------------------
