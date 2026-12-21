@@ -34,7 +34,6 @@ ASGI is not optional — the agent endpoint streams.
 | `agent/surfaces.py` | The A2UI surfaces the offline model draws, and the read each is fed by. |
 | `agent/widgets.py` | Which of those may be kept as [saved widgets](#saved-widgets), and what their button calls. |
 | `agent/scripted_compiler.py` | The offline model that writes a live widget's recipe. |
-| `agent/stored_surfaces.py` | Puts a reopened thread's surfaces back, from the calls it stores. |
 | `agent/scripted.py` | The offline model. |
 | `agent/transcribe.py` | The offline speech-to-text, on the same terms. |
 | `agent/auth.py` | Who is acting, on the agent endpoint. |
@@ -242,6 +241,8 @@ thread instead, and the thread shows under "Needs you" in the agents home.
   SQLite file and no broker is involved.
 - The board mount serves the routines editor under `/agent/routines/`, and each row
   of `/agent/threads/` names the routine whose firing started it.
+- Asked for one in the chat (*set up a weekly recap*), the agent writes it itself: nothing
+  is saved until the member approves the card, and a firing cannot write routines.
 
 Nothing fires until two processes run beside the backend:
 

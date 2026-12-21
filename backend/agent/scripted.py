@@ -72,6 +72,7 @@ HELP = (
     "- attach `samples/week.csv` and say *import these events*\n"
     "- *ask the planner when Friday is free* (a sub-agent answers it)\n"
     "- *ask the MCP agent what is on the board* (a child session on another agent)\n"
+    "- *set up a weekly recap* or *list my routines* (prompts that run on a schedule)\n"
     "- *show the facilities rooms* (a connector's view, once `run_rooms_mcp` is connected)\n"
     "- *draw the hours booked per room*, *draw my week*, *draw the longest bookings* or"
     " *draw what is on my screen* (surfaces, which the React app is the one that draws)"
@@ -266,6 +267,9 @@ def _respond(turn: Turn, available: set[str], instructions: str = "") -> list[An
     if turn.attached and _ABOUT_THE_FILE.search(text):
         return _attachment_script(turn, available)
 
+    # Before the booking branch, which would take "create a routine".
+    if _ROUTINE.search(text) and re.search(r"\bbook\b", text) is None:
+        return _routine_script(turn, available, text)
     # Before the move branch: "book" and "schedule" are both scheduling verbs, and
     # this one writes through the server rather than through the page.
     if re.search(r"\b(book|schedule|create)\b", text) or re.search(r"^add\b", text):
@@ -1169,6 +1173,40 @@ def _titles(content: Any) -> list[str]:
     # The page says whether it is the whole board, so the answer can too.
     suffix = ", and there are more on the next page." if more else "."
     return [f"The titles on the board are {_join(titles)}{suffix}"]
+
+
+# --- routines -----------------------------------------------------------------
+
+# A routine as a thing, not as in "book a routine checkup", which is a booking.
+_ROUTINE = re.compile(
+    r"\b(weekly recap|routines|routine(?=\W*$|[.,?!:]| (that|to|for|called)\b))\b"
+)
+_NEW_ROUTINE = re.compile(r"\b(weekly recap|create|make|set up|schedule)\b")
+_RECAP = {
+    "name": "Weekly recap",
+    "prompt": "Summarise the week on the board",
+    "schedule": {"kind": "weekly", "weekdays": [4], "at": "16:00"},
+    "timezone": "Europe/London",
+}
+
+
+def _routine_script(turn: Turn, available: set[str], text: str) -> list[Any]:
+    """Write or list routines; not through `_refused`, which reads the tool's reply as a decline."""
+    if "create_routine" not in available:
+        return [_missing_tools("create_routine")]
+    if _NEW_ROUTINE.search(text) is None or "pause" in text:
+        if turn.round == 0:
+            return [_call("list_routines", {})]
+        rows = turn.last if isinstance(turn.last, list) else []
+        named = [f"{row['name']}{'' if row['enabled'] else ' (paused)'}" for row in rows]
+        return [f"Your routines are {_join(named)}." if named else "You have no routines yet."]
+    if turn.round == 0:
+        return [_call("create_routine", _RECAP)]
+    if turn.last_outcome == "denied":
+        return ["No routine was written."]
+    if not str(turn.last).startswith("Created"):
+        return [str(turn.last)]
+    return [f"{turn.last} The React app's agents home lists it under Routines, to edit or pause."]
 
 
 # --- delegation ---------------------------------------------------------------

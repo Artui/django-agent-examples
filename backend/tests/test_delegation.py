@@ -68,7 +68,7 @@ async def _owner(**flags: Any) -> Any:
 
 
 def _delegation(events: list[dict[str, Any]]) -> dict[str, Any]:
-    """The one delegation in a run, with every event that names it."""
+    """The one delegation in a run, its steps being those that carry a tool."""
     delegated = [call for call in calls(events) if call.name == "delegate_task"]
     assert len(delegated) == 1, [event["type"] for event in events]
     call = delegated[0]
@@ -76,7 +76,11 @@ def _delegation(events: list[dict[str, Any]]) -> dict[str, Any]:
     finished = [event for event in events if event["type"] == "SUBAGENT_FINISHED"]
     failed = [event for event in events if event["type"] == "SUBAGENT_ERROR"]
     steps = [
-        event for event in events if event["type"] == "CUSTOM" and event.get("name") == SUBAGENT
+        event
+        for event in events
+        if event["type"] == "CUSTOM"
+        and event.get("name") == SUBAGENT
+        and event["value"].get("tool") is not None
     ]
     order = ["STEP" if event in steps else event["type"] for event in events]
     return {

@@ -6,6 +6,7 @@ from io import StringIO
 from typing import Any
 
 import pytest
+from asgiref.sync import async_to_sync
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import AnonymousUser
 from django.core.management import call_command
@@ -13,9 +14,20 @@ from django.test import Client, RequestFactory
 from django.utils import timezone
 from django_spec_tasks.worker.run_spec import run_spec
 
+from agent import scripted
 from board.models import Event, Membership, Organisation, Routine
 from board.routine_policy import OwnRoutinesPolicy
-from tests.wire import AUTH
+from tests.wire import (
+    AUTH,
+    approve,
+    deny,
+    interrupts,
+    run,
+    text,
+    tool_calls,
+    transcript,
+    user_message,
+)
 
 
 def _seed() -> Routine:
@@ -281,6 +293,119 @@ def test_a_second_run_now_while_the_first_firing_is_pending_is_a_409() -> None:
     assert "not finished" in json.loads(second.content)["error"]
 
 
+AUTHORING = {"list_routines", "create_routine", "update_routine", "pause_routine"}
+RECAP = "set up a weekly recap"
+
+
+@pytest.fixture
+def offered(monkeypatch: Any) -> list[set[str]]:
+    """The tools each model request was offered, in order."""
+    seen: list[set[str]] = []
+    respond = scripted._respond
+
+    def spy(turn: Any, available: set[str], instructions: str = "") -> list[Any]:
+        seen.append(available)
+        return respond(turn, available, instructions)
+
+    monkeypatch.setattr(scripted, "_respond", spy)
+    return seen
+
+
+@pytest.mark.django_db(transaction=True)
+def test_a_person_s_run_is_offered_the_routine_tools(offered: list[set[str]]) -> None:
+    _seed()
+
+    async_to_sync(run)(user_message("hello"))
+
+    assert AUTHORING <= offered[0]
+
+
+@pytest.mark.django_db(transaction=True)
+def test_a_routine_the_agent_writes_exists_only_once_its_card_is_approved() -> None:
+    seeded = _seed()
+    asked = user_message(RECAP)
+
+    events = async_to_sync(run)(asked)
+
+    assert tool_calls(events) == ["create_routine"]
+    (card,) = interrupts(events)
+    assert "Weekly recap" in json.dumps(card) and "every Fri at 16:00" in json.dumps(card)
+    assert list(Routine.objects.all()) == [seeded], "nothing is written while the card waits"
+
+    settled = async_to_sync(run)(asked, *transcript(events), resume=approve(events))
+
+    assert text(settled).startswith("Created the routine 'Weekly recap'")
+    made = Routine.objects.get(name="Weekly recap")
+    assert (made.principal, made.agent_id) == (seeded.principal, "board")
+    assert (made.organisation, made.enabled) == (seeded.organisation, True)
+    listed = Client().get("/agent/routines/", headers=AUTH)
+    assert sorted(_names(listed)) == ["Monday week review", "Weekly recap"]
+
+
+@pytest.mark.django_db(transaction=True)
+def test_a_refused_card_writes_no_routine() -> None:
+    seeded = _seed()
+    asked = user_message(RECAP)
+    events = async_to_sync(run)(asked)
+    assert len(interrupts(events)) == 1
+
+    settled = async_to_sync(run)(asked, *transcript(events), resume=deny(events))
+
+    assert text(settled) == "No routine was written."
+    assert list(Routine.objects.all()) == [seeded]
+
+
+@pytest.mark.django_db(transaction=True)
+def test_the_agent_lists_a_member_only_their_own_routines() -> None:
+    _copy(_seed(), principal=_member())
+
+    events = async_to_sync(run)(user_message("list my routines"), auth=MEMBER)
+
+    assert tool_calls(events) == ["list_routines"]
+    assert text(events) == "Your routines are Mine."
+
+
+@pytest.mark.django_db(transaction=True)
+def test_a_firing_is_not_offered_the_routine_tools(offered: list[set[str]]) -> None:
+    routine = _seed()
+    Routine.objects.filter(pk=routine.pk).update(prompt=RECAP)
+
+    _fire_due()
+
+    assert offered and not any(AUTHORING & available for available in offered)
+    assert "create_event" in offered[0], "the firing keeps the board's own tools"
+    assert Routine.objects.count() == 1
+
+
 def _messages(thread_id: str) -> list[dict[str, Any]]:
     response = Client().get(f"/agent/threads/{thread_id}/", headers=AUTH)
     return json.loads(response.content)["messages"]
+
+
+@pytest.mark.parametrize(
+    ("prompt", "tool"),
+    [
+        ("book a routine checkup on Friday at 10", "create_event"),
+        ("schedule a routine inspection tomorrow", "create_event"),
+        ("book a routine for Friday", "create_event"),
+        ("book a routine to see the dentist", "create_event"),
+        ("move the routine review to Friday", None),
+        ("set up a weekly recap", "create_routine"),
+        ("create a routine", "create_routine"),
+        ("create a routine that sums up the week", "create_routine"),
+        ("list my routines", "list_routines"),
+    ],
+)
+def test_the_offline_model_tells_a_routine_from_a_routine_booking(
+    prompt: str, tool: str | None
+) -> None:
+    called = _first_calls(prompt)
+
+    assert called == [tool] if tool else not AUTHORING & set(called)
+
+
+def _first_calls(prompt: str) -> list[str]:
+    """The tools the offline model calls first for `prompt`, with every board tool offered."""
+    offered = AUTHORING | {"create_event", "list_events", "move_event"}
+    parts = scripted._respond(scripted.Turn(prompt=prompt, returns=()), offered)
+    return [call.name for part in parts if isinstance(part, dict) for call in part.values()]
