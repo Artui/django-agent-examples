@@ -65,6 +65,7 @@ export function EventCard({ event, selected, onSelect, compact = false }: Props)
       {selected ? (
         // Its own drag source, cancelled, so pressing a trigger never drags the card.
         <div
+          ref={revealOpenedAnswers}
           className="card-answers"
           draggable
           onDragStart={stopDrag}
@@ -92,6 +93,25 @@ export function EventCard({ event, selected, onSelect, compact = false }: Props)
       ) : null}
     </article>
   );
+}
+
+// The query of the stylesheet's phone layout, where the grid is too short to show an answer.
+const PHONE = "(max-width: 720px) and (min-height: 480px)";
+
+// The element announces its answer with events of its own, which React has no prop for.
+function revealOpenedAnswers(box: HTMLDivElement) {
+  const events = ["click", "ag-ui-answer-streaming", "ag-ui-answer-loaded"];
+  const reveal = ({ target }: Event) => {
+    if (
+      target instanceof HTMLElement &&
+      target.matches("ag-ui-answer[open]") &&
+      window.matchMedia(PHONE).matches
+    ) {
+      target.scrollIntoView({ block: "nearest", inline: "nearest" });
+    }
+  };
+  events.forEach((name) => box.addEventListener(name, reveal));
+  return () => events.forEach((name) => box.removeEventListener(name, reveal));
 }
 
 function stopDrag(dragEvent: DragEvent) {
