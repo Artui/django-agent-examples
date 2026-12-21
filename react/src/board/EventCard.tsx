@@ -65,6 +65,7 @@ export function EventCard({ event, selected, onSelect, compact = false }: Props)
       {selected ? (
         // Its own drag source, cancelled, so pressing a trigger never drags the card.
         <div
+          ref={revealOpenedAnswers}
           className="card-answers"
           draggable
           onDragStart={stopDrag}
@@ -92,6 +93,37 @@ export function EventCard({ event, selected, onSelect, compact = false }: Props)
       ) : null}
     </article>
   );
+}
+
+// The query of the stylesheet's phone layout, where the grid is too short to show an answer.
+const PHONE = "(max-width: 720px) and (min-height: 480px)";
+
+// The element announces its answer with events of its own, which React has no prop for.
+function revealOpenedAnswers(box: HTMLDivElement) {
+  const events = ["click", "ag-ui-answer-streaming", "ag-ui-answer-loaded"];
+  const reveal = (event: Event) => {
+    const { target } = event;
+    // A click inside an open answer (copy, a rating, a link) must not move the grid.
+    if (event.type === "click" && !onTrigger(event)) {
+      return;
+    }
+    if (
+      target instanceof HTMLElement &&
+      target.matches("ag-ui-answer[open]") &&
+      window.matchMedia(PHONE).matches
+    ) {
+      target.scrollIntoView({ block: "nearest", inline: "nearest" });
+    }
+  };
+  events.forEach((name) => box.addEventListener(name, reveal));
+  return () => events.forEach((name) => box.removeEventListener(name, reveal));
+}
+
+// The trigger is inside the element's open shadow root, so only the composed path shows it.
+function onTrigger(event: Event): boolean {
+  return event
+    .composedPath()
+    .some((node) => node instanceof Element && node.getAttribute("part") === "trigger");
 }
 
 function stopDrag(dragEvent: DragEvent) {
