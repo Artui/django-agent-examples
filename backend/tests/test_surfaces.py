@@ -7,7 +7,6 @@ from types import SimpleNamespace
 from typing import Any
 
 import pytest
-from ag_ui.core import AssistantMessage, ToolMessage
 from asgiref.sync import async_to_sync
 from django.contrib.auth import get_user_model
 from django.test import Client, RequestFactory
@@ -18,9 +17,9 @@ from rest_framework.authtoken.models import Token
 
 from agent import surfaces
 from agent.staff_reads import _staff_request, query_model
-from agent.stored_surfaces import BOARD_CATALOG_ID, StoredSurfaces
 from board.models import Event
 from tests.connectors_server import free_port, rooms_server
+from tests.test_checkpoints import _continue, _thread
 from tests.test_connector_views import (  # noqa: F401
     _add_facilities,
     _approve_with_views,
@@ -334,6 +333,18 @@ def test_query_model_is_not_offered_to_a_run_with_no_request(board: Any) -> None
 
 
 @pytest.mark.django_db(transaction=True)
+async def test_a_forked_thread_holds_the_surface_drawn_before_the_fork(board: Any) -> None:
+    events = await run(user_message("draw my week"), context=POSTED, thread="t-trunk")
+    (pushed,) = [event for event in events if event.get("type") == "ACTIVITY_SNAPSHOT"]
+
+    await _continue("fork", events[0]["runId"], "what is on the board?", thread="t-branch")
+
+    (kept,) = [message for message in await _thread("t-branch") if message["role"] == "activity"]
+    assert kept["id"] == pushed["messageId"]
+    assert kept["content"] == pushed["content"]
+
+
+@pytest.mark.django_db(transaction=True)
 def test_hours_per_room_count_every_event_past_a_first_page(board: Any) -> None:
     Event.objects.bulk_create(
         Event(owner=board, title=f"Slot {n}", day="2026-08-12", start_hour=9, duration_hours=1)
@@ -418,8 +429,7 @@ def test_drawing_the_board_is_left_to_the_mcp_view() -> None:
 def test_the_captured_catalog_is_the_one_the_react_app_declares() -> None:
     declared = (REPO / "react/src/assistant/boardCatalog.ts").read_text()
 
-    assert CATALOG["catalogId"] == BOARD_CATALOG_ID
-    assert f'catalogId: "{BOARD_CATALOG_ID}"' in declared
+    assert f'catalogId: "{CATALOG["catalogId"]}"' in declared
     (name,) = set(CATALOG["components"]) - _basic()
     host = CATALOG["components"][name]
     assert f"{name}: {{" in declared
@@ -434,40 +444,3 @@ def _basic() -> set[str]:
     return set(
         "Text Image Icon Row Column List Card Divider Button TextField CheckBox ChoicePicker".split()
     )
-
-
-def test_a_stored_call_whose_arguments_never_parsed_does_not_stop_a_thread_opening() -> None:
-    call = {"id": "c1", "function": {"name": "render_a2ui", "arguments": '{"surfaceId": "cut'}}
-    stored = [
-        AssistantMessage(id="a", tool_calls=[call]),
-        ToolMessage(id="t", tool_call_id="c1", content="components: must be a non-empty array"),
-    ]
-
-    found = async_to_sync(StoredSurfaces().activities_for)(
-        "thread-test", messages=stored, request=RequestFactory().get("/")
-    )
-
-    assert found == []
-
-
-def test_only_a_surface_call_is_redrawn_and_one_without_data_has_no_data_to_fill() -> None:
-    arguments = json.dumps({"surfaceId": "s", "components": [{"id": "root", "component": "Card"}]})
-    stored = [
-        AssistantMessage(
-            id="a",
-            tool_calls=[
-                {"id": call_id, "function": {"name": name, "arguments": arguments}}
-                for call_id, name in [("c1", "render_a2ui"), ("c2", "other_tool")]
-            ],
-        ),
-        ToolMessage(id="t1", tool_call_id="c1", content="Surface 's' rendered."),
-        ToolMessage(id="t2", tool_call_id="c2", content="Surface 's' rendered."),
-    ]
-
-    (found,) = async_to_sync(StoredSurfaces().activities_for)(
-        "thread-test", messages=stored, request=RequestFactory().get("/")
-    )
-
-    assert found.after_message_id == "t1"
-    (created, updated) = found.event.content["a2ui_operations"]
-    assert "createSurface" in created and "updateComponents" in updated

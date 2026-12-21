@@ -359,7 +359,11 @@ dependencies = [
     # [a2ui] is the validator behind `render_a2ui`: the board mount enables A2UI, and a
     # mount that does without this extra fails at import. The floor is the newest release;
     # `test_surfaces.py` draws through it.
-    "django-ag-ui[specs,harness,mcp,connectors,a2ui]>=0.111.0",
+    #
+    # Raised to the transport whose `DrawnSurfaces` brings a reopened thread's drawings
+    # back, and is the first to bring back those made before a fork, which can then be
+    # saved as widgets there. `test_surfaces.py` and `test_widgets.py` hold both.
+    "django-ag-ui[specs,harness,mcp,connectors,a2ui]>=0.113.0",
     # Declared because `connectors/` imports each directly; all four arrive under
     # the [connectors] extra above, which is rule 1's case.
     #

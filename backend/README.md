@@ -34,7 +34,6 @@ ASGI is not optional — the agent endpoint streams.
 | `agent/surfaces.py` | The A2UI surfaces the offline model draws, and the read each is fed by. |
 | `agent/widgets.py` | Which of those may be kept as [saved widgets](#saved-widgets), and what their button calls. |
 | `agent/scripted_compiler.py` | The offline model that writes a live widget's recipe. |
-| `agent/stored_surfaces.py` | Puts a reopened thread's surfaces back, from the calls it stores. |
 | `agent/scripted.py` | The offline model. |
 | `agent/transcribe.py` | The offline speech-to-text, on the same terms. |
 | `agent/auth.py` | Who is acting, on the agent endpoint. |

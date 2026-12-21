@@ -101,8 +101,8 @@ calls `render_a2ui` with components and the rows to fill them.
 - **Values are bound, not written in.** The tool's rows go in the surface's data and the
   components point at them, so the same components can be filled again from a later read.
 - **A reopened thread draws them again.** A surface is pushed beside the conversation,
-  not stored in it. `backend/agent/stored_surfaces.py` rebuilds each one from the stored
-  `render_a2ui` call.
+  not stored in it. django-ag-ui's `DrawnSurfaces` puts each one back from the stored run
+  that drew it, and a forked thread keeps those drawn before the fork.
 
 ### Saved widgets
 

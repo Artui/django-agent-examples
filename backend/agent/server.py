@@ -7,7 +7,13 @@ hook that establishes who is acting.
 
 from __future__ import annotations
 
-from django_ag_ui import AGUIServer, RunContextConfig, SkillRegistry, build_ag_ui_config
+from django_ag_ui import (
+    AGUIServer,
+    DrawnSurfaces,
+    RunContextConfig,
+    SkillRegistry,
+    build_ag_ui_config,
+)
 from django_ag_ui.connectors import ConnectorMount
 from django_spec_agents import (
     ApprovalReviewerConfig,
@@ -32,7 +38,6 @@ from agent.guide_sets import BOARD_CLIENT_TOOLS
 from agent.guide_sets import load as load_guides
 from agent.model import build_demo_model, build_reviewer_model, build_widget_compiler_model
 from agent.staff_reads import staff_reads
-from agent.stored_surfaces import StoredSurfaces
 from agent.tools import registry as tool_registry
 from agent.transcribe import ScriptedTranscriptionBackend
 from agent.widgets import widget_mount
@@ -170,8 +175,10 @@ agent = AGUIServer(
     # opening one continued it under the wrong agent. See `admin_server.py`.
     conversation_store=ScopedConversationStore(DefaultConversationStore(), scope="board"),
     # A surface is pushed beside the conversation rather than stored in it, so a reopened
-    # thread would say "drawn above" under nothing: see `agent/stored_surfaces.py`.
-    thread_activity_source=StoredSurfaces(),
+    # thread would say "drawn above" under nothing. This puts each one back from the
+    # caller's own stored runs, a forked thread's from before the fork included. It takes
+    # the same store as `step_store` below, which is where a widget's save looks too.
+    thread_activity_source=DrawnSurfaces(DefaultStepStore),
     # Saved widgets: `widgets/` keeps a drawn surface outside the chat, refreshes it by
     # replaying its reads as whoever looks, and runs its button. It reads the surface back
     # from `step_store` below, never from what the browser sends. `agent/widgets.py` binds the

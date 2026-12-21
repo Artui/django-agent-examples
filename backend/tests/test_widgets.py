@@ -19,6 +19,7 @@ from agent.scripted_compiler import _RECIPES, _rows
 from board.management.commands.seed_board import MEMBER_TOKEN
 from board.models import Event, Membership, Organisation
 from tests.connectors_server import free_port, rooms_server
+from tests.test_checkpoints import _continue, _runs
 from tests.test_connector_views import (  # noqa: F401
     _add_facilities,
     _approve_with_views,
@@ -217,6 +218,16 @@ def test_a_refresh_computes_what_drawing_it_again_would(people: Any, asked: str,
     _, drawn = _draw(asked, thread="thread-again")
     assert refreshed == drawn
     assert (refreshed["count"] > 1, refreshed["count"] == 1) == (held == "many", held == "one")
+
+
+def test_a_surface_drawn_before_a_fork_is_saved_from_the_forked_thread(people: Any) -> None:
+    message_id, _ = _draw(HOURS)
+    (drew,) = async_to_sync(_runs)()
+
+    async_to_sync(_continue)("fork", drew["run_id"], "how busy is the week?", thread="t-branch")
+
+    kept = _save(message_id, threadId="t-branch")
+    assert kept.status_code == 201, kept.content
 
 
 def test_a_snapshot_keeps_its_day_and_is_never_refreshed(people: Any) -> None:

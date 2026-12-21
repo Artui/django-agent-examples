@@ -60,7 +60,7 @@ requires-dist = [
     { name = "cryptography", specifier = ">=44.0" },
     { name = "django", specifier = ">=5.2" },
     { name = "django-admin-agent", specifier = ">=0.74.0" },
-    { name = "django-ag-ui", extras = ["specs", "harness", "mcp", "connectors", "a2ui"], specifier = ">=0.111.0" },
+    { name = "django-ag-ui", extras = ["specs", "harness", "mcp", "connectors", "a2ui"], specifier = ">=0.113.0" },
     { name = "django-service-specs", specifier = ">=0.45.0" },
     { name = "django-spec-agents", specifier = ">=0.51.0" },
     { name = "django-spec-cli", specifier = ">=0.9.0" },
