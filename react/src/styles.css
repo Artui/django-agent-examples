@@ -449,6 +449,15 @@ body {
     container-type: inline-size;
   }
 
+  /* A card scrolled up for its answer passes under the day names, not over them. */
+  .grid-day-head {
+    z-index: 4;
+  }
+
+  .grid-corner {
+    z-index: 5;
+  }
+
   /* The hour column covers the grid's left edge, so the answers get the rest of its width. */
   .grid .card-answers {
     width: min(max(100%, 20rem), calc(100cqw - 5.25rem));

@@ -101,7 +101,12 @@ const PHONE = "(max-width: 720px) and (min-height: 480px)";
 // The element announces its answer with events of its own, which React has no prop for.
 function revealOpenedAnswers(box: HTMLDivElement) {
   const events = ["click", "ag-ui-answer-streaming", "ag-ui-answer-loaded"];
-  const reveal = ({ target }: Event) => {
+  const reveal = (event: Event) => {
+    const { target } = event;
+    // A click inside an open answer (copy, a rating, a link) must not move the grid.
+    if (event.type === "click" && !onTrigger(event)) {
+      return;
+    }
     if (
       target instanceof HTMLElement &&
       target.matches("ag-ui-answer[open]") &&
@@ -112,6 +117,13 @@ function revealOpenedAnswers(box: HTMLDivElement) {
   };
   events.forEach((name) => box.addEventListener(name, reveal));
   return () => events.forEach((name) => box.removeEventListener(name, reveal));
+}
+
+// The trigger is inside the element's open shadow root, so only the composed path shows it.
+function onTrigger(event: Event): boolean {
+  return event
+    .composedPath()
+    .some((node) => node instanceof Element && node.getAttribute("part") === "trigger");
 }
 
 function stopDrag(dragEvent: DragEvent) {
