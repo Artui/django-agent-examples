@@ -268,7 +268,7 @@ def _respond(turn: Turn, available: set[str], instructions: str = "") -> list[An
         return _attachment_script(turn, available)
 
     # Before the booking branch, which would take "create a routine".
-    if _ROUTINE.search(text):
+    if _ROUTINE.search(text) and re.search(r"\bbook\b", text) is None:
         return _routine_script(turn, available, text)
     # Before the move branch: "book" and "schedule" are both scheduling verbs, and
     # this one writes through the server rather than through the page.

@@ -387,6 +387,8 @@ def _messages(thread_id: str) -> list[dict[str, Any]]:
     [
         ("book a routine checkup on Friday at 10", "create_event"),
         ("schedule a routine inspection tomorrow", "create_event"),
+        ("book a routine for Friday", "create_event"),
+        ("book a routine to see the dentist", "create_event"),
         ("move the routine review to Friday", None),
         ("set up a weekly recap", "create_routine"),
         ("create a routine", "create_routine"),
