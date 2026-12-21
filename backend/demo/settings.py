@@ -144,7 +144,7 @@ REST_FRAMEWORK = {
 # key and in CI. See agent/model.py. The settings key is the other way to say
 # it, when there is only ever one model:
 #
-#     DJANGO_AG_UI = {"MODEL": "anthropic:claude-sonnet-4.6"}
+#     DJANGO_AG_UI = {"MODEL": "anthropic:claude-sonnet-5-6"}
 
 # Connectors. The keys that seal every stored credential, newest first, so a new
 # key can be added in front and the old one dropped once rows are rewritten. With

@@ -109,7 +109,7 @@ imply. It is not pretending to be an LLM — it exists so the gallery runs offli
 in CI, and on a machine with no API key.
 
 ```bash
-DEMO_MODEL=anthropic:claude-sonnet-4.6 ANTHROPIC_API_KEY=... uv run uvicorn demo.asgi:application
+DEMO_MODEL=anthropic:claude-sonnet-5-6 ANTHROPIC_API_KEY=... uv run uvicorn demo.asgi:application
 ```
 
 With a real model, the provider's extra has to be installed
