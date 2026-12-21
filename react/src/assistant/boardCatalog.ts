@@ -19,10 +19,9 @@ type Renderer = HostCatalog["renderers"][string];
 const DYNAMIC_STRING = { $ref: "DynamicString" };
 const DYNAMIC_NUMBER = { $ref: "DynamicNumber" };
 
-/** A finite number, or 0: the data is the agent's, so nothing here may throw on it. */
-function amount(value: unknown): number {
-  const read = typeof value === "number" ? value : Number.NaN;
-  return Number.isFinite(read) ? read : 0;
+/** A finite number, or undefined where there is none: the data is the agent's, so never throw. */
+function amount(value: unknown): number | undefined {
+  return typeof value === "number" && Number.isFinite(value) ? value : undefined;
 }
 
 function words(value: unknown): string {
@@ -65,13 +64,17 @@ const loadBar: Renderer = (component, scope) => {
   track.append(fill);
   root.append(label, reading, track);
 
-  let value = 0;
-  let max = 0;
+  let value: number | undefined;
+  let max: number | undefined;
   let text = "";
   const draw = () => {
-    const share = max > 0 ? Math.min(Math.max(value / max, 0), 1) : 0;
+    let share = 0;
+    if (value !== undefined && max !== undefined && max > 0) {
+      share = Math.min(Math.max(value / max, 0), 1);
+    }
     fill.style.inlineSize = `${share * 100}%`;
-    reading.textContent = text === "" ? String(value) : text;
+    // A dash, not 0: a value that could not be read is not an answer of none.
+    reading.textContent = text !== "" ? text : value === undefined ? "–" : String(value);
   };
   scope.watch(component["label"], (read) => {
     label.textContent = words(read);
