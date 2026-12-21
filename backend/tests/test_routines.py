@@ -332,8 +332,9 @@ def test_a_routine_the_agent_writes_exists_only_once_its_card_is_approved() -> N
     assert "Weekly recap" in json.dumps(card) and "every Fri at 16:00" in json.dumps(card)
     assert list(Routine.objects.all()) == [seeded], "nothing is written while the card waits"
 
-    async_to_sync(run)(asked, *transcript(events), resume=approve(events))
+    settled = async_to_sync(run)(asked, *transcript(events), resume=approve(events))
 
+    assert text(settled).startswith("Created the routine 'Weekly recap'")
     made = Routine.objects.get(name="Weekly recap")
     assert (made.principal, made.agent_id) == (seeded.principal, "board")
     assert (made.organisation, made.enabled) == (seeded.organisation, True)

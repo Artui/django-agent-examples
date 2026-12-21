@@ -1199,9 +1199,12 @@ def _routine_script(turn: Turn, available: set[str], text: str) -> list[Any]:
         return [f"Your routines are {_join(named)}." if named else "You have no routines yet."]
     if turn.round == 0:
         return [_call("create_routine", _RECAP)]
-    if _refused(turn):
+    # Not `_refused`, which reads any sentence as a decline: this tool answers in one.
+    if turn.last_outcome == "denied":
         return ["No routine was written."]
-    return [f"{turn.last} It is in this chat's Routines view, where you can change or pause it."]
+    if not str(turn.last).startswith("Created"):
+        return [str(turn.last)]
+    return [f"{turn.last} The React app's agents home lists it under Routines, to edit or pause."]
 
 
 # --- delegation ---------------------------------------------------------------
