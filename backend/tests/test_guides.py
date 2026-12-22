@@ -62,7 +62,7 @@ def _registered_at_startup() -> str:
     return done.stdout.strip()
 
 
-def _ran_on(route_id: str, seen: list[str]) -> str:
+def _ran_on(route_id: str, seen: list[str], *posted: dict[str, Any]) -> str:
     from asgiref.sync import async_to_sync
 
     async def post() -> None:
@@ -70,7 +70,7 @@ def _ran_on(route_id: str, seen: list[str]) -> str:
         await run(
             user_message("what is on the board?"),
             tools=BROWSER_TOOLS,
-            context=_place(route_id),
+            context=[*_place(route_id), *posted],
             thread=f"thread-{route_id}",
         )
 
@@ -99,6 +99,26 @@ def test_on_the_week_the_run_carries_the_slot_guide_and_not_the_agenda_one(
 
     assert "# Guide: moving-to-a-slot" in given
     assert "# Guide: agenda-has-no-drop-targets" not in given
+
+
+def test_a_page_that_can_draw_is_told_to_bind_what_it_draws(
+    seeded: None, instructions: list[str]
+) -> None:
+    # Here, because `test_surfaces` imports from this module.
+    from tests.test_surfaces import POSTED
+
+    given = _ran_on("week", instructions, *POSTED)
+
+    assert "# Guide: drawing-from-data" in given
+
+
+def test_a_page_that_cannot_draw_is_not_offered_the_drawing_guide(
+    seeded: None, instructions: list[str]
+) -> None:
+    given = _ran_on("week", instructions)
+
+    assert "# Guide: moving-to-a-slot" in given
+    assert "drawing-from-data" not in given
 
 
 def test_the_guides_check_is_registered_and_passes() -> None:
@@ -182,12 +202,12 @@ def test_the_admin_mount_takes_the_bundled_guides_under_each_arm(
         assert sum(guide.auto_load for guide in given["guides"]) == expected
 
 
-@pytest.mark.parametrize(("arm", "loaded"), [("off", 0), ("deferred", 0), ("auto", 4)])
+@pytest.mark.parametrize(("arm", "loaded"), [("off", 0), ("deferred", 0), ("auto", 5)])
 def test_the_comparison_arms_change_only_what_loads(
     monkeypatch: Any, arm: str, loaded: int
 ) -> None:
     monkeypatch.setenv("GALLERY_GUIDES", arm)
     guides = guide_sets.load("board")
 
-    assert len(guides) == (0 if arm == "off" else 7)
+    assert len(guides) == (0 if arm == "off" else 8)
     assert sum(guide.auto_load for guide in guides) == loaded
