@@ -100,6 +100,8 @@ calls `render_a2ui` with components and the rows to fill them.
   connector's `show_rooms`, set up [below](#connectors).
 - **Values are bound, not written in.** The tool's rows go in the surface's data and the
   components point at them, so the same components can be filled again from a later read.
+  A real model is told so by the `drawing-from-data` guide, since a value it writes into a
+  component cannot be refreshed once the surface is saved as a live widget.
 - **A reopened thread draws them again.** A surface is pushed beside the conversation,
   not stored in it. django-ag-ui's `DrawnSurfaces` puts each one back from the stored run
   that drew it, and a forked thread keeps those drawn before the fork.
