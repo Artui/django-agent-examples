@@ -247,7 +247,9 @@ What that means in use:
 
 - **An approval belongs to the board it was asked about.** A card raised as `member` and
   approved after **Stop**, or the other way round, is refused with a `403` and nothing is
-  written. Start again and the same card can be approved.
+  written. Start again and the same card can be approved, unless the conversation has moved
+  on since: whoever has used the switch can answer only a card the thread is waiting on now.
+- **A run that is already streaming** when you press **Stop** finishes on the board it began on.
 - **The explain button** on a customer's event finds nothing, since that answer is about the
   reader's own events. The team's brief works when both are in one organisation, as the two
   seeded users are.

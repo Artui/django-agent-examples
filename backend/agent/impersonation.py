@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from ag_ui.core import RunAgentInput
 from asgiref.sync import async_to_sync
 from django.http import HttpRequest
 from django_service_specs import Impersonating
@@ -10,7 +11,7 @@ from pydantic_ai.ui.ag_ui import AGUIAdapter
 
 from agent.auth import token_or_sign_in_session_user
 from agent.child_sessions import run_store
-from support.models import ImpersonatedRun
+from support.models import RunSubject
 from support.principal import runs_as
 
 # The mount's routes that start a run, and so the ones an approval is answered on.
@@ -50,7 +51,7 @@ def _with_its_user_kept(request: HttpRequest) -> HttpRequest:
 
 
 def answers_as_it_was_asked(request: HttpRequest) -> bool:
-    """Refuses an approval given after the switch changed: it would write to the other board."""
+    """Refuses an approval, or a run id sent again, that would now act for somebody else."""
     match = request.resolver_match
     if request.method != "POST" or match is None or match.url_name not in _RUN_ROUTES:
         return True
@@ -59,20 +60,28 @@ def answers_as_it_was_asked(request: HttpRequest) -> bool:
     except ValueError:
         return True
     principal = request.runs_as
-    subject = principal.subject if isinstance(principal, Impersonating) else None
-    if run.resume and _asked_as(request, run.thread_id) != getattr(subject, "pk", None):
+    impersonated = isinstance(principal, Impersonating)
+    subject = principal.subject if impersonated else request.user
+    if run.resume and not _still_asked_of(request, run, subject):
         return False
-    if subject is not None:
-        ImpersonatedRun.objects.get_or_create(
-            actor=request.user, run_id=run.run_id, defaults={"subject": subject}
-        )
-    return True
-
-
-def _asked_as(request: HttpRequest, thread_id: str) -> Any:
-    """The subject of the thread's last run, the one its cards are from; None for the user's own."""
-    state = async_to_sync(run_store.get)(thread_id, request=request)
-    asked = ImpersonatedRun.objects.filter(
-        actor=request.user, run_id=None if state is None else state.last_run_id
+    if not impersonated and not request.user.is_staff:
+        return True
+    kept, _ = RunSubject.objects.get_or_create(
+        actor=request.user, run_id=run.run_id, defaults={"subject": subject}
     )
-    return asked.values_list("subject", flat=True).first()
+    return kept.subject_id == subject.pk
+
+
+def _still_asked_of(request: HttpRequest, run: RunAgentInput, subject: Any) -> bool:
+    """Whether each card is one the thread waits on now, from a run that acted for `subject`."""
+    actor = request.user
+    runs = RunSubject.objects.filter(actor_id=actor.pk)
+    if subject.pk == actor.pk and not runs.exclude(subject_id=actor.pk).exists():
+        return True
+    state = async_to_sync(run_store.get)(run.thread_id, request=request)
+    if state is None:
+        return False
+    asked_of = runs.filter(run_id=state.last_run_id).values_list("subject", flat=True).first()
+    waiting = {f"int-{call.tool_call_id}" for call in state.waiting}
+    answered = {entry.interrupt_id for entry in run.resume or ()}
+    return (asked_of or actor.pk) == subject.pk and answered <= waiting

@@ -45,7 +45,7 @@ class Migration(migrations.Migration):
             ],
         ),
         migrations.CreateModel(
-            name="ImpersonatedRun",
+            name="RunSubject",
             fields=[
                 (
                     "id",

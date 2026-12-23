@@ -7,14 +7,16 @@ from typing import Any
 import pytest
 from asgiref.sync import async_to_sync
 from django.contrib.auth import get_user_model
+from django.contrib.auth.models import Permission
 from django.core.management import call_command
-from django.test import AsyncClient, Client
+from django.test import AsyncClient, Client, RequestFactory
 from django.urls import reverse
 from django_service_specs import dispatch
 
 from board.models import Event, EventChange
 from board.specs import create_event_spec
 from support.access import may_impersonate
+from support.context import impersonation
 from support.models import Impersonation
 from tests.people import MEMBER_AUTH, signed_in, staff_and_customer, switch, titles
 from tests.wire import AUTH
@@ -162,6 +164,18 @@ def test_somebody_who_lost_their_rights_is_refused_but_can_still_stop(
     assert "Staff standup" in _body(client.get("/board/"))
 
 
+def test_a_page_refused_after_the_subject_is_seated_still_finds_the_switch(
+    people: tuple[Any, Any],
+) -> None:
+    """django-spec-html puts the subject on `request.user` before its view renders or refuses."""
+    demo, member = people
+    switch(demo, member)
+    request = RequestFactory().get("/board/")
+    request.session, request.user = signed_in(demo).session, member
+
+    assert impersonation(request)["impersonation"]().actor == demo
+
+
 def test_the_page_shows_the_customer_s_rows_under_a_banner_until_stopped(
     people: tuple[Any, Any],
 ) -> None:
@@ -281,19 +295,53 @@ def test_the_write_and_its_record_commit_together(
     assert titles(demo) == ["Staff standup"]
 
 
+def test_stop_ends_only_one_s_own_switch(people: tuple[Any, Any]) -> None:
+    demo, member = people
+    colleague = get_user_model().objects.create(username="colleague", is_staff=True)
+    switch(demo, member)
+    switch(colleague, member)
+
+    signed_in(demo).post("/support/stop/")
+
+    assert [switch.actor for switch in Impersonation.objects.all()] == [colleague]
+
+
+def test_the_admin_shows_one_s_own_records_and_changes_none(people: tuple[Any, Any]) -> None:
+    """Every model permission is given, so what refuses is the admin's own rule."""
+    demo, member = people
+    colleague = get_user_model().objects.create(username="colleague", is_staff=True)
+    demo.user_permissions.set(Permission.objects.filter(content_type__app_label="board"))
+    for title, owner, made_by in (
+        ("Own", demo, demo),
+        ("Made for a customer", member, demo),
+        ("A colleague's", colleague, colleague),
+    ):
+        EventChange.objects.create(title=title, action="added", owner=owner, made_by=made_by)
+    client = signed_in(demo)
+    listed = reverse("admin:board_eventchange_changelist")
+
+    shown = client.get(listed).context["cl"].queryset
+    assert {row.title for row in shown} == {"Own", "Made for a customer"}
+
+    own = EventChange.objects.get(title="Own")
+    assert client.post(reverse("admin:board_eventchange_delete", args=[own.pk])).status_code == 403
+    change = reverse("admin:board_eventchange_change", args=[own.pk])
+    assert client.post(change, {"title": "Rewritten"}).status_code == 403
+
+
 def test_the_support_page_lists_customers_and_no_colleague_s_changes(
     people: tuple[Any, Any],
 ) -> None:
     demo, member = people
     boss = get_user_model().objects.create(username="boss", is_staff=True)
-    for owner, title in ((member, "Customer row"), (boss, "Colleague row")):
+    for owner, title in ((member, "Customer row"), (boss, "Colleague row"), (demo, "Own row")):
         EventChange.objects.create(title=title, action="added", owner=owner, made_by=owner)
 
     shown = _body(signed_in(demo).get("/support/"))
 
     assert reverse("support-start", args=[member.pk]) in shown
     assert reverse("support-start", args=[boss.pk]) not in shown
-    assert "Customer row" in shown and "Colleague row" not in shown
+    assert "Customer row" in shown and "Own row" in shown and "Colleague row" not in shown
 
 
 @pytest.mark.django_db(transaction=True)

@@ -7,7 +7,7 @@ from typing import Any
 import pytest
 from asgiref.sync import async_to_sync
 from django.contrib.auth import get_user_model
-from django.test import AsyncClient, Client
+from django.test import AsyncClient, Client, RequestFactory
 from django_service_specs import Impersonating
 from django_spec_agents import AgentDeps
 from pydantic_ai import ToolFailed
@@ -18,7 +18,7 @@ from agent.server import agent
 from agent.staff_reads import _staff_request
 from agent.tools import week_overview
 from board.models import Event, EventChange
-from support.models import Impersonation
+from support.models import Impersonation, RunSubject
 from tests.people import (
     MEMBER_AUTH,
     agent_run,
@@ -202,6 +202,93 @@ def test_an_approval_is_refused_once_the_switch_has_changed(
     assert Event.objects.get(title="Design sync").owner == owner, "the card itself still stands"
 
 
+@pytest.mark.parametrize("raised_as_customer", [True, False])
+@pytest.mark.parametrize("answered_on", ["a later message", "an unused thread", "resume"])
+def test_no_other_way_round_answers_a_card_on_the_other_board(
+    people: tuple[Any, Any], raised_as_customer: bool, answered_on: str
+) -> None:
+    demo, member = people
+    if raised_as_customer:
+        switch(demo, member)
+    history, answer = _raised()
+    _flip(demo, member)
+    if answered_on == "a later message":
+        agent_run("what is on the board?")
+    elif answered_on == "an unused thread":
+        answer["thread"] = "thread-unused"
+    else:
+        answer["path"] = "/agent/resume/run-asked/"
+
+    assert _status(*history, **answer) == 403
+    assert not Event.objects.filter(title="Design sync").exists()
+
+
+@pytest.mark.parametrize("raised_as_customer", [True, False])
+def test_a_refused_request_cannot_relabel_a_run(
+    people: tuple[Any, Any], raised_as_customer: bool
+) -> None:
+    """The same run id, sent once before the card and once after it, for the other person."""
+    demo, member = people
+    if raised_as_customer:
+        switch(demo, member)
+    history, answer = _raised()
+    _flip(demo, member)
+    reused = {"resume": None, "thread": "thread-other", "path": "/agent/resume/nope/"}
+
+    assert _status(user_message("hello"), **reused, run_id="run-asked") == 403
+    assert _status(*history, **answer) == 403
+
+    assert _status(user_message("hello"), **reused, run_id="run-later") == 404
+    _flip(demo, member)
+    assert _status(user_message(BOOK), resume=None, thread="thread-new", run_id="run-later") == 403
+    assert not Event.objects.filter(title="Design sync").exists()
+
+
+def test_a_forked_run_s_card_belongs_to_the_board_it_was_asked_about(
+    people: tuple[Any, Any],
+) -> None:
+    demo, member = people
+    switch(demo, member)
+    agent_run("what is on the board?", run_id="run-first")
+    asked = [user_message(BOOK)]
+    forked = agent_run(
+        *asked, path="/agent/fork/run-first/", thread="thread-fork", run_id="run-forked"
+    )
+    assert len(interrupts(forked)) == 1
+    _flip(demo, member)
+
+    answer = {"resume": approve(forked), "thread": "thread-fork"}
+    assert _status(*asked, *transcript(forked), **answer) == 403
+    assert not Event.objects.filter(title="Design sync").exists()
+
+
+def test_a_colleague_s_run_of_the_same_id_does_not_decide(people: tuple[Any, Any]) -> None:
+    demo, member = people
+    users = get_user_model().objects
+    colleague = users.create(username="colleague", is_staff=True)
+    other = users.create(username="other")
+    RunSubject.objects.create(actor=colleague, run_id="run-asked", subject=other)
+    switch(demo, member)
+    history, answer = _raised()
+
+    assert _status(*history, **answer) == 200
+    assert Event.objects.get(title="Design sync").owner == member
+
+
+def test_the_run_s_copy_of_the_request_keeps_both_ways_of_reading_its_user(
+    people: tuple[Any, Any],
+) -> None:
+    demo, member = people
+    request = RequestFactory().get("/agent/")
+    request.user, request.auser = demo, "the actor's"
+    request.runs_as = Impersonating(actor=demo, subject=member)
+    copied = board_deps(request).call_context["request"]
+
+    copied.user, copied.auser = member, "the subject's"
+
+    assert (request.user, request.auser) == (copied.user, copied.auser) == (demo, "the actor's")
+
+
 def test_the_week_overview_counts_the_customer_s_events(people: tuple[Any, Any]) -> None:
     demo, member = people
 
@@ -266,11 +353,31 @@ def _threads(auth: dict[str, str]) -> list[str]:
     return [row["thread_id"] for row in async_to_sync(listed)()["threads"]]
 
 
-def _status(*messages: dict[str, Any], resume: Any, thread: str) -> int:
+def _raised(run_id: str = "run-asked") -> tuple[list[dict[str, Any]], dict[str, Any]]:
+    """A booking's card, as the history up to it and the answer that approves it."""
+    asked = [user_message(BOOK)]
+    deferred = agent_run(*asked, run_id=run_id)
+    assert len(interrupts(deferred)) == 1
+    return [*asked, *transcript(deferred)], {"resume": approve(deferred), "thread": "thread-test"}
+
+
+def _flip(demo: Any, member: Any) -> None:
+    """Stop when the switch is on, start when it is off."""
+    if not Impersonation.objects.filter(actor=demo).delete()[0]:
+        switch(demo, member)
+
+
+def _status(
+    *messages: dict[str, Any],
+    resume: Any,
+    thread: str,
+    path: str = "/agent/",
+    run_id: str = "run-answer",
+) -> int:
     """The bare status of a run request, since `wire.run` insists on a stream."""
     payload = {
         "threadId": thread,
-        "runId": "run-answer",
+        "runId": run_id,
         "messages": list(messages),
         "tools": [],
         "context": [],
@@ -281,7 +388,7 @@ def _status(*messages: dict[str, Any], resume: Any, thread: str) -> int:
 
     async def post() -> int:
         response = await AsyncClient().post(
-            "/agent/", json.dumps(payload), content_type="application/json", headers=AUTH
+            path, json.dumps(payload), content_type="application/json", headers=AUTH
         )
         if response.streaming:
             async for _ in response.streaming_content:

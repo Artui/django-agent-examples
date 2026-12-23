@@ -19,8 +19,8 @@ class Impersonation(models.Model):
         return f"{self.actor} viewing as {self.subject}"
 
 
-class ImpersonatedRun(models.Model):
-    """Whom an agent run acted for, which its thread does not store and an approval must match."""
+class RunSubject(models.Model):
+    """Whom a staff member's agent run acted for: its thread does not say, and an approval asks."""
 
     actor = models.ForeignKey(
         settings.AUTH_USER_MODEL, related_name="+", on_delete=models.CASCADE
