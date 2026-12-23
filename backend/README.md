@@ -212,6 +212,7 @@ stream carries, inside that one tool call:
 
 | Event | What it says |
 | --- | --- |
+| `TOOL_CALL_*` with a `subagentRunId` | The planner's own tool call and its result. |
 | `SUBAGENT_STARTED` | The planner is working, on the card whose `toolCallId` is its `parentToolCallId`. |
 | `CUSTOM` `ag_ui.subagent` | One per tool call the planner makes, and one per result. On the board mount, also one when the planner can be stopped and one when a person stops it. |
 | `SUBAGENT_FINISHED` | The planner is done; its answer is the call's `TOOL_CALL_RESULT`. |

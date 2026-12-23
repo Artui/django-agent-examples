@@ -18,7 +18,7 @@ from rest_framework.authtoken.models import Token
 from agent.auth import token_user
 from agent.delegation import planner_subagents
 from agent.model import build_demo_model
-from agent.scripted import WEEKDAYS, Turn, _planner_respond, _this_week
+from agent.scripted import WEEKDAYS, Turn, _planner_respond, _respond, _this_week
 from agent.server import INSTRUCTIONS
 from agent.tools import registry as tool_registry
 from board.models import Event
@@ -208,7 +208,7 @@ async def test_the_planner_pauses_once_before_it_answers(monkeypatch: pytest.Mon
 
 @pytest.mark.django_db(transaction=True)
 async def test_a_stopped_planner_is_reported_as_stopped(monkeypatch: pytest.MonkeyPatch) -> None:
-    """A person stops the planner mid-pause; the board agent says so and does not ask again."""
+    """Stopped once it has its hours, the board agent says so and does not ask again."""
     monkeypatch.setattr("agent.scripted.PLANNER_PACE", 60)
     await _owner()
     client = AsyncClient()
@@ -241,12 +241,38 @@ async def test_a_stopped_planner_is_reported_as_stopped(monkeypatch: pytest.Monk
         "cancelled"
     ]
     assert events[-1]["type"] == "RUN_FINISHED"
-    assert tool_calls(events).count("delegate_task") == 1
+    assert tool_calls(events) == ["delegate_task", "free_hours"]
     phases = _phases(events)
     assert phases.index("tool_result") < phases.index("stop_requested")
     said = text(events)
     assert "You stopped the planner" in said
     assert "The planner says:" not in said
+
+
+@pytest.mark.parametrize(
+    "prompt", ["why did the planner stop?", "why did you ask the planner?"]
+)
+def test_a_question_about_the_planner_does_not_start_it(prompt: str) -> None:
+    """After a stop the person may ask why, and that is not a request to run it again."""
+    [said] = _respond(Turn(prompt=prompt, returns=()), {"delegate_task"})
+
+    assert "only when you ask" in said
+
+
+@pytest.mark.parametrize(
+    "prompt",
+    [
+        "ask the planner again",
+        "Please ask the planner when Friday is free",
+        "ok, can you ask the planner about Friday?",
+        "could you ask the planner about Monday?",
+    ],
+)
+def test_a_request_for_the_planner_still_starts_it(prompt: str) -> None:
+    """The narrower route still takes a request worded politely or as a question."""
+    [call] = _respond(Turn(prompt=prompt, returns=()), {"delegate_task"})
+
+    assert call[0].name == "delegate_task"
 
 
 def test_the_planner_resolves_a_named_day_inside_the_week_on_screen() -> None:
