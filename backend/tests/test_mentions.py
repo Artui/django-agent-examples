@@ -117,6 +117,59 @@ def test_the_tool_reads_the_caller_s_own_conversation_only(
     assert "Lab supplies" in results(agent_run(asked, auth=MEMBER_AUTH))
 
 
+def test_a_conversation_is_read_as_its_words_without_what_the_tools_returned(
+    users: tuple[Any, Any],
+) -> None:
+    raw = results(agent_run("what is on the board?", thread="t-earlier"))
+    assert raw
+
+    asked = _mentioning("what was said in #week?", _conversation("t-earlier", "week"))
+    said = text(agent_run(asked))
+
+    assert "User: what is on the board?" in said and "Assistant: " in said
+    assert raw not in said and "None:" not in said
+
+
+def test_a_long_conversation_is_read_from_its_end(users: tuple[Any, Any]) -> None:
+    agent_run(f"first words {'x' * 9_000} last words", thread="t-long")
+
+    asked = _mentioning("what was said in #week?", _conversation("t-long", "week"))
+    read = results(agent_run(asked))
+
+    assert "(earlier turns cut)" in read and "last words" in read
+    assert "first words" not in read and len(read) < 8_200
+
+
+def test_a_person_is_found_by_either_name_and_told_with_their_role(
+    users: tuple[Any, Any],
+) -> None:
+    demo, _ = users
+    get_user_model().objects.filter(pk=demo.pk).update(first_name="Ada", last_name="Byron")
+
+    assert _labels(AUTH, "people", "ada") == ["Ada Byron"]
+    assert _labels(AUTH, "people", "byr") == ["Ada Byron"]
+    roles = {row["label"]: row["description"] for row in _get(AUTH, trigger="people")}
+    assert roles == {"Ada Byron": "admin", "member": "member"}
+    events = agent_run(_mentioning("who is @demo?", _person(demo)))
+    assert "Ada Byron, admin of Demo Co; username demo" in text(events)
+
+
+@pytest.mark.parametrize(
+    "said", ["what is on the board for @member?", "what is on the board, as in #who is busy?"]
+)
+def test_a_mention_alone_does_not_change_what_was_asked(
+    users: tuple[Any, Any], said: str
+) -> None:
+    """The second asks about the board; only the conversation's title says who is."""
+    _, member = users
+    agent_run("who is busy?", thread="t-busy")
+    refs = [_person(member), _conversation("t-busy", "who is busy?")]
+
+    events = agent_run(_mentioning(said, *(ref for ref in refs if ref["label"] in said)))
+
+    assert tool_calls(events) == ["list_events"]
+
+
 @pytest.mark.parametrize("claimed", ["outsider", "9" * 18, "9" * 30, "²", "-1", "x"])
 def test_a_person_the_caller_may_not_see_is_refused_beside_one_they_may(
     users: tuple[Any, Any], claimed: str
@@ -198,6 +251,15 @@ def test_a_withdrawn_policy_offers_and_resolves_nobody(users: tuple[Any, Any]) -
     assert Impersonation.objects.filter(actor=demo).exists()
     assert _labels(AUTH, "people") == []
     assert REFUSED in text(agent_run(asked))
+
+
+def test_a_customer_who_left_offers_and_resolves_nobody(users: tuple[Any, Any]) -> None:
+    demo, member = users
+    switch(demo, member)
+
+    get_user_model().objects.filter(pk=member.pk).update(is_active=False)
+
+    assert _labels(AUTH, "people") == []
 
 
 def test_a_run_with_no_sign_in_finds_its_own_person_s_colleagues(

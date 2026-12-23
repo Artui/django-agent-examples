@@ -24,7 +24,7 @@ importers:
         specifier: ^22.3.2
         version: 22.3.2(@angular/common@22.3.2(@angular/core@22.3.2(@angular/compiler@22.3.2)(rxjs@7.8.2))(rxjs@7.8.2))(@angular/core@22.3.2(@angular/compiler@22.3.2)(rxjs@7.8.2))(@angular/platform-browser@22.3.2(@angular/common@22.3.2(@angular/core@22.3.2(@angular/compiler@22.3.2)(rxjs@7.8.2))(rxjs@7.8.2))(@angular/core@22.3.2(@angular/compiler@22.3.2)(rxjs@7.8.2)))(rxjs@7.8.2)
       '@artooi/agents-web-components':
-        specifier: '>=0.52.0 <1.0.0'
+        specifier: '>=0.53.0 <1.0.0'
         version: 0.53.0(zod@4.6.7)
       rxjs:
         specifier: ~7.8.0

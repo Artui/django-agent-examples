@@ -169,7 +169,8 @@ agent = AGUIServer(
     conversation_store=conversation_store,
     # Mentions: `@` finds a person and `#` one of the caller's own conversations, served at
     # `mentions/`, which `data-mentions-url` in the apps points at. A message carries ids, each
-    # looked up again in every run as the run's user, so a forged one tells the agent nothing.
+    # looked up again in every run, `#` as the run's user and `@` as the customer viewed as, if
+    # any, so a forged one tells the agent nothing.
     # The agent gets a short text and the id; `read_conversation` reads what was said.
     mentions=[people, conversations],
     # A surface is pushed beside the conversation rather than stored in it, so a reopened

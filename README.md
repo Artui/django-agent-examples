@@ -591,8 +591,9 @@ signal that the current question is about the file.
 
 Type `@mem` and pick *member*, or `#` and pick an earlier conversation. The message reads
 as plain text and carries an id for each in its `metadata`. The server asks each source to
-find that id again, in every run, as the person who sent it, so a thread id somebody made
-up, or one of another person's threads, reaches the model as *not found or not permitted*.
+find that id again, in every run, with the rights of the person who sent it, or for `@` the
+customer's while they view as one. A thread id somebody made up, or one of another person's
+threads, reaches the model as *not found or not permitted*.
 `agent/people.py` and `agent/conversations.py` are the two sources.
 
 The model is told a short text and the id, not what the conversation says. It reads that
