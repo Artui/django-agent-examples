@@ -224,6 +224,13 @@ result are one click further. All four apps and the admin sidebar have been
 driven to it in a browser.
 `tests/test_delegation.py` reads them off both mounts' streams.
 
+While the planner runs, its row on the board mount has a Stop button. The
+scripted planner waits six seconds before it answers, so there is time to click
+it. Stopping ends the planner and not the board agent's run: the agent is told
+that a person stopped the planner, says so, and does not ask it again unasked.
+The admin mount has no Stop, because django-ag-ui stops a delegation only on a
+mount with a `run_store`.
+
 ## Routines
 
 A routine is a stored prompt the board agent runs on a schedule, as the member who

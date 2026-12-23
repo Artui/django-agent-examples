@@ -61,7 +61,8 @@ Ask the assistant:
 - *show only the Basalt room*
 - *move standup to Friday* — a day and no hour, so it asks which slot
 - *ask the planner when Friday is free* — the agent hands the question to a
-  sub-agent, and the tool card shows the planner working until it answers
+  sub-agent, and the tool card shows the planner working until it answers. Stop
+  on its row ends the planner, and the agent carries on
 - *draw the hours booked per room*, *draw my week* or *draw the longest bookings*, in
   the React app, whose catalog the agent draws from ([Drawn surfaces](#drawn-surfaces))
 

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import datetime
 import json
 import uuid
@@ -23,7 +24,7 @@ from agent.tools import registry as tool_registry
 from board.models import Event
 from board.specs import descriptions as spec_descriptions
 from board.specs import registry as spec_registry
-from tests.wire import calls, run, text, user_message
+from tests.wire import AUTH, calls, run, text, tool_calls, user_message
 
 SUBAGENT = "ag_ui.subagent"
 
@@ -39,6 +40,12 @@ unwrapped = AGUIServer(
     get_user=token_user,
 )
 urlpatterns = [path("unwrapped/", unwrapped.urls)]
+
+
+@pytest.fixture(autouse=True)
+def _no_planner_pause(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The pause is for a person's click, and no test here is one."""
+    monkeypatch.setattr("agent.scripted.PLANNER_PACE", 0)
 
 
 def _friday() -> str:
@@ -175,6 +182,64 @@ async def test_an_unwrapped_delegation_still_answers_only_unseen(settings: Any) 
     assert "The planner says:" in said
     assert "10:00" in said
     assert "9:00" not in said and "16:00" not in said
+
+
+@pytest.mark.django_db(transaction=True)
+async def test_the_planner_pauses_once_before_it_answers(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The pause is what gives a person time to stop it."""
+    paused: list[float] = []
+
+    async def record(seconds: float) -> None:
+        paused.append(seconds)
+
+    monkeypatch.setattr("agent.scripted.PLANNER_PACE", 7)
+    monkeypatch.setattr("agent.scripted.sleep", record)
+    await _owner()
+
+    await run(user_message("ask the planner when Friday is free"))
+
+    assert paused == [7]
+
+
+@pytest.mark.django_db(transaction=True)
+async def test_a_stopped_planner_is_reported_as_stopped(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A person stops the planner mid-pause; the board agent says so and does not ask again."""
+    monkeypatch.setattr("agent.scripted.PLANNER_PACE", 60)
+    await _owner()
+    client = AsyncClient()
+    payload = {
+        "threadId": "thread-stop",
+        "runId": "run-stop",
+        "messages": [user_message("ask the planner when Friday is free")],
+        "tools": [],
+        "context": [],
+        "state": {},
+        "forwardedProps": {},
+    }
+    response = await client.post(
+        "/agent/", data=json.dumps(payload), content_type="application/json", headers=AUTH
+    )
+    events: list[dict[str, Any]] = []
+    async with asyncio.timeout(20):
+        async for chunk in response.streaming_content:
+            for line in chunk.decode().splitlines():
+                if not line.startswith("data: "):
+                    continue
+                events.append(json.loads(line[6:]))
+                value = events[-1].get("value")
+                if events[-1].get("name") == SUBAGENT and value["phase"] == "stoppable":
+                    url = f"/agent/threads/thread-stop/delegations/{value['delegationId']}/stop/"
+                    stopped = await client.post(url, headers=AUTH)
+                    assert stopped.status_code == 202, stopped.content[:400]
+
+    assert [event.get("code") for event in events if event["type"] == "SUBAGENT_ERROR"] == [
+        "cancelled"
+    ]
+    assert events[-1]["type"] == "RUN_FINISHED"
+    assert tool_calls(events) == ["delegate_task"]
+    said = text(events)
+    assert "You stopped the planner" in said
+    assert "The planner says:" not in said
 
 
 def test_the_planner_resolves_a_named_day_inside_the_week_on_screen() -> None:
