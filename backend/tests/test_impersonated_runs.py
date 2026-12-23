@@ -262,6 +262,32 @@ def test_a_forked_run_s_card_belongs_to_the_board_it_was_asked_about(
     assert not Event.objects.filter(title="Design sync").exists()
 
 
+def test_staff_who_never_viewed_as_anyone_may_answer_an_older_card(
+    people: tuple[Any, Any],
+) -> None:
+    demo, _ = people
+    history, answer = _raised()
+    agent_run("what is on the board?")
+
+    assert _status(*history, **answer) == 200
+    assert Event.objects.get(title="Design sync").owner == demo
+
+
+def test_a_card_from_a_run_nobody_recorded_is_the_staff_member_s_own(
+    people: tuple[Any, Any],
+) -> None:
+    """A headless run passes no guard, so it leaves no row, and it runs as its own person."""
+    demo, member = people
+    switch(demo, member)
+    agent_run("what is on the board?")
+    _flip(demo, member)
+    history, answer = _raised()
+    RunSubject.objects.filter(run_id="run-asked").delete()
+
+    assert _status(*history, **answer) == 200
+    assert Event.objects.get(title="Design sync").owner == demo
+
+
 def test_a_colleague_s_run_of_the_same_id_does_not_decide(people: tuple[Any, Any]) -> None:
     demo, member = people
     users = get_user_model().objects
