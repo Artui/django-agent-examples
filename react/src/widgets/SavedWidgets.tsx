@@ -14,7 +14,7 @@ export interface SavedWidgetsProps {
   reload: () => void;
 }
 
-/** The surfaces this user saved from the chat, on the board they were drawn about. */
+/** The surfaces this user saved, here or on the agents home, on the board they were drawn about. */
 export function SavedWidgets(props: SavedWidgetsProps) {
   const host = useRef<HTMLDivElement | null>(null);
   const latest = useRef(props);
