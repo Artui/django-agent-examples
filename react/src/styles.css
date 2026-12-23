@@ -151,6 +151,13 @@ body {
   color: var(--ink);
 }
 
+.impersonation {
+  margin: 0;
+  padding: 0.6rem 1.25rem;
+  background: var(--accent-soft);
+  border-bottom: 1px solid var(--line);
+}
+
 .error {
   margin: 0;
   padding: 0.6rem 1.25rem;

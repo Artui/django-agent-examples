@@ -10,8 +10,10 @@ from agent.admin_server import agent as admin_agent
 from agent.answers_server import answers, team_answers
 from agent.mcp_server import agent as mcp_agent
 from agent.server import agent as spa_agent
+from board.pages import AddEventPage, EventListPage
 from demo.demo_login import demo_login
 from demo.sandbox_proxy import sandbox_proxy
+from support.views import ImpersonationState
 
 # One directory over the three agents. Each mount admits the caller its own way,
 # so the token-authenticated home lists `board` and `mcp`, and a staff session `admin`.
@@ -19,6 +21,10 @@ agents_home = AgentsDirectory([spa_agent, admin_agent, mcp_agent])
 
 urlpatterns = [
     path("api/", include("board.urls")),
+    path("api/impersonation/", ImpersonationState.as_view(), name="impersonation"),
+    path("board/", EventListPage.as_view(), name="board"),
+    path("board/add/", AddEventPage.as_view(), name="board-add"),
+    path("support/", include("support.urls")),
     path("agent/", spa_agent.urls),
     path("admin/", admin.site.urls),
     path("admin-agent/", admin_agent.urls),

@@ -1,0 +1,4 @@
+<div role="status" class="impersonation">
+Signed in as {{ actor }}, viewing {{ subject }}'s board
+<form method="post" action="{% url 'support-stop' %}">{% csrf_token %}<button type="submit">Stop</button></form>
+</div>

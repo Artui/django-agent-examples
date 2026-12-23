@@ -1,0 +1,23 @@
+{# The layout every page of django-spec-html extends, which that package hands `impersonator`. #}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}{% endblock %}</title>
+<style>
+body { font: 16px/1.5 system-ui, sans-serif; max-width: 48rem; margin: 0 auto; padding: 1rem; }
+form { display: inline; }
+nav a { margin-right: 1rem; }
+td, th { padding: 0.25rem 0.75rem 0.25rem 0; text-align: left; }
+.impersonation { padding: 0.5rem 0.75rem; border: 1px solid #b45309; background: #fffbeb; color: #78350f; }
+</style>
+</head>
+<body>
+{% if impersonator %}{% include "support/banner.html" with actor=impersonator subject=user only %}{% endif %}
+<nav><a href="{% url 'board' %}">Board</a><a href="{% url 'board-add' %}">Add an event</a>{% if impersonator or user.is_staff %}<a href="{% url 'support' %}">Support</a>{% endif %}</nav>
+<main>
+{% block content %}{% endblock %}
+</main>
+</body>
+</html>

@@ -206,6 +206,57 @@ directory entry names its URL.
   newest first). Under `DEBUG` one is derived from `SECRET_KEY`. Without `DEBUG` there
   is none, and storing or reading a credential fails until it is set.
 
+## Impersonation
+
+A member of staff can view the board as a customer: on a page, through the API and through
+the agent. Every change records who really made it.
+
+With the backend and one app running:
+
+1. Open <http://localhost:8000/support/>. It signs you in as `demo`, who is staff, and
+   lists the customers. The seeded one is `member`. Press **Start**.
+2. You land on `/board/`, the board as plain HTML pages, showing `member`'s events under a
+   banner: *Signed in as demo, viewing member's board*, with a **Stop** button. Add an event
+   there, *Check the door keys*: it goes to `member`'s backlog.
+3. Go back to the app. It asks again when its window gets the focus, sees that the answer
+   changed and reloads: the same banner, and `member`'s week.
+4. Ask *what is on the board?* and the agent answers with `member`'s events. *Book a design
+   sync on Friday at 14:00* books it on `member`'s board, after the usual approval.
+5. Ask it to *put the door keys first in the backlog*. It is refused: the order of a
+   backlog is its owner's alone, so that one operation cannot be done for somebody else.
+6. Open `/support/` again. The changes listed there say both events are `member`'s and were
+   made by `demo`. Press **Stop**, and every surface is `demo`'s own again.
+
+**The switch is a row in the database**, one per member of staff, so it covers every session
+and every token of theirs. Signing out does not end it; only **Stop** does. Nothing a client
+sends names either person: a page, a request and a run all read the same row.
+
+**The policy is asked on every call**, not only at the start. `may_impersonate` in
+`backend/support/access.py` allows an active member of staff to view an active customer, and
+never another member of staff, a superuser or themselves. Somebody who loses their staff
+rights is refused on the next call, and can still stop.
+
+| Follows the switch | Stays the staff member's |
+| --- | --- |
+| `/board/` and its form | `/admin/` and its assistant, `/admin-agent/` |
+| `/api/events/` | `/mcp-agent/`, the agent whose tools come from an MCP server |
+| The board agent's operations, its week overview and the planner's free hours | `/answers/`, the one-click answers |
+| What a saved widget reads and what its button does | The conversations, the saved widgets, routines and the sessions an agent starts |
+
+What that means in use:
+
+- **An approval belongs to the board it was asked about.** A card raised as `member` and
+  approved after **Stop**, or the other way round, is refused with a `403` and nothing is
+  written. Start again and the same card can be approved.
+- **The explain button** on a customer's event finds nothing, since that answer is about the
+  reader's own events. The team's brief works when both are in one organisation, as the two
+  seeded users are.
+- **`query_model` is withheld**, so *draw the longest bookings* draws nothing while viewing.
+- **A widget can lag by a minute.** Its last values are kept per signed-in user, so a widget
+  refreshed just before the switch shows those until it may be refreshed again.
+- **The record is of the board's operations.** An event edited in `/admin/` is in the
+  admin's own history instead.
+
 ## Guides
 
 The agents' instruction strings say only how to behave. How to work each page lives in
@@ -280,6 +331,7 @@ scripted model instead, which checks the driver without a key.
 | Draw a tool's result as titled rows, ids left out | `FieldMarking` on the spec's presenter, in `board/specs.py` and `agent/mcp_server.py` |
 | Hand a question to a sub-agent, and show it working | `SubAgents` wrapped in `SubAgentObserver`, on the board and admin mounts |
 | Connect a remote MCP server over OAuth, for yourself or the team | `ConnectorMount` and the component's `data-connectors-url` ([Connectors](#connectors)) |
+| View the board as a customer, with a record of who really changed it | one `get_principal` hook for the pages and the API, and a `deps_factory` for the agent ([Impersonation](#impersonation)) |
 
 All four apps implement the first nine, and every one of them has been driven
 agent-side in a browser rather than only compiled. The admin surface adds two more

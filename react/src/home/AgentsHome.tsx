@@ -24,6 +24,7 @@ import { defineInbox } from "@artooi/agents-web-components/inbox";
 import { defineThreads } from "@artooi/agents-web-components/threads";
 import { CHAT_ABOUT_EVENT, type WidgetReference } from "@artooi/agents-web-components/widget";
 import { useEffect, useRef, useState } from "react";
+import { ImpersonationBanner } from "../ImpersonationBanner";
 import { SANDBOX_PROXY_URL, authHeaders } from "../api";
 import { boardCatalog } from "../assistant/boardCatalog";
 import { createSavedWidgets } from "../widgets/widgetList";
@@ -187,6 +188,7 @@ export function AgentsHome({ onBoard }: { onBoard: () => void }) {
             Scheduling board
           </button>
         </nav>
+        <ImpersonationBanner />
         <label>
           <span className="home-label">Agent </span>
           <select

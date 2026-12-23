@@ -8,8 +8,8 @@ from django_spec_agents import AgentDeps
 from pydantic_ai import Agent, RunContext
 from pydantic_ai_harness import SubAgent, SubAgents
 
+from agent.board_events import board_events
 from agent.model import build_planner_model
-from board.models import Event
 
 # The hours the board's grid draws. A slot outside them cannot be dropped on,
 # so calling it free would offer the user something the page cannot show.
@@ -19,7 +19,8 @@ BOARD_HOURS = range(8, 19)
 def free_hours(ctx: RunContext[AgentDeps], day: str) -> dict[str, Any]:
     """The hours on `day` (an ISO date) where nothing on the acting user's board starts."""
     held = set(
-        Event.objects.filter(owner=ctx.deps.user, day=datetime.date.fromisoformat(day))
+        board_events(ctx)
+        .filter(day=datetime.date.fromisoformat(day))
         .exclude(start_hour=None)
         .values_list("start_hour", flat=True)
     )

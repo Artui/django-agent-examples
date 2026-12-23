@@ -28,6 +28,8 @@ from tests.test_connector_views import (  # noqa: F401
 )
 from tests.test_connectors_oauth import _browser, sign_in
 from tests.test_surfaces import POSTED
+from support.models import Impersonation
+from tests.people import switch
 from tests.wire import (
     AUTH,
     answered,
@@ -396,6 +398,27 @@ def test_a_shared_live_widget_shows_each_viewer_their_own_board(people: Any) -> 
         assert response.status_code == 200
         body = response.content.decode()
         assert "Vault" not in body and "Audit" not in body, body
+
+
+def test_a_widget_shows_and_moves_the_customer_s_events_while_its_owner_views_as_them(
+    people: Any,
+) -> None:
+    """The widget stays the staff member's; what it reads and what its button does follow."""
+    url = _saved(LONGEST)
+    lab, audit = (Event.objects.get(title=title) for title in ("Lab", "Audit"))
+    switch(people["demo"], people["member"])
+
+    for event, status in ((lab, "ok"), (audit, "failed")):
+        click = CLICK | {"context": {"event_id": event.pk}}
+        token = _post(f"{url}actions/", click).json()["consent"]["token"]
+        assert _post(f"{url}actions/", click | {"consent": token}).json() == {"status": status}
+
+    lab.refresh_from_db()
+    assert (lab.day, lab.changes.get().made_by) == (None, people["demo"])
+    Impersonation.objects.all().delete()
+    hours = _saved(HOURS, page=None)
+    switch(people["demo"], people["member"])
+    assert [row["room"] for row in _refreshed(hours)["rows"]] == ["Aurora"]
 
 
 def test_a_shared_widget_over_a_staff_read_is_empty_for_the_member(people: Any) -> None:

@@ -82,6 +82,8 @@ reorder_event_spec = ServiceSpec(
     validator=SerializerValidator(ReorderEventInputSerializer),
     presenter=_rendered_event,
     permissions=_signed_in,
+    # The order of a backlog is its owner's own priority, so nobody sets it for them.
+    allow_impersonation=False,
 )
 
 create_event_spec = ServiceSpec(

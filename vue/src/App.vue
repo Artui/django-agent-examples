@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { RouteMap } from "@artooi/agents-web-components";
-import { computed } from "vue";
+import { computed, onMounted, onUnmounted, ref } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import Assistant from "./assistant/Assistant.vue";
 import AgendaView from "./board/AgendaView.vue";
@@ -9,6 +9,7 @@ import WeekGrid from "./board/WeekGrid.vue";
 import { isoDate, labelForIso, weekDays } from "./board/calendar";
 import { buildPageMap, type ViewName } from "./board/pageMap";
 import { useBoard } from "./board/useBoard";
+import { type Impersonation, SUPPORT_URL, watchImpersonation } from "./impersonation";
 
 /** The routes the agent may navigate to, matching the router below. */
 const ROUTE_MAP: RouteMap = [
@@ -33,6 +34,12 @@ const ROUTE_MAP: RouteMap = [
 ];
 
 const board = useBoard();
+const viewing = ref<Impersonation | null>(null);
+let stopWatching = (): void => {};
+onMounted(() => {
+  stopWatching = watchImpersonation((now) => (viewing.value = now));
+});
+onUnmounted(() => stopWatching());
 const route = useRoute();
 const router = useRouter();
 const days = weekDays();
@@ -83,6 +90,11 @@ function snapshot() {
         </select>
       </label>
     </header>
+
+    <p v-if="viewing !== null" class="impersonation" role="status">
+      Signed in as {{ viewing.actor }}, viewing {{ viewing.subject }}'s board.
+      <a :href="SUPPORT_URL" target="_blank" rel="noreferrer">Stop on the support page</a>
+    </p>
 
     <p v-if="board.error.value !== null" class="error" role="alert">
       {{ board.error.value }}
