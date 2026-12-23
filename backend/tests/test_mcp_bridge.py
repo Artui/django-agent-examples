@@ -1,17 +1,3 @@
-"""The MCP route, driven over the wire: `mcp_server=` and the in-process bridge.
-
-`/mcp-agent/` is given an MCP server and no `service_specs=`, so every tool its
-agent calls arrives through django-spec-agents' bridge to django-spec-mcp: the
-server's own `tools/list` for the definitions, its own `tools/call` for the
-call, acting as the user the endpoint resolved. Everything else in this suite
-reaches the board's specs through the spec toolset, so this file is the one
-place outside django-spec-agents' own tests where the bridge is measured.
-
-Asserted on the events a browser receives (`tests/wire.py`), not on the toolset:
-the claims are about what reaches the client, and the toolset is the thing
-under test.
-"""
-
 from __future__ import annotations
 
 import json
@@ -45,19 +31,7 @@ VISITOR = {"authorization": "Token visitor-token-not-a-secret"}
 
 @pytest.mark.django_db(transaction=True)
 async def test_a_read_goes_through_the_bridge_as_the_acting_user() -> None:
-    """The call is made, answered by the server, and scoped to the token's user.
-
-    The visitor's own event is on the same board table, so a bridge acting as
-    anyone but the resolved user -- the request's anonymous session user, say --
-    would show either nothing or both.
-
-    The two routes stream a call identically, by design: a spec toolset handed
-    these same specs would pass every assertion on the events below. What tells
-    them apart in the browser is the catalog the component fetches to label the
-    cards, which for this mount is read off the server's registrations, so it
-    carries the `title` and `description` the server registered rather than a
-    prettified name and the selector's docstring.
-    """
+    """Only the catalog shows the route: both stream a call alike, and here the server titles it."""
     await _seed()
 
     catalog = await AsyncClient().get(f"{MOUNT}tools/", headers=AUTH)
@@ -78,19 +52,13 @@ async def test_a_read_goes_through_the_bridge_as_the_acting_user() -> None:
     assert [row["title"] for row in page["items"]] == ["Standup"], (
         "a read is scoped to the acting user"
     )
-    # The page envelope the server paginates into, so the model is told whether
-    # it has the whole board.
     assert page["hasNext"] is False
     assert "You have 1 scheduled and 0 in the backlog." in text(events)
 
 
 @pytest.mark.django_db(transaction=True)
 async def test_a_bridged_write_is_gated_by_what_the_server_lists() -> None:
-    """Deferred with no name in `require_approval`, and written once approved.
-
-    The guard reads the destructiveness the bridge derives from the server's
-    `annotations`, so the mount's policy names no tool at all.
-    """
+    """The guard reads the server's `annotations`, so `require_approval` names no tool."""
     await _seed()
     messages = [user_message("add a design sync to the backlog")]
 
@@ -109,12 +77,7 @@ async def test_a_bridged_write_is_gated_by_what_the_server_lists() -> None:
 
 @pytest.mark.django_db(transaction=True)
 async def test_a_board_refusal_is_a_failed_call_and_the_run_goes_on() -> None:
-    """The board's own rule refuses the slot; the model reads why and answers.
-
-    `slot_is_free` raises the board's `SlotTaken`, the server answers it as a
-    `service_error` result, and the bridge raises that as a failed call: marked
-    failed for the card, with the reason in the content for the model.
-    """
+    """The card is marked failed, and the content gives the model the board's reason."""
     await _seed()
     messages = [user_message("book a design sync on 2026-08-10 at 9:00")]
     deferred = await run(*messages, path=MOUNT)
@@ -131,23 +94,12 @@ async def test_a_board_refusal_is_a_failed_call_and_the_run_goes_on() -> None:
 
 @pytest.mark.django_db(transaction=True)
 async def test_a_permission_refusal_through_the_bridge_ends_the_run(caplog: Any) -> None:
-    """The server refuses the user, and the run stops rather than carrying on.
-
-    The server answers `-32006`, which the bridge raises as Django's
-    `PermissionDenied` and the tool-failure policy lets through, so the run
-    ends on `RUN_ERROR`. Handed back as a failed call instead, the model would
-    answer it -- and a model told "not permitted" for one id and "not found"
-    for the next has learned which rows exist. So no tool result is streamed,
-    the model never speaks, and the browser gets the transport's fixed
-    sentences -- the card settled as interrupted, the run as failed -- while
-    the reason goes to the audit log.
-    """
+    """Told of each refusal and carrying on, the model could learn which rows exist."""
     await _seed()
     messages = [user_message("add a design sync to the backlog")]
     deferred = await run(*messages, path=MOUNT, auth=VISITOR)
     assert tool_calls(deferred) == ["create_event"], "the write is listed to the visitor"
 
-    # django-spec-agents kept the audit logger's old name.
     with caplog.at_level(logging.WARNING, logger="django_pydantic_agent.audit"):
         ended = await run(
             *messages, *transcript(deferred), resume=approve(deferred), path=MOUNT, auth=VISITOR
@@ -158,8 +110,6 @@ async def test_a_permission_refusal_through_the_bridge_ends_the_run(caplog: Any)
         "RUN_ERROR",
     ]
     assert _errors(ended)[0]["message"] == "The run failed. The failure has been recorded."
-    # The open card is settled, failed, in the adapter's words and not the
-    # server's: nothing about why reaches the browser or the model.
     (result,) = _results(ended)
     assert (result.get("metadata") or {}).get("outcome") == "failed"
     assert result["content"] == "Tool execution was interrupted by an error."
@@ -170,10 +120,7 @@ async def test_a_permission_refusal_through_the_bridge_ends_the_run(caplog: Any)
 
 @pytest.mark.django_db(transaction=True)
 async def test_a_blank_title_is_refused_as_the_other_routes_refuse_it() -> None:
-    """The board's input serializer refuses a blank title, and the dataclass
-    validator alone would not: the server would book an untitled event that
-    `/agent/` and `/api/events/` turn away. Called on the server directly,
-    because the scripted model never sends one."""
+    """Called on the server directly, because the scripted model never sends a blank title."""
     await _seed()
     demo = await get_user_model().objects.aget(username="demo")
 

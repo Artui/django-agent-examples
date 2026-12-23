@@ -1,6 +1,4 @@
 #!/usr/bin/env python
-"""Django's command-line utility for the gallery's shared demo backend."""
-
 from __future__ import annotations
 
 import os

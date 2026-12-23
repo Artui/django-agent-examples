@@ -1,11 +1,3 @@
-"""The board mount reports what a run cost, which the React app's `show-usage` draws.
-
-`include_usage=True` on the mount's config puts the run's token usage on
-`RUN_FINISHED`. The scripted model is a `FunctionModel`, which estimates usage
-from the messages it saw, so the offline gallery reports numbers too. Read off
-the wire, because the line the component draws is read off the wire.
-"""
-
 from __future__ import annotations
 
 from typing import Any

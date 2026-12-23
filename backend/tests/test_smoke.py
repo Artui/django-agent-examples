@@ -1,11 +1,3 @@
-"""The gallery's gate: the backend boots, the board answers, the agent drives.
-
-These are apps, not a library, so the bar is "it works from the outside" rather
-than a coverage number. Every request here is made the way a frontend makes it —
-a token in a header, a `RunAgentInput` body, SSE parsed off the wire — so a
-change that breaks the published contract fails here rather than in a demo.
-"""
-
 from __future__ import annotations
 
 import json
@@ -116,30 +108,19 @@ def test_move_persists_and_the_precondition_holds_the_slot(api: Client, demo_use
     event.refresh_from_db()
     assert (str(event.day), event.start_hour) == ("2026-08-12", 15)
 
-    # A second event onto the same cell is a state rule, declared on the spec, so
-    # it answers the same way on both transports. Over HTTP that is now a 409,
-    # because `SlotTaken` is a `ServiceConflict` -- and this test used to assert
-    # 422 with a comment explaining that every non-validation error mapped there
-    # "whatever the subclass says". Writing that comment is what produced the
-    # typed members in drf-services 0.40.0.
     other = Event.objects.create(owner=demo_user, title="Elsewhere")
     clash = api.post(
         "/api/events/move/",
         {"event_id": other.pk, "day": "2026-08-12", "start_hour": 15},
         content_type="application/json",
     )
+    # `SlotTaken` is a `ServiceConflict`, which HTTP answers with a 409.
     assert clash.status_code == 409
     assert "already held by" in clash.json()["detail"]
 
 
 def test_create_obeys_the_same_slot_rule_as_move(api: Client, demo_user: Any) -> None:
-    """One precondition on two specs, so the board cannot be double-booked either way.
-
-    It guarded the move alone until a CSV import created three events at once and
-    put two of them in one cell. The grid draws one card per slot, so the second was
-    written and invisible — a rule enforced on one write and not the other is not a
-    rule.
-    """
+    """The grid draws one card per slot, so a second event in it would be stored and never seen."""
     Event.objects.filter(owner=demo_user, day="2026-08-12", start_hour=15).delete()
     taken = {"title": "First", "day": "2026-08-12", "start_hour": 15}
     assert api.post("/api/events/", taken, content_type="application/json").status_code == 201
@@ -166,12 +147,7 @@ def test_move_rejects_a_day_without_an_hour(api: Client, demo_user: Any) -> None
 
 
 def test_move_refuses_an_event_owned_by_someone_else(api: Client, demo_user: Any) -> None:
-    """A row you cannot see answers 404, not 403, and that is deliberate.
-
-    `UnknownEvent` is a `ServiceNotFound`, and the lookup that raises it is scoped
-    to the owner, so "no such event" and "not yours" are indistinguishable from
-    outside. Answering 403 here would confirm that somebody else's row exists.
-    """
+    """A 404 and not a 403, which would confirm that somebody else's row exists."""
     stranger = get_user_model().objects.create(username="stranger")
     theirs = Event.objects.create(owner=stranger, title="Not yours")
 
@@ -185,23 +161,16 @@ def test_move_refuses_an_event_owned_by_someone_else(api: Client, demo_user: Any
 
 
 def test_the_tool_catalog_carries_both_kinds_of_tool(api: Client) -> None:
+    """One from the `@tool` registry, two from the spec registry."""
     names = {entry["name"] for entry in api.get("/agent/tools/").json()}
 
-    assert "week_overview" in names  # the @tool registry
-    assert {"list_events", "move_event"} <= names  # the spec registry
+    assert "week_overview" in names
+    assert {"list_events", "move_event"} <= names
 
 
 @pytest.mark.django_db(transaction=True)
 async def test_the_help_says_where_the_week_note_is_drawn() -> None:
-    """One help text is read in four apps, and one suggestion works in only one.
-
-    `read_week_note` / `write_week_note` are mounted for every frontend, and the
-    run's shared state does not reach the model, so nothing here can tell a Vue
-    reader from a React one. Offering the note unqualified means three of the four
-    are told to try something their board has nowhere to show -- the tool runs, the
-    snapshot streams back, and the screen does not change. Naming the app is what
-    keeps that from reading as a broken assistant.
-    """
+    """Four apps read this help, and only the React one draws the note."""
     await _seed()
     events = await _run(_user_message("hello"))
 
@@ -247,14 +216,7 @@ DECLINE_WORDINGS = [
 @pytest.mark.django_db(transaction=True)
 @pytest.mark.parametrize("wording", DECLINE_WORDINGS)
 async def test_a_declined_confirmation_is_reported_as_a_decline(wording: str) -> None:
-    """The card the user cancels comes back as a declined result, not a failure.
-
-    Parametrized over the wording because the scripted model must not depend on
-    it. The gallery ships a localized frontend on purpose, so a decline detected
-    by English keywords is a decline missed in the one app built to translate the
-    component -- and the move is then reported as the board refusing it, which is
-    not what happened.
-    """
+    """Whatever the wording: the host may translate it, and the Svelte app does."""
     await _seed()
     messages = [_user_message("move standup to Thursday at 15:00")]
     first = await _run(*messages)
@@ -269,12 +231,7 @@ async def test_a_declined_confirmation_is_reported_as_a_decline(wording: str) ->
 
 @pytest.mark.django_db(transaction=True)
 async def test_a_drag_that_ran_is_never_read_as_a_decline() -> None:
-    """The other half of reading the shape: a result must still be a result.
-
-    A page action that ran answers with an object saying what it did, in any
-    language. Treating that as a refusal would report every successful move as
-    one the user turned down.
-    """
+    """A page action that ran answers with an object, in any language."""
     await _seed()
     messages = [_user_message("move standup to Thursday at 15:00")]
     first = await _run(*messages)
@@ -401,9 +358,7 @@ async def _run(*messages: dict[str, Any]) -> list[dict[str, Any]]:
         "state": {},
         "forwardedProps": {},
     }
-    # Headers go on the request, not on the constructor: Django's AsyncClient
-    # puts constructor kwargs straight into the ASGI scope, so a default
-    # `headers=` there never reaches the view (the sync Client does honour it).
+    # On the request: AsyncClient's constructor drops `headers=` into the ASGI scope.
     response = await AsyncClient().post(
         "/agent/",
         data=json.dumps(payload),
@@ -471,14 +426,7 @@ def _text(events: list[dict[str, Any]]) -> str:
 
 
 def test_the_skill_catalog_publishes_one_prompt_and_withholds_two(api: Client) -> None:
-    """Two kinds of skill, and the catalog is where the difference is visible.
-
-    A skill with no `prompt` sends the bare `/name` token and the wording stays on
-    the server — which is the right default, because this endpoint is a plain GET
-    and anything in it is published. The templated one pays that price on purpose:
-    its `{day}` is filled by the page, and the server does not know which day the
-    user is looking at.
-    """
+    """A `prompt` here is public; `plan-day` has one because the page fills its `{day}`."""
     catalog = {skill["name"]: skill for skill in api.get("/agent/skills/").json()}
 
     assert "prompt" not in catalog["tidy-week"]
@@ -489,12 +437,7 @@ def test_the_skill_catalog_publishes_one_prompt_and_withholds_two(api: Client) -
 
 @pytest.mark.django_db(transaction=True)
 async def test_a_question_naming_a_day_is_answered_for_that_day() -> None:
-    """The page fills `{day}`, so the answer has to honour it.
-
-    Sent as the component sends it: the placeholder already replaced with the
-    page's own label for the day. Answering with the whole week would make the
-    templated skill a demo that reads well and says something false.
-    """
+    """Sent as the component sends it, with `{day}` already replaced by the page's label."""
     await _seed()
     await Event.objects.acreate(
         owner=await get_user_model().objects.aget(username="demo"),

@@ -1,19 +1,3 @@
-"""Every distribution this backend imports is named in its own `pyproject.toml`.
-
-The rule is worth a test rather than a comment because the failure it prevents is
-invisible here: a package that arrives transitively imports and runs perfectly in
-this repo, and only breaks in the project of a reader who lifted the file. What
-they get is an `ImportError` naming a package their own `pyproject.toml` never
-mentions, in code that worked when they copied it.
-
-`agent/tools.py` already said so in prose -- "a transitive floor is somebody
-else's promise" -- while three of this backend's own imports were relying on
-exactly that. So the check reads the source rather than the sentence.
-
-Scope is the whole backend, tests included, and there is deliberately no
-allow-list: an exception is how the rule stops being a rule.
-"""
-
 from __future__ import annotations
 
 import ast

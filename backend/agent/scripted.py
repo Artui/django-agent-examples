@@ -1,23 +1,3 @@
-"""A scripted local model, so the gallery runs with no API key and in CI.
-
-This is a Pydantic-AI `FunctionModel`: a function that plays the part of a model,
-reading the message history and emitting either text or a tool call. It routes a
-handful of phrasings to the tool sequence they imply, which is enough to
-demonstrate every interaction the frontends expose without pretending to be an
-LLM. Anything it does not recognise gets a short help reply.
-
-Two rules of the seam it sits behind:
-
-- A response is either all text or all tool calls, never a mix.
-- Which round of a turn we are in is derived from the history — the number of
-  tool returns recorded since the last user prompt — so the same function serves
-  every round without holding state.
-
-The ids it acts on are never guessed. It asks the page for them with the web
-component's `read_page` tool and matches the labels the page reported, so the
-page stays the authority on what exists and what it is called.
-"""
-
 from __future__ import annotations
 
 import csv
@@ -95,19 +75,11 @@ class Turn:
 
     prompt: str
     returns: tuple[Any, ...]
-    # One per return, from `ToolReturnPart.outcome`: "success", "failed",
-    # "denied" or "interrupted". A denied approval is the only refusal in this
-    # gallery that says so in a field rather than in prose.
+    # From `ToolReturnPart.outcome`: success, failed, denied or interrupted.
     outcomes: tuple[str, ...] = ()
-    # One per return: which tool answered. Only the branches that have to tell
-    # their own steps apart from an inserted one read it.
     names: tuple[str, ...] = ()
-    # The files this conversation carries. Not read from the messages like
-    # everything else above -- see `_attached`.
     attached: tuple[Attached, ...] = field(default_factory=tuple)
-    # One per call the transport handed back to be tried again: which tool, and
-    # the text it sent with it. Deliberately not among `returns` -- see
-    # `_read_turn` for why a retry must not advance `round`.
+    # Calls handed back to be tried again: not in `returns`, or a retry would advance `round`.
     retries: tuple[tuple[str, str], ...] = ()
 
     @property
@@ -134,15 +106,7 @@ class Turn:
         return [said for tool, said in self.retries if tool == name]
 
     def without(self, name: str) -> Turn:
-        """This turn as if `name` had never been called.
-
-        Every script here reads its position from the number of returns so far, so
-        a step inserted in the middle would renumber everything after it — asking a
-        question would make the drag think it was the verification read. Lifting the
-        inserted step out is what keeps the rest of a branch counting what it always
-        counted, and the alternative (name-based state everywhere) is a lot of
-        machinery for one optional question.
-        """
+        """This turn without `name`'s calls, so an inserted step renumbers nothing after it."""
         keep = [index for index, called in enumerate(self.names) if called != name]
         return Turn(
             prompt=self.prompt,
@@ -218,7 +182,7 @@ def _skill_script(
 
 
 def _respond(turn: Turn, available: set[str], instructions: str = "") -> list[Any]:
-    """The whole script: one utterance plus a round number in, one response out."""
+    """One utterance and a round number in, one response out; the first matching branch wins."""
     text = turn.prompt.lower()
 
     if text.startswith("<task_output"):
@@ -228,50 +192,28 @@ def _respond(turn: Turn, available: set[str], instructions: str = "") -> list[An
     if pressed is not None:
         return _pressed_script(turn, available, pressed)
 
-    # Offered on every turn while a widget is attached, so the words decide, as for a file.
-    # A chip attached while a call waits joins a turn that began without it, and stays out.
     widget = "read_widget" in available and (turn.round == 0 or "read_widget" in turn.names)
     if widget and _ABOUT_THE_WIDGET.search(text):
         return _widget_script(turn)
 
-    # Which surface is this? The tools the client declared say so, and they differ
-    # completely: the board apps register page actions, the admin registers
-    # admin-aware ones. Routing on capability rather than on configuration is how
-    # one model serves both.
     if "open_changelist" in available:
         return _admin_respond(turn, available, text)
 
     if _MCP_AGENT.search(text):
         return _child_session_script(turn, available)
-    # Before the facilities branch, which answers the same question in a sentence. A
-    # drawing names its subject, and one that names the board falls through to the view.
     drawing = drawing_for(text)
     if drawing is not None:
         return _surface_script(turn, available, drawing, instructions)
-    # Before every verb below: "show the facilities rooms" holds "show" and "room".
     if _FACILITIES.search(text):
         return _facilities_script(turn, available, instructions)
-    # Before every verb below: "ask the planner to find a free hour" holds
-    # "find", which the scroll branch would otherwise take.
     if _PLANNER.search(text):
         return _delegate_script(turn, available)
 
-    # Before every verb below, because with a file in hand the verb is about the
-    # file: "add these to the board" is an import, not a booking.
-    #
-    # Both halves of the condition are load-bearing. The manifest is derived from
-    # the message history rather than from this run, so it rides *every* later
-    # turn of the conversation -- deliberately, so the ids survive a reload. A
-    # branch that keyed on the attachment alone would therefore hijack the next
-    # "move standup to Friday" for as long as the thread lived.
     if turn.attached and _ABOUT_THE_FILE.search(text):
         return _attachment_script(turn, available)
 
-    # Before the booking branch, which would take "create a routine".
     if _ROUTINE.search(text) and re.search(r"\bbook\b", text) is None:
         return _routine_script(turn, available, text)
-    # Before the move branch: "book" and "schedule" are both scheduling verbs, and
-    # this one writes through the server rather than through the page.
     if re.search(r"\b(book|schedule|create)\b", text) or re.search(r"^add\b", text):
         return _book_script(turn, available)
     if re.search(r"\b(move|reschedule|drag|shift)\b", text) and "backlog" not in text:
@@ -284,9 +226,6 @@ def _respond(turn: Turn, available: set[str], instructions: str = "") -> list[An
         return _navigate_script(turn, available)
     if re.search(r"\b(backlog|first|top|reorder|before)\b", text):
         return _reorder_script(turn, available)
-    # Before the filter branch, whose "only" would otherwise take "only the
-    # titles": naming the fields a read returns narrows each row, and a filter
-    # narrows which rows there are, so the two are different requests.
     if re.search(r"\btitles\b", text):
         return _titles_script(turn, available)
     if re.search(r"\b(filter|only|hide|room)\b", text):
@@ -348,7 +287,6 @@ def _surface_script(
         unread = drawing.tool == "read_board" and not isinstance(turn.last, dict)
         if turn.last_outcome != "success" or unread:
             return [f"I could not read what to draw: {turn.last}"]
-        # Sent once: a scripted call the server refused would be refused again.
         refused = turn.retried("render_a2ui")
         if refused:
             return [f"The server refused the surface: {refused[-1]}"]
@@ -464,8 +402,7 @@ MODEL = {"app_label": "board", "model": "event"}
 
 
 def _admin_respond(turn: Turn, available: set[str], text: str) -> list[Any]:
-    # First, as on the board: "open", "show" and "what" all belong to branches
-    # below, and a question for the planner may contain any of them.
+    # First: a planner question may hold any word the branches below match.
     if _PLANNER.search(text):
         return _delegate_script(turn, available)
     if re.search(r"\b(rename|retitle|call it|change the title)\b", text):
@@ -480,13 +417,7 @@ def _admin_respond(turn: Turn, available: set[str], text: str) -> list[Any]:
 
 
 def _changelist_script(turn: Turn, available: set[str]) -> list[Any]:
-    """Navigate, which in an admin means a full page reload.
-
-    `open_changelist` carries `x-navigates`, so the component writes a checkpoint,
-    lets the browser leave, and completes the tool call from the page it lands on.
-    The result this round sees is that landed page — the round trip is an
-    observation point rather than a dropped conversation.
-    """
+    """Navigate by a full page load; the call completes with the page the browser lands on."""
     if "open_changelist" not in available:
         return [_missing_tools("open_changelist")]
     if turn.round == 0:
@@ -516,13 +447,7 @@ def _admin_models_script(turn: Turn, available: set[str]) -> list[Any]:
 
 
 def _rename_script(turn: Turn, available: set[str]) -> list[Any]:
-    """Find it, open its form, type, save — across two page reloads.
-
-    This is the multi-page shape in full: a server tool to find the row, a
-    navigating tool to reach it, a destructive tool the user confirms, and a
-    second navigating tool whose result is the page Django rendered in reply,
-    validation errors included.
-    """
+    """Find the row, open its form, type and save, across two page reloads."""
     needed = {"query_model", "open_changeform", "fill_field", "submit_form"}
     if not needed <= available:
         return [_missing_tools(", ".join(sorted(needed)))]
@@ -581,37 +506,11 @@ def _rename_parts(prompt: str) -> tuple[str, str | None]:
 
 
 def _move_script(turn: Turn, available: set[str]) -> list[Any]:
-    """Read the page, drag the card onto the slot, read the page again, report.
-
-    The drag is what persists the move: the page's own drop handler posts it to
-    the board API, which is also the operation this agent could have called
-    directly as a spec tool. Driving the page is the point — the user watches the
-    card move.
-
-    The fourth step is there because of what the third one cannot tell us.
-    `drag_and_drop` returns as soon as it has dispatched the drag; whether the
-    page's own save succeeded is invisible to it, so a refused move (the slot was
-    already taken) still comes back as a successful tool call. Reading the page a
-    second time is how the claim gets checked before it is made. An agent that
-    drives a page instead of calling the operation trades the server's answer for
-    the visible action, and this is the price of that trade.
-
-    One step is optional, and finding out why is what put it here. "Move standup to
-    Friday" names a day and not an hour, and the board has four Friday slots — this
-    used to take the first one, silently. So the ambiguity is the trigger: when more
-    than one slot fits what the user said, ask which, using `ask_user`.
-
-    That is a *frontend* tool, offered by the component when the host sets
-    `askUser`. The agent calls it, the browser renders a card, and the answer comes
-    back as that call's result — an ordinary client tool whose handler is a person.
-    Nothing is configured server-side, and the options are the slots the page
-    reported rather than a list held here, so the user is offered what exists.
-    """
+    """Drag the card, then read the page again: a drag succeeds even when the save is refused."""
     if not {"read_page", "drag_and_drop"} <= available:
         return [_missing_tools("read_page and drag_and_drop")]
     if turn.round == 0:
         return [_call("read_page", {})]
-    # Lifted out before the rounds below are counted -- see `Turn.without`.
     answer = turn.answer_to("ask_user")
     turn = turn.without("ask_user")
     if turn.round == 1:
@@ -622,9 +521,6 @@ def _move_script(turn: Turn, available: set[str]) -> list[Any]:
         choices = _slot_choices(page, turn.prompt, answer)
         if len(choices) == 1:
             return [_call("drag_and_drop", {"from": card["id"], "to": choices[0]["id"]})]
-        # More than one slot fits, or none does. Both are questions, and only one of
-        # them is worth asking twice: having already asked and still not got a slot,
-        # say how to phrase it rather than showing another card.
         if answer is None and "ask_user" in available:
             return [_ask_which_slot(page, card, choices)]
         return ["Tell me which day and hour to move it to, for example *Friday at 11:00*."]
@@ -632,9 +528,6 @@ def _move_script(turn: Turn, available: set[str]) -> list[Any]:
         if _refused(turn):
             return ["I left it where it was."]
         return [_call("read_page", {})]
-    # The page reports when it is mid-save, so the verification waits for it
-    # instead of racing it. Bounded: the client stops the loop at ten rounds, and
-    # a page stuck saving is itself the answer.
     if _as_page(turn.last).get("saving") is True and turn.round < 6:
         return [_call("read_page", {})]
     return [_verdict(turn, answer)]
@@ -643,25 +536,7 @@ def _move_script(turn: Turn, available: set[str]) -> list[Any]:
 def _slot_choices(
     page: dict[str, Any], prompt: str, answer: Any = None
 ) -> list[dict[str, Any]]:
-    """The slots consistent with the day and hour that were mentioned.
-
-    Cardinality is the whole reason this exists rather than a first-match lookup:
-    one slot means go, several mean ask, none means the utterance said nothing
-    about where. An occupied slot is still a choice here — naming one outright is
-    allowed to fail, and it failing visibly is what the verification read is for.
-    The question offers only free ones, which is `_ask_which_slot`'s job.
-
-    An answer is matched to a label first and only then parsed, because the options
-    came from the page: a chosen one is that slot, whatever its label happens to
-    read like, and a host free to label a slot "Friday morning" should not need the
-    parser to understand it.
-
-    Text that matches no label is parsed, and that is what makes `allow_custom`
-    real: type *Friday at 17:00* and it resolves even if the card showed four other
-    slots. An answer that narrows to nothing falls back to what was already known,
-    so "wherever you like" leaves the original ambiguity in place instead of
-    replacing it with silence.
-    """
+    """The slots that fit, held ones included; an answer is matched to a label before parsing."""
     if answer is not None:
         named = _slot_labelled(page, str(answer))
         if named is not None:
@@ -684,16 +559,11 @@ def _slot_choices(
 def _ask_which_slot(
     page: dict[str, Any], card: dict[str, Any], choices: list[dict[str, Any]]
 ) -> dict[int, DeltaToolCall]:
-    """Ask which slot, offering the free ones among the candidates.
-
-    Occupied slots are dropped here and only here: offering a cell that is already
-    held would be inviting the user to pick a move the board will refuse.
-    """
+    """Ask which slot, offering only the free ones, since the board would refuse a held one."""
     taken = {(event.get("day"), event.get("hour")) for event in _events(page)}
     free = [slot for slot in choices if (slot.get("day"), slot.get("hour")) not in taken]
     label = card.get("label", "it")
     if not free:
-        # Nothing worth offering, so ask in words rather than showing an empty card.
         return _call(
             "ask_user",
             {"question": f"Where should {label} go?", "allow_custom": True},
@@ -709,12 +579,7 @@ def _ask_which_slot(
 
 
 def _verdict(turn: Turn, answer: Any = None) -> str:
-    """Did the move actually take? Compare the page before and after.
-
-    The target is resolved from the first page read, the same way the drag resolved
-    it — including the answer to any question — so the claim is checked against the
-    slot the drag actually aimed at rather than a re-reading of the utterance.
-    """
+    """Whether the move took: the slot the drag aimed at, compared before and after."""
     before, after = _as_page(turn.returns[0]), _as_page(turn.last)
     choices = _slot_choices(before, turn.prompt, answer)
     slot = choices[0] if len(choices) == 1 else None
@@ -827,13 +692,7 @@ def _server_reorder_script(turn: Turn) -> list[Any]:
 
 
 def _filter_script(turn: Turn, available: set[str]) -> list[Any]:
-    """Write a piece of the host's own state, through the tools it registered.
-
-    `set_board` is stamped destructive by `registerPageState`, and this page's
-    `confirmPredicate` returns false for it — so changing a filter does not
-    prompt while a drag still does. The predicate is authoritative in both
-    directions, which a static schema flag cannot be.
-    """
+    """Write the page's own state; its `confirmPredicate` exempts `set_board` from the prompt."""
     if "set_board" not in available:
         return [_missing_tools("set_board")]
     if turn.round == 0:
@@ -846,8 +705,7 @@ def _match_room(prompt: str) -> str:
     lowered = prompt.lower()
     if "all" in lowered or "everything" in lowered or "clear" in lowered:
         return "all"
-    # The rooms are the page's, so match on the words it uses rather than a list
-    # held here. Anything unrecognised falls back to showing everything.
+    # The rooms are the page's, so match its words rather than a list held here.
     for word in re.findall(r"[A-Za-z]+", prompt):
         if word.istitle() and word.lower() not in {"filter", "room", "show", "only", "hide"}:
             return word
@@ -855,18 +713,7 @@ def _match_room(prompt: str) -> str:
 
 
 def _book_script(turn: Turn, available: set[str]) -> list[Any]:
-    """Write through the server, which is where the approval gate lives.
-
-    Nothing in this script mentions the gate, and that is the point. A gated call
-    is deferred rather than executed: the run finishes on an interrupt, the
-    component asks, and the resumed run delivers the tool return this script is
-    already waiting for. So the round it sees is the round it would have seen
-    unguarded, which is what makes gating a deployment decision rather than
-    something a model has to be taught.
-
-    The denial is the exception it does have to read, because a denied call also
-    comes back as a tool return.
-    """
+    """Book through the server; the approval gate stays invisible here until the call is denied."""
     if "create_event" not in available:
         return [_missing_tools("create_event")]
     if turn.round == 0:
@@ -883,18 +730,6 @@ def _book_script(turn: Turn, available: set[str]) -> list[Any]:
         return [f"The board refused that: {refusal}"]
     event = _as_page(turn.last)
     if (legacy := event.get("error")) is not None:
-        # The board itself refused -- a slot already taken reaches the model as
-        # a `ServiceConflict` rendered into `{"error": ...}`, which is an
-        # ordinary successful tool return carrying `outcome == "success"`. So
-        # neither `_refused` nor the outcome says anything, and the only signal
-        # is the shape of the content.
-        #
-        # Read before the fields below, because they are all absent on a refusal
-        # and every one of them has a fallback: `title` becomes "it", `day` is
-        # missing, and the answer used to be "Added it to the backlog." for a
-        # write that created nothing. `_import_verdict` has always read this
-        # correctly for a batch; the single booking had the same three outcomes
-        # and read only one of them.
         return [f"The board refused that: {legacy}"]
     title = event.get("title") or "it"
     if event.get("day"):
@@ -912,21 +747,8 @@ _ASKING_WHAT_IT_SAYS = re.compile(r"\b(what|read|says?|show|summar|contain)\b")
 
 
 def _attachment_script(turn: Turn, available: set[str]) -> list[Any]:
-    """Read the uploaded file, and put what it says on the board.
-
-    The bytes never came through the conversation. The composer uploaded them to
-    `attachments/` and sent an id, the server turned the ids into a manifest this
-    model reads in its own instructions, and the content is fetched here, in a
-    tool call, from the store. So a 2 MB file costs one upload rather than a
-    base64 payload on every turn of the thread.
-
-    A real model needs none of this spelled out; the manifest already names the
-    tool to call. The parsing below is what an LLM would do with the CSV text once
-    it had it, written out longhand because this stand-in cannot read.
-    """
+    """Read the uploaded file through its tool, then book each row in a call gated on its own."""
     if "read_attachment" not in available:
-        # The tool is per-request and only exists when a store is configured, so
-        # this is the reply a mount without `attachment_store=` would give.
         return [_missing_tools("read_attachment")]
     attached = turn.attached[-1]
     if turn.round == 0:
@@ -943,24 +765,12 @@ def _attachment_script(turn: Turn, available: set[str]) -> list[Any]:
             "with a title, day, start_hour, duration_hours and room column."
         ]
     if turn.round == 1:
-        # One round, one call per row -- which is how a model that has just read
-        # three rows actually behaves. Each call is gated independently, so the
-        # component renders three cards and the run resumes once they are all
-        # answered. Approving two and denying one is a supported outcome, and the
-        # report below is written to describe it.
         return [_calls([("create_event", row) for row in rows])]
     return [_import_verdict(turn, attached.name)]
 
 
 def _csv_rows(content: str) -> list[dict[str, Any]]:
-    """The CSV as `create_event` arguments, one dict per usable row.
-
-    Weekday names are resolved here rather than shipped as dates, so the sample
-    file does not go stale — a fixed `2026-08-19` in the repository would import
-    into the past a month later. A row with only one of day and hour lands in the
-    backlog rather than half-scheduled, which is the service's own rule for an
-    event with no slot.
-    """
+    """The CSV as `create_event` arguments; weekday names, so the sample file never goes stale."""
     rows: list[dict[str, Any]] = []
     for raw in csv.DictReader(io.StringIO(content)):
         title = (raw.get("title") or "").strip()
@@ -981,15 +791,7 @@ def _csv_rows(content: str) -> list[dict[str, Any]]:
 
 
 def _day(value: str | None) -> str | None:
-    """An ISO date as itself, a weekday name as that day of the week on screen.
-
-    Deliberately not `_next_weekday`, which is what a spoken booking uses. A file
-    listing "Wednesday" is describing the week the board is showing, so resolving
-    it forwards would put half an import into next week — correct by the letter
-    and invisible in a grid that displays one week. A booking is a request about
-    the future and does resolve forwards. The two readings differ because the
-    utterances do.
-    """
+    """An ISO date as itself, a weekday name as that day of the week on screen, not the next one."""
     text = (value or "").strip()
     if not text:
         return None
@@ -1014,24 +816,7 @@ def _positive_int(value: str | None) -> int | None:
 
 
 def _import_verdict(turn: Turn, filename: str) -> str:
-    """Report the import from the returns, not from the calls that were made.
-
-    Three rows can end three ways and every one of them is a tool *return*, so the
-    calls say nothing: counting them would report three imports for one approval.
-    Each return is read instead, and the three are told apart by what came back —
-
-    - the created event, so the row landed;
-    - `outcome == "denied"`, so the person said no to that card;
-    - `outcome == "failed"`, so the board itself refused. That is the service's
-      own `ServiceConflict` reaching the model, which is what a slot already
-      taken looks like from here. It used to arrive as a successful return
-      carrying `{"error": ...}` and told apart by that key; since
-      djangorestframework-pydantic-ai 0.25 it is a failed one carrying the
-      sentence, and the flag is what says so rather than the shape.
-
-    A demo that reported only the first of those would call a refused import a
-    success, which is the failure mode worth writing out.
-    """
+    """Report the import from what each call returned: added, denied by the person or refused."""
     added: list[str] = []
     refused: list[str] = []
     declined = 0
@@ -1044,11 +829,6 @@ def _import_verdict(turn: Turn, filename: str) -> str:
         elif row.get("title") is not None:
             added.append(str(row["title"]))
         else:
-            # Neither flag, and no row came back. Pre-0.25 this is where a board
-            # refusal landed, carrying its reason under `error`; after it, it is
-            # a shape nothing here produces, and reporting it as a refusal is
-            # the safe direction -- an import that says a row was refused when
-            # it landed is a worse demo than one that says so when it did not.
             refused.append(str(row.get("error") or content))
     parts = [
         f"Added {_join(added)} from {filename}."
@@ -1068,14 +848,7 @@ def _join(titles: list[str]) -> str:
 
 
 def _note_script(turn: Turn, available: set[str]) -> list[Any]:
-    """The week note, which lives in AG-UI shared state rather than in the board.
-
-    Two shapes, and the second is the interesting one. Given a body, this writes it
-    straight through. Told to summarise the week into the note, it reads the board
-    first and writes what it found — two tools, the second's argument coming from
-    the first's result, with the page re-rendering off the state snapshot rather
-    than off either tool's return value.
-    """
+    """Write the week note as given, or read the week and write what it says."""
     if "write_week_note" not in available:
         return [_missing_tools("write_week_note, read_week_note")]
     text = turn.prompt.lower()
@@ -1085,7 +858,6 @@ def _note_script(turn: Turn, available: set[str]) -> list[Any]:
             return [_call("read_week_note", {})]
         return [str(turn.last)]
     if body is None:
-        # No body given: read the week, then write what it says.
         if turn.round == 0:
             return [_call("week_overview", {})]
         if turn.round == 1:
@@ -1121,34 +893,13 @@ def _overview_script(turn: Turn, available: set[str]) -> list[Any]:
 
 
 def _titles_script(turn: Turn, available: set[str]) -> list[Any]:
-    """Ask the board for one field, the way a model reading the tool first would.
-
-    `list_events` declares a `fields` argument its serializer reads, and the tool
-    documents answering with a page: `{"items": [...], "page", "totalPages",
-    "hasNext"}`. A model that takes the second fact as the scope of the first asks
-    for `items` -- and the serializer renders one event at a time, so it has no
-    `items` field and refuses the name. That refusal comes back as a retry rather
-    than as the end of the run, carrying the serializer's own words and a
-    sentence saying the selection applies to each item, so the second call is
-    the one a model reading that sentence makes.
-
-    The first call is scripted to be wrong on purpose. A demo that only ever
-    sends a correct selection would show nothing a reader could not have
-    guessed; this one shows what happens to the mistake a real model is most
-    likely to make here, and that it costs one round instead of the turn.
-    """
+    """Select `items` first, the mistake a model makes here, then correct it from the retry."""
     if "list_events" not in available:
         return [_missing_tools("list_events")]
     if turn.round == 0:
         said = turn.retried("list_events")
         if not said:
             return [_call("list_events", {"fields": "items"})]
-        # Read the retry rather than assuming it. Only a refusal of the selection
-        # is answered by changing the selection; anything else, or a second
-        # refusal after the correction, is reported rather than tried again,
-        # because a script that re-sent a call on every retry would spend the
-        # whole retry budget and end the run on an error the reader never sees
-        # the cause of.
         if len(said) == 1 and "`fields`" in said[0]:
             return [_call("list_events", {"fields": "title"})]
         return [f"The board would not render that selection: {said[-1]}"]
@@ -1170,7 +921,6 @@ def _titles(content: Any) -> list[str]:
     if not titles:
         return ["The board is empty."]
     more = isinstance(page, dict) and page.get("hasNext")
-    # The page says whether it is the whole board, so the answer can too.
     suffix = ", and there are more on the next page." if more else "."
     return [f"The titles on the board are {_join(titles)}{suffix}"]
 
@@ -1245,12 +995,7 @@ def _report_script(turn: Turn) -> list[Any]:
 
 
 def _delegate_script(turn: Turn, available: set[str]) -> list[Any]:
-    """Hand the question to the planner sub-agent, then report what it said.
-
-    The task is the user's own sentence, unedited. A delegated run never sees
-    the parent's conversation, so whatever the planner needs has to be in the
-    task -- and the sentence the user typed already names the day.
-    """
+    """Hand the planner the user's whole sentence, since it never sees this conversation."""
     if "delegate_task" not in available:
         return [_missing_tools("delegate_task")]
     if turn.round == 0:
@@ -1261,15 +1006,7 @@ def _delegate_script(turn: Turn, available: set[str]) -> list[Any]:
 
 
 def build_scripted_planner() -> FunctionModel:
-    """The planner sub-agent's stand-in model, in the same two-rule shape.
-
-    Both halves of a `FunctionModel`, where the parent's has only the streamed
-    one. The parent is always streamed by the transport; a child is streamed
-    only when something handles its events. `SubAgentObserver` does, and a
-    `SubAgents` left unwrapped does not, so with only the streamed half the
-    planner would crash rather than answer quietly -- and a test showing the
-    observer is what draws the hand-off would be measuring the crash.
-    """
+    """The planner's model; `function` serves a delegation that no observer streams."""
     return FunctionModel(
         function=_planner_function, stream_function=_planner_stream, model_name="scripted-planner"
     )
@@ -1291,12 +1028,7 @@ async def _planner_stream(messages: list[ModelMessage], info: AgentInfo) -> Asyn
 
 
 def _planner_respond(turn: Turn, today: datetime.date) -> list[Any]:
-    """One tool call for the day the task names, then the answer in a sentence.
-
-    The day resolves inside the week the board shows, as an imported file's
-    does: a person asking when Friday is free is looking at a grid with one
-    Friday in it.
-    """
+    """Ask for the named day of the week on screen, then answer in a sentence."""
     weekday = _named_weekday(turn.prompt) or WEEKDAYS[today.weekday()]
     if turn.round == 0:
         return [_call("free_hours", {"day": _this_week(weekday, today)})]
@@ -1309,15 +1041,7 @@ def _planner_respond(turn: Turn, today: datetime.date) -> list[Any]:
 
 
 def build_scripted_reviewer() -> FunctionModel:
-    """The approval reviewer's stand-in, which answers the question `agent/server.py` asks.
-
-    The reviewer is a second model asked one yes/no question about a gated call, where
-    `no` runs the call without the person and `yes` leaves the approval card up. This
-    one reads the call it was shown and says `yes` when a booking takes a slot on the
-    week, and `no` when it only adds a card to the backlog, which is what the question
-    asks. It never sees the person's words as instructions, and neither should a real
-    reviewer: the harness frames the call as data.
-    """
+    """The approval reviewer's model: `yes` keeps the card for a slot on the week, `no` runs it."""
     return FunctionModel(function=_reviewer_function, model_name="scripted-reviewer")
 
 
@@ -1376,18 +1100,7 @@ _MANIFEST_LINE = re.compile(r"^- (?P<name>.+?) \(id: (?P<id>[^,)]+)[,)]", re.M)
 
 
 def _attached(instructions: str | None) -> tuple[Attached, ...]:
-    """The uploaded files, read out of this run's own instructions.
-
-    The one place this script reads its instructions instead of its messages, and
-    that is where the manifest is: the server delivers it as additional run
-    instructions, fenced and labelled as client-supplied data, so it is never
-    merged into the operator's prompt, never stored on the thread, and never
-    echoed back to the browser. A real model reads it the same way — as a list of
-    ids it may pass to `read_attachment` — and this parses the lines it would read.
-
-    The label is checked before the lines are matched, so a page that described
-    itself in the same shape could not be mistaken for a file.
-    """
+    """The uploaded files, read from the manifest the server adds to the run's instructions."""
     if not instructions or _MANIFEST_LABEL not in instructions:
         return ()
     return tuple(
@@ -1397,7 +1110,6 @@ def _attached(instructions: str | None) -> tuple[Attached, ...]:
 
 
 def _read_turn(messages: Sequence[ModelMessage], attached: tuple[Attached, ...]) -> Turn:
-    """Pull the current utterance and the tool returns recorded after it."""
     prompt = ""
     returns: list[Any] = []
     outcomes: list[str] = []
@@ -1410,42 +1122,19 @@ def _read_turn(messages: Sequence[ModelMessage], attached: tuple[Attached, ...])
             if isinstance(part, UserPromptPart):
                 content = part.content
                 prompt = content if isinstance(content, str) else _flatten(content)
-                # A new utterance resets the round count.
                 returns = []
                 outcomes = []
                 names = []
                 retries = []
             elif isinstance(part, ToolReturnPart) and part.outcome == "retried":
-                # From pydantic-ai 2.60 the same handed-back call is the call's
-                # own `ToolReturnPart`, marked `retried`, rather than the
-                # `RetryPromptPart` below. It is the same event, so it is read the
-                # same way: kept apart from `returns`, for the reasons the next
-                # arm gives. Both arms stay because the declared slim floor
-                # predates the change; today the harness extra pulls a newer
-                # release, so no resolution here produces the old part, and
-                # `test_both_retry_shapes_are_read_as_retries` builds both.
                 said = part.content if isinstance(part.content, str) else str(part.content)
                 retries.append((part.tool_name, said))
             elif isinstance(part, ToolReturnPart):
                 returns.append(part.content)
                 outcomes.append(part.outcome)
                 names.append(part.tool_name)
+            # A retry's shape before pydantic-ai 2.60, kept apart from `returns` like the newer one.
             elif isinstance(part, RetryPromptPart) and part.tool_name:
-                # A call the transport handed back arrives as its own part, not
-                # as a `ToolReturnPart`: nothing ran, and the model is being
-                # asked to try again rather than told a result. So it is kept
-                # apart from `returns` rather than counted as one. Counted, it
-                # would advance `round` the way an inserted step would (see
-                # `Turn.without`), and every script here reads its position from
-                # that number -- a retry on round zero would read as round one,
-                # and the script would answer from a "result" that is an error
-                # message. Left out entirely, the script would see round zero
-                # again and send the same call again until the retry budget ran
-                # out. Kept separately, a script that expects a retry can read
-                # it, and the ones that do not are unaffected.
-                #
-                # A retry with no tool name is the output validator's, which no
-                # script here provokes.
                 said = part.content if isinstance(part.content, str) else str(part.content)
                 retries.append((part.tool_name, said))
     return Turn(
@@ -1501,11 +1190,7 @@ def _match_card(
 
 
 def _match_slot(page: dict[str, Any], prompt: str) -> dict[str, Any] | None:
-    """Resolve "Thursday at 15:00" against the slots the page reported.
-
-    Weekday names are compared against each slot's own date, so the calendar
-    lives in the page rather than in this function.
-    """
+    """The first slot on the page that fits the day and hour, by the slot's own date."""
     weekday = _named_weekday(prompt)
     hour = _hour(prompt)
     if weekday is None and hour is None:
@@ -1526,11 +1211,6 @@ _BOOKING = re.compile(
 
 
 def _booking(prompt: str) -> tuple[str | None, str | None, int | None]:
-    """Pull a title, and a day and hour if the utterance carries both.
-
-    With no day and hour the event lands in the backlog, which is the service's
-    own rule rather than something this script decides.
-    """
     match = _BOOKING.search(prompt.strip())
     if match is None:
         return None, None, None
@@ -1538,8 +1218,7 @@ def _booking(prompt: str) -> tuple[str | None, str | None, int | None]:
     if not title:
         return None, None, None
     iso = re.search(r"\b(\d{4}-\d{2}-\d{2})\b", prompt)
-    # `_hour` reads the first small number it finds, and an ISO date is full of
-    # them, so the date is removed before the time is read rather than after.
+    # The date goes first: `_hour` would read the first small number in it.
     hour = _hour(prompt.replace(iso.group(1), " ") if iso else prompt)
     if iso is not None:
         return title, iso.group(1), hour
@@ -1550,24 +1229,13 @@ def _booking(prompt: str) -> tuple[str | None, str | None, int | None]:
 
 
 def _next_weekday(name: str, today: datetime.date) -> str:
-    """The next occurrence of a weekday, today included.
-
-    A page-driven move resolves a weekday against the slots the page reported, so
-    the page stays the authority. A server-side booking has no page in the path,
-    so this is the one place the script picks a date itself.
-    """
+    """The next such weekday, today included; a booking has no page to resolve it against."""
     ahead = (WEEKDAYS.index(name) - today.weekday()) % 7
     return (today + datetime.timedelta(days=ahead)).isoformat()
 
 
 def _named_weekday(prompt: str) -> str | None:
-    """The weekday a phrase names, matched on three letters so "Thu 13" counts.
-
-    Three letters because the page labels a day its own way -- "Thu 13" in the
-    grid header -- and a skill's prompt is filled from that label. Matching the
-    full word would make a templated question unanswerable for the reason that it
-    was answered accurately.
-    """
+    """The weekday a phrase names, by three letters, because the page writes "Thu 13"."""
     return next((day for day in WEEKDAYS if day[:3] in prompt.lower()), None)
 
 
@@ -1579,14 +1247,7 @@ def _match_route(prompt: str) -> str | None:
 
 
 def _hour(prompt: str) -> int | None:
-    """The hour a phrase names, preferring one written as a time.
-
-    Two patterns, tried in order, because a bare number is the loosest possible
-    reading: "Fri 14 10:00" carries a day of the month before it carries an hour,
-    and 14 is a perfectly plausible hour. An explicit `10:00` or `10am` says what it
-    is, so it wins; a bare number is still accepted, since *move it to 11* is a
-    reasonable thing to type.
-    """
+    """The hour a phrase names; a written time wins, since "Fri 14 10:00" holds two numbers."""
     lowered = prompt.lower()
     match = re.search(r"\b(\d{1,2})(?::(\d{2})|\s*(?=am|pm))\s*(am|pm)?\b", lowered)
     if match is None:
@@ -1643,55 +1304,10 @@ def _reports_a_result(body: str) -> bool:
 
 
 def _refused(turn: Turn) -> bool:
-    """Whether the last tool return was a refusal rather than a result.
-
-    A refused action is a tool *return*, not an error, which is why an answer
-    reads the result instead of assuming the action happened: the tool call looks
-    identical either way.
-
-    The two mechanisms this gallery shows refuse differently, and only one of them
-    is structured:
-
-    - A **server-side** approval the user denies comes back with
-      ``ToolReturnPart.outcome == "denied"``. That flag is the reliable signal, and
-      it is checked first.
-    - A **client-side** confirmation the user cancels is an ordinary successful
-      tool result, and its content is the component's ``declinedAction`` string.
-      Nothing in the result says "declined" in a field.
-
-    The second case is read by **shape, not by wording**, and this repo is the
-    reason. ``declinedAction`` is one of the component's ``strings``, so it is the
-    host's to replace — and the Svelte app, the one built to demonstrate exactly
-    that, sets it to "Vom Benutzer abgelehnt." Matching on the English words
-    "declined", "denied" or "cancel" therefore misses a decline in the frontend
-    most likely to produce one, and the move is then reported with a sentence
-    blaming the *board* for a choice the person made.
-
-    What is not the host's to replace is the shape. A page action that ran reports
-    what it did as an object — ``{"dragged": true, ...}``, ``{"ok": true, ...}``, a
-    page snapshot — while a refusal is a bare sentence. So a bare sentence is a
-    refusal, in any language. The one bare sentence that is not is the component's
-    own report of a tool that threw, which it prefixes itself: that prefix is a
-    literal in the component rather than one of ``strings``, so unlike the decline
-    it does not move with the language.
-    A third case arrived with djangorestframework-pydantic-ai 0.25, and it is
-    why this function no longer answers on shape alone. The board's own refusal
-    used to come back as ``{"error": ...}`` -- an object, so the shape rule read
-    it as a result and this returned False. It is now a bare sentence carrying
-    ``outcome == "failed"``, which the shape rule alone would read as a decline:
-    the demo would answer a slot the board rejected with "Nothing was booked",
-    blaming the person for a choice the *board* made. That is the same confusion
-    this docstring warns about above, running the other way.
-
-    So a failed outcome is excluded here and answered by `_board_refused`
-    instead. What is left for the shape rule is the one case that still has no
-    field: a client-side decline, which is an ordinary successful return whose
-    content is a sentence the host may have translated.
-    """
+    """Whether the person refused: `denied`, or a bare sentence, since a host may translate it."""
     if turn.last_outcome == "denied":
         return True
     if turn.last_outcome == "failed":
-        # The board refused. A different answer, and `_board_refused` gives it.
         return False
     if not isinstance(turn.last, str):
         return False
@@ -1700,15 +1316,7 @@ def _refused(turn: Turn) -> bool:
 
 
 def _board_refused(turn: Turn) -> str | None:
-    """The board's own reason for refusing, or None if it did not.
-
-    ``outcome == "failed"`` is the structural signal, new in
-    djangorestframework-pydantic-ai 0.25: a ``ServiceError`` raised by a spec is
-    reported as a failed tool call rather than returned as a successful one
-    carrying ``{"error": ...}``. Reading the flag rather than the content means
-    this does not care what the message says or which language it is in -- the
-    same reason `_refused` reads the decline by shape rather than by wording.
-    """
+    """The board's own reason for refusing, or None; the outcome says so in any language."""
     if turn.last_outcome != "failed":
         return None
     return turn.last.strip() if isinstance(turn.last, str) else "the board refused it"
@@ -1716,13 +1324,7 @@ def _board_refused(turn: Turn) -> str | None:
 
 
 def _summarise(content: Any, weekday: str | None = None) -> list[str]:
-    """The board, or one day of it when the question named a day.
-
-    The day is why this takes an argument. A templated skill sends *What is on Thu
-    13?* with the day filled in by the page, and answering it with the whole week
-    would be a demo that reads well and lies -- the question would name a day the
-    answer ignored.
-    """
+    """The board, or one day of it when the question named a day."""
     rows = content
     if isinstance(rows, str):
         try:
@@ -1730,15 +1332,6 @@ def _summarise(content: Any, weekday: str | None = None) -> list[str]:
         except json.JSONDecodeError:
             return [rows]
     if isinstance(rows, dict):
-        # ``items`` is the pagination envelope every list spec tool answers with --
-        # never a bare array, so that "there is more" is sayable at all. It is
-        # checked first because it is the shape this gallery's own transport
-        # produces; the other two are what a hand-rolled DRF list or a bespoke
-        # service returns, and a reader adapting this file may well have one.
-        #
-        # A model reading the real thing also gets ``page`` / ``totalPages`` /
-        # ``hasNext`` beside the rows, which is what lets it ask for the next page
-        # rather than answering confidently from the first hundred.
         rows = rows.get("items", rows.get("results", rows.get("events", [])))
     if not isinstance(rows, list) or not rows:
         return ["The board is empty."]

@@ -1,16 +1,3 @@
-"""AG-UI shared state: the channel that is not a tool call.
-
-The board's view and filter reach the agent as `read_board` / `set_board`, which
-are ordinary tool calls — they land in the transcript and a confirmation card can
-gate them. The week note is the other channel: it rides `RunAgentInput.state`, a
-tool rewrites it, and the change comes back as a `STATE_SNAPSHOT` event rather
-than as a tool result.
-
-Asserted off the wire, because the snapshot *is* wire: what the model sees
-(`return_value`) and what the client sees (`metadata`) are different things, and
-only the stream shows the second.
-"""
-
 from __future__ import annotations
 
 import json
@@ -60,13 +47,7 @@ async def test_the_snapshot_keeps_the_rest_of_the_state() -> None:
 
 @pytest.mark.django_db(transaction=True)
 async def test_summarising_the_week_into_the_note_takes_two_tools() -> None:
-    """Two tools in **one request**, the second's argument being the first's result.
-
-    Both are server-side, so the loop never returns to the browser between them —
-    unlike a page action, whose result the client has to post back. So the client
-    sees one stream carrying two tool calls and one snapshot, and the note it
-    renders was composed by a tool it never executed.
-    """
+    """Both run on the server in one request, and the second's argument is the first's result."""
     await _seed()
 
     events = await _run("summarise the week into the note", state={"note": ""})

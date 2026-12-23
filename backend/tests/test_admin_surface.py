@@ -1,11 +1,3 @@
-"""The admin surface: a session principal, CSRF on, and pages that reload.
-
-What these cover that `test_smoke.py` cannot: the gate is staff-only, the sidebar
-actually renders into the admin chrome with the vendored bundle behind it, and the
-scripted model routes to the admin's own tools rather than the board's — decided
-by which tools the client declared, not by configuration.
-"""
-
 from __future__ import annotations
 
 import json
@@ -72,56 +64,31 @@ def staff(db: Any) -> Any:
 
 
 def test_the_sidebar_renders_into_the_admin_chrome(client: Client, staff: Any) -> None:
+    """The vendored bundle, a drawer scoped to the user, and no off switch on the surface tools."""
     client.force_login(staff)
 
     body = client.get("/admin/board/event/").content.decode()
 
     assert "<ag-ui-chat" in body
     assert 'endpoint="/admin-agent/"' in body
-    # The vendored bundle, not an npm dependency. This is the whole reason the
-    # admin needs no build step.
     assert "django_admin_agent/admin_agent.js" in body
-    # The conversation is scoped to whoever is signed in. `sessionStorage` is
-    # scoped to the tab and not to the session, so it outlives the navigation a
-    # logout is -- and this gallery's admin is the shape where that bites: one
-    # browser, several principals, a shared demo machine.
     assert f'user-key="{staff.pk}"' in body
-    # The agent may move the panel it is speaking from, which is the reason
-    # this floor moved and the thing a gallery is for showing. Asserted as the
-    # absence of the off switch, because that is how the admin renders it: the
-    # tools are on unless CHAT_SURFACE_TOOLS says otherwise, and this project
-    # configures nothing. A gallery whose headline capability is off is a
-    # gallery quietly demonstrating the wrong thing.
     assert "data-chat-surface-tools" not in body
 
 
 def test_an_admin_page_names_itself_in_the_browser_tab(client: Client, staff: Any) -> None:
-    """Each admin page has a title, as a stock admin's does.
-
-    The override is this project's `admin/base_site.html`, so it extends
-    `admin/base.html` -- and the stock `base_site.html` it replaces is where
-    Django fills in `{% block title %}`. Without its own, every admin page
-    shipped `<title></title>`: the tab showed the URL, and browser history
-    listed a dozen identical blank entries.
-    """
+    """This project's `base_site.html` replaces the stock one, where Django fills the title."""
     client.force_login(staff)
 
     changelist = client.get("/admin/board/event/").content.decode()
     change = client.get(f"/admin/board/event/{Event.objects.get().pk}/change/").content.decode()
 
     assert "<title>Select event to change | Scheduling board admin</title>" in changelist
-    # The subtitle is the object, which is what tells two open change forms apart.
     assert "<title>Retro on 2026-08-14 at 16:00 | Change event | Scheduling board admin</title>" in change
 
 
 def test_the_sidebars_bundle_is_findable_as_a_static_file() -> None:
-    """The sidebar is a static file, which is why serving them is not optional.
-
-    A bare ASGI server serves no static files, and `runserver` — which would —
-    cannot stream the agent endpoint, so a project that follows only the "deploy
-    under ASGI" half gets an admin with no agent in it at all. This asserts the
-    file ships and the finders can see it; `demo/urls.py` is what serves it.
-    """
+    """A bare ASGI server serves no static files; `demo/urls.py` serves the one found here."""
     assert finders.find("django_admin_agent/admin_agent.js") is not None
 
 
@@ -168,12 +135,10 @@ async def test_a_navigating_tool_is_answered_by_the_page_it_lands_on() -> None:
 
 @pytest.mark.django_db(transaction=True)
 async def test_a_rename_walks_find_open_type_save_across_two_reloads() -> None:
+    """`query_model` runs on the server, so the first run already holds the navigating call too."""
     user, event = await _staff()
     history = [_user_message("rename Retro to Sprint retro")]
 
-    # Two calls in one run, and the split is the point: `query_model` runs
-    # server-side, so pydantic-ai answers it in-process and the model carries on
-    # to the navigating client tool without the browser round trip.
     found = await _run(user, *history)
     assert _tool_calls(found) == ["query_model", "open_changeform"]
     assert _arguments(found, index=1)["pk"] == event.pk

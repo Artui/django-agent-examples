@@ -1,11 +1,3 @@
-"""Who is acting, on the agent endpoint.
-
-The AG-UI views are plain Django views, so DRF's authentication classes do not
-apply to them: establishing the principal is the host's job, through a
-`get_user` hook. This one reads the same DRF token the frontends already send to
-the board API, which is why one header authenticates both surfaces.
-"""
-
 from __future__ import annotations
 
 import re
@@ -16,11 +8,7 @@ from rest_framework.authtoken.models import Token
 
 
 def token_user(request: HttpRequest) -> Any:
-    """Resolve `Authorization: Token <key>` to a user, or `None` for a 401.
-
-    A sync ORM lookup is fine here — the endpoint runs sync hooks off the event
-    loop.
-    """
+    """The user of the board API's DRF token, since AG-UI views run no DRF authentication."""
     scheme, _, key = request.headers.get("Authorization", "").partition(" ")
     if scheme.lower() != "token" or not key.strip():
         return None

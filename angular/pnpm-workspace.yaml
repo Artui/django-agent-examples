@@ -18,7 +18,7 @@ allowBuilds:
 # stale gallery proves nothing, and waiting a day to find an integration break is
 # a day spent shipping it.
 #
-# ⚠ **This is not the mechanism this file used to describe.** It previously said
+# **This is not the mechanism this file used to describe.** It previously said
 # to raise the range floor and let pnpm record an exemption in
 # `minimumReleaseAgeExclude`. That is honoured at *resolution* -- pnpm does
 # resolve and lock the new version -- and ignored by the *lockfile verification*

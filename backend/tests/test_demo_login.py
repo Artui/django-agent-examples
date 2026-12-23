@@ -1,16 +1,3 @@
-"""The demo sign-in only ever lands you back on this host.
-
-`?next=` is caller-controlled, and this view redirects after signing someone in,
-which is the sequence that makes an open redirect worth exploiting: the person
-following the link has just watched this site accept them. The sign-in itself is
-a demo shortcut and is guarded by `DEBUG`; where it lands is not, because the
-shape of this file is what a reader copies.
-
-Driven against the view rather than the URL: `/demo-login/` is registered at
-import time only while `DEBUG` is on, so calling the function keeps the test
-saying what it means whatever the environment did to that setting.
-"""
-
 from __future__ import annotations
 
 import pytest

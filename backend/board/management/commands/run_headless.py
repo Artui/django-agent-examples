@@ -1,5 +1,3 @@
-"""Start one run on the board mount with no browser, and report where it stopped."""
-
 from __future__ import annotations
 
 import asyncio

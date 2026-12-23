@@ -1,21 +1,3 @@
-"""Asking the user a question, which is a tool call and nothing more.
-
-`ask_user` is a **frontend** tool the web component offers when the host sets
-`askUser`. The agent calls it, the browser renders a card, and the answer comes
-back as that call's result. No server configuration, no new event, no interrupt —
-which is the point worth showing next to the approval loop, because from the
-outside both look like "the run paused and came back":
-
-| | who runs it | how the run ends | how the answer travels |
-| --- | --- | --- | --- |
-| approval | nobody; the call is deferred | `RUN_FINISHED` with an interrupt | `resume[]` beside the pending call |
-| `ask_user` | the browser | `RUN_FINISHED`, ordinarily | a tool message, like any client tool |
-
-So the tool the agent has here exists only because a client declared it, which is
-what the first test pins: the same utterance behaves differently depending on
-what the page offers, and the script has to cope with both.
-"""
-
 from __future__ import annotations
 
 from typing import Any
@@ -123,12 +105,7 @@ async def test_the_answer_arrives_as_a_tool_result_and_the_move_proceeds() -> No
 
 @pytest.mark.django_db(transaction=True)
 async def test_a_typed_answer_works_as_well_as_a_chosen_one() -> None:
-    """`allow_custom` is load-bearing: free text goes through the same matcher.
-
-    The card offers three slots and the page has four. Typing the fourth reaches
-    it, because the answer is resolved against the page exactly as the original
-    utterance is — not compared to the options that were displayed.
-    """
+    """The card offers three slots and the page has four; typing the fourth reaches it."""
     await _seed()
     history, asked = await _asked()
 
@@ -139,12 +116,7 @@ async def test_a_typed_answer_works_as_well_as_a_chosen_one() -> None:
 
 @pytest.mark.django_db(transaction=True)
 async def test_a_chosen_option_is_matched_to_the_page_not_parsed() -> None:
-    """A label the parser cannot read at all, which only identity can resolve.
-
-    The page owns its labels. This one carries no time to find, so an answer that
-    had to be parsed would fall back to "some Friday slot" — three of them — and ask
-    the user to rephrase the option it had just offered them.
-    """
+    """This label carries no time, so parsing it would only ask the same question again."""
     await _seed()
     worded = {
         **PAGE,
@@ -166,14 +138,7 @@ async def test_a_chosen_option_is_matched_to_the_page_not_parsed() -> None:
 
 @pytest.mark.django_db(transaction=True)
 async def test_a_written_time_beats_a_bare_number_beside_it() -> None:
-    """Found in a browser: the real page labels its slots `Fri 14 10:00`.
-
-    A card of labels shaped like that teaches the user to type one, and a typed
-    answer is parsed rather than matched — so the first small number in the phrase
-    is the day of the month. Reading it as the hour moved the card to 14:00, the
-    same trap `_booking` documents for ISO dates arriving from a new direction. An
-    hour written as a time therefore wins over a number that merely could be one.
-    """
+    """The page labels a slot `Fri 14 10:00`, where the first number is the day of the month."""
     await _seed()
     history, asked = await _asked()
 
@@ -196,19 +161,11 @@ async def test_an_answer_naming_no_slot_is_not_asked_again() -> None:
 
 @pytest.mark.django_db(transaction=True)
 async def test_the_inserted_question_does_not_renumber_the_steps_after_it() -> None:
-    """The verification read still happens, and still judges the answered slot.
-
-    The whole reason the question is lifted out of the turn. With it counted, the
-    drag's result would look like the second page read and the move would be
-    reported without ever being checked.
-    """
+    """Counted, the question would make the drag's result look like the second page read."""
     await _seed()
     history, asked = await _asked()
     history = answered(history, asked, "Fri 17:00")
     dragged = await run(*history, tools=BOARD_TOOLS_WITH_ASK)
-    # What the component's own `drag_and_drop` returns. A bare sentence here would
-    # be a decline: the script tells a page action that ran from one that did not
-    # by the shape of the result, since the decline's wording is the host's.
     history = answered(history, dragged, {"dragged": True, "from": "event-1", "to": "slot-2"})
 
     verifying = await run(*history, tools=BOARD_TOOLS_WITH_ASK)

@@ -1,10 +1,3 @@
-"""The AG-UI mount every frontend in the gallery points at.
-
-One `AGUIServer`, constructed once at import: the tool registry, the board's spec
-registry, a conversation store so history survives a reload, and the `get_user`
-hook that establishes who is acting.
-"""
-
 from __future__ import annotations
 
 from django_ag_ui import (

@@ -1,11 +1,3 @@
-"""HTTP routes over the same specs the agent calls.
-
-The frontends read the board through `list`, and their drop handlers persist a
-move through `move` / `reorder` — the very operations the agent invokes as tools.
-That is the point of the shared registry: the drag the user performs and the
-drag the agent performs end in the same service.
-"""
-
 from __future__ import annotations
 
 from django_spec_rest import (
