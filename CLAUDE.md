@@ -81,7 +81,7 @@ Rules for the manifests:
 - **`VITE_DEMO_TOKEN` is read as `import.meta.env.VITE_DEMO_TOKEN`, in full.** Vite does not
   replace a read through an alias, and the token is then dropped in silence.
 - **`demo-token-not-a-secret` is allowed by its value in `.gitleaks.toml`.** Any other token
-  on the same line as its `curl` fails the secret scan. A header on a continuation line is not
-  seen by that rule.
+  in a `-H "Authorization: ..."` on the same line as its `curl` fails the secret scan. That rule
+  sees neither `--header` nor a header on a continuation line.
 - **`upstream-drift.yml` never runs on a pull request.** `tests/test_upstream_drift_workflow.py`
   is what checks a change to it.
