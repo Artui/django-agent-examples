@@ -80,8 +80,9 @@ Rules for the manifests:
   unscoped store lists another agent's threads.
 - **`VITE_DEMO_TOKEN` is read as `import.meta.env.VITE_DEMO_TOKEN`, in full.** Vite does not
   replace a read through an alias, and the token is then dropped in silence.
-- **`demo-token-not-a-secret` is allowed by its value in `.gitleaks.toml`.** Any other token
-  in a `-H "Authorization: ..."` on the same line as its `curl` fails the secret scan. That rule
-  sees neither `--header` nor a header on a continuation line.
+- **`demo-token-not-a-secret` is allowed by its value in `.gitleaks.toml`.** Another token in
+  a curl `Authorization` header (`-H` or `--header`, also on a continuation line a few lines
+  down) fails the secret scan. The scan reads only added lines, so a commit that changes the
+  header line alone, leaving its `curl` line as it was, is not seen by that rule.
 - **`upstream-drift.yml` never runs on a pull request.** `tests/test_upstream_drift_workflow.py`
   is what checks a change to it.
