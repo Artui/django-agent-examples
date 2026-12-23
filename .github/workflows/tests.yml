@@ -168,6 +168,22 @@ jobs:
           VITE_DEMO_TOKEN= pnpm build
           grep -rq demo-token-not-a-secret dist/
 
+  # Style is checked by the hooks alone: these are applications, with no ruff and no
+  # ty. `gitleaks` is skipped because its hook reads only what is staged, which here
+  # is nothing; `secret scan` below reads the whole history.
+  pre-commit:
+    name: pre-commit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+      - name: Every hook, on every file
+        env:
+          SKIP: gitleaks
+        run: uvx pre-commit@4.7.0 run --all-files --show-diff-on-failure
+
   # Every other repository in the family scans its history for secrets; this one
   # did not, which is the kind of gap that opens when a repo is created after the
   # hardening pass rather than during it. Public repo, real settings files, four
@@ -207,7 +223,7 @@ jobs:
     # always(), never !cancelled(): a skipped job reports a skipped check, and
     # branch protection counts a skipped required check as passing.
     if: always()
-    needs: [backend, floor, boots, apps]
+    needs: [backend, floor, boots, apps, pre-commit]
     runs-on: ubuntu-latest
     steps:
       # Pass on an exact `success` from every job above, rather than failing on
