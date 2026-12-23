@@ -96,8 +96,16 @@ export const CHAT: Partial<UiStrings> = {
   subAgentFinished: "{agent} ist fertig",
   subAgentFailed: "Der Unteragent ist fehlgeschlagen",
   subAgentSteps: "Schritte des Unteragenten",
+  // Stop on the planner's row, and what came of it.
+  subAgentStop: "{agent} anhalten",
+  subAgentCancelled: "{agent} wurde abgebrochen",
+  subAgentControlStopping: "Der Unteragent wird schon angehalten.",
+  subAgentControlFinished: "Der Unteragent ist schon fertig.",
+  subAgentControlFailed: "Der Unteragent war nicht erreichbar. Versuch es noch einmal.",
   // A delegated task's own conversation: the parent's card from it, and the links between them.
   childReport: "Bericht von {agent}",
+  childReportMore: "Mehr anzeigen",
+  childReportLess: "Weniger anzeigen",
   childQuestion: "Frage von {agent}",
   childSessionOpen: "Aufgabe von {agent} öffnen",
   childSessionNeedsYou: "Die Aufgabe von {agent} braucht dich",

@@ -32,6 +32,8 @@
      including the ring it draws around whatever it touches. Inherited, so the
      dark-mode block below retints it too with no second declaration. */
   --ag-ui-accent: var(--accent);
+  /* A chart's first series; unset, it is drawn in the text colour. */
+  --ag-ui-chart-1: var(--accent);
   --ag-ui-bg: var(--card);
   --ag-ui-fg: var(--ink);
   --ag-ui-muted: var(--ink-muted);
