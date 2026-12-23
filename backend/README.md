@@ -76,8 +76,8 @@ once. The viewset takes its specs from it, and `agent/server.py` wraps the whole
 registry in a `SpecToolset` for `AGUIServer(service_specs=...)`, so the same
 objects back both surfaces. A fifth operation added there becomes an agent tool
 with no other wiring, though it needs its line in `descriptions`. HTTP does not
-pick it up: it also needs its route in `board/views.py`, an entry in
-`action_specs` or a `@service_action` method.
+pick it up: it also needs its route in `board/views.py`, a `@service_action`
+method for a write or a `@selector_action` method for a read.
 
 Two consequences worth knowing:
 
@@ -182,9 +182,9 @@ places, and `tests/test_mcp_bridge.py` holds each over the wire:
 
 - **The labels.** The catalog at `/mcp-agent/tools/` carries the `title` and
   `description` the server registered. For a board operation, `/agent/tools/`
-  carries a prettified name and the docstring of the spec's selector or service,
-  which is for the person reading the tool card. The model on the board mount
-  reads `descriptions` in `board/specs.py` instead.
+  carries a prettified name and, as its description, the docstring of the spec's
+  selector or service. The model on the board mount reads `descriptions` in
+  `board/specs.py` instead.
 - **The gate.** The mount names no tool in `require_approval`. The bridge marks
   `create_event` destructive from the annotations the server lists, and the tool
   guard defers it on that alone.
