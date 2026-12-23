@@ -7,7 +7,7 @@ from typing import Any
 import pytest
 from django.contrib.auth import get_user_model
 from django.test import Client
-from pydantic_ai.messages import ModelRequest, RetryPromptPart, ToolReturnPart, UserPromptPart
+from pydantic_ai.messages import ModelRequest, ToolReturnPart, UserPromptPart
 from pydantic_ai.models.function import FunctionModel
 from pydantic_ai.tools import ToolDefinition
 from rest_framework.authtoken.models import Token
@@ -129,24 +129,20 @@ def _seed_sync() -> Any:
     return user
 
 
-@pytest.mark.filterwarnings("ignore:`RetryPromptPart` is deprecated")
-def test_both_retry_shapes_are_read_as_retries() -> None:
-    """Built by hand, because the pydantic-ai resolved here produces only the newer shape."""
+def test_a_retried_call_is_not_read_as_a_return() -> None:
+    """Counted as a return it would advance the scripted model's round."""
     turn = _read_turn(
         [
             ModelRequest(
                 parts=[
                     UserPromptPart(content="list the events"),
-                    RetryPromptPart(tool_name="list_events", content="old shape"),
-                    ToolReturnPart(
-                        tool_name="list_events", content="new shape", outcome="retried"
-                    ),
+                    ToolReturnPart(tool_name="list_events", content="refused", outcome="retried"),
                 ]
             )
         ],
         (),
     )
 
-    assert turn.retries == (("list_events", "old shape"), ("list_events", "new shape"))
+    assert turn.retries == (("list_events", "refused"),)
     assert turn.returns == ()
     assert turn.outcomes == ()
