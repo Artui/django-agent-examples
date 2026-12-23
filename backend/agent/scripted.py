@@ -15,7 +15,6 @@ from pydantic_ai.messages import (
     ModelMessage,
     ModelRequest,
     ModelResponse,
-    RetryPromptPart,
     TextContent,
     TextPart,
     ToolCallPart,
@@ -1139,10 +1138,6 @@ def _read_turn(messages: Sequence[ModelMessage], attached: tuple[Attached, ...])
                 returns.append(part.content)
                 outcomes.append(part.outcome)
                 names.append(part.tool_name)
-            # A retry's shape before pydantic-ai 2.60, kept apart from `returns` like the newer one.
-            elif isinstance(part, RetryPromptPart) and part.tool_name:
-                said = part.content if isinstance(part.content, str) else str(part.content)
-                retries.append((part.tool_name, said))
     return Turn(
         prompt=prompt,
         returns=tuple(returns),
