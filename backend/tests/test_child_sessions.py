@@ -11,6 +11,7 @@ from django.contrib.auth.models import Permission
 from django.test import AsyncClient
 from rest_framework.authtoken.models import Token
 
+from agent.scripted import Turn, _report_script
 from board.models import Event
 from tests.wire import AUTH, run, user_message
 
@@ -122,3 +123,12 @@ async def test_the_child_thread_is_titled_from_the_question_it_was_asked() -> No
 
     [child] = [row for row in rows if row["thread_id"] == receipt["thread_id"]]
     assert child["title"] == "what is on the board"
+
+
+@pytest.mark.parametrize(
+    ("agent", "name"), [("mcp", "The MCP agent"), ("board", "My other session")]
+)
+def test_a_report_is_told_under_the_name_of_the_agent_that_sent_it(agent: str, name: str) -> None:
+    report = f'<task_output task_id="t" agent_name="{agent}">All done.</task_output>'
+
+    assert _report_script(Turn(report, ())) == [f"{name} reports: All done."]

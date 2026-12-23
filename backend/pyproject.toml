@@ -107,15 +107,15 @@ dependencies = [
     #
     # A later move carries that refusal marking one route over: a tool bridged
     # from an `mcp_server=` that its server refuses now reaches the browser
-    # marked failed, as a `service_specs=` tool's already did. This backend
-    # bridges no MCP server, so nothing here changes. The [spec-tools] half moves
-    # with it and does reach this route: a refusal an affordance issues ends with
-    # the rule's code, a tool that finds nothing answers `None` rather than a row
-    # of empty fields, and a `many=True` service spec is refused when the toolset
-    # is built. The board declares no affordance, every one of its tools answers
-    # with an event or a list of them, and no spec is `many=True`, so this suite
-    # reads the same at either floor; the reason to take it is currency, as
-    # above.
+    # marked failed, as a `service_specs=` tool's already did. `/mcp-agent/`
+    # bridges one (`agent/mcp_server.py`), and `test_mcp_bridge.py` reads a
+    # board refusal there as a failed call. The [spec-tools] half moves with it
+    # and does reach the `service_specs=` route: a refusal an affordance issues
+    # ends with the rule's code, a tool that finds nothing answers `None` rather
+    # than a row of empty fields, and a `many=True` service spec is refused when
+    # the toolset is built. The board declares no affordance, every one of its
+    # tools answers with an event or a list of them, and no spec is `many=True`,
+    # so the `[spec-tools]` half changes nothing this suite reads.
     #
     # A later move is an SSE heartbeat and a delegated sub-agent stopped when
     # the client that asked for it disconnects. Neither reaches this suite:
@@ -134,13 +134,11 @@ dependencies = [
     # A later move is the whole of one route: the transport's own bridge and
     # MCP floors rise together so an agent given an MCP server follows tool
     # availability on every model step and is told, by name and reason, what an
-    # operation condition left out. This gallery reaches none of it -- no mount
-    # here passes `mcp_server=`, so the two floors it carries are unobservable
-    # from inside this repo, and the reason to take it is currency. The
-    # `[spec-tools]` half is the same explanation written for the route this
-    # backend does use, and it is unobservable here for a second, narrower
-    # reason: the board declares no affordance, so no operation is ever
-    # unavailable to explain.
+    # operation condition left out. `/mcp-agent/` passes `mcp_server=`, but no
+    # operation on either route declares a condition or an affordance, so
+    # nothing is ever unavailable to explain, and the reason to take it is
+    # currency. The `[spec-tools]` half is the same explanation written for the
+    # `service_specs=` route.
     #
     # The move before it was the protocol's 1.0, and unlike the few before that
     # it reaches every surface here. The four frontends' web component now runs on the 1.0
@@ -176,7 +174,7 @@ dependencies = [
     # quotes the serializer, and the next call gets the page.
     # `tests/test_selection_retry.py` drives exactly that through the scripted
     # model and fails below the floor, so it is held rather than asserted. The
-    # MCP half moves with it for the other route, which no mount here uses.
+    # MCP half moves with it for `/mcp-agent/`, whose specs declare no selection.
     #
     # The move after that reaches everything here, and it does so through a
     # dependency rather than through anything the transport does. Its
@@ -364,7 +362,11 @@ dependencies = [
     # back, a forked thread's included, where 0.112.0's stopped at the fork. A drawing
     # made before a fork can be saved as a widget there. `test_surfaces.py` and
     # `test_widgets.py` hold both.
-    "django-ag-ui[specs,harness,mcp,connectors,a2ui]>=0.113.0",
+    #
+    # Raised to the transport whose `a2ui_catalog=` lets a run no page starts draw: a
+    # routine's firing and a child session. Stopping a running delegation, sharing a saved
+    # widget and deleting a routine arrived with it or one release below, with no setting.
+    "django-ag-ui[specs,harness,mcp,connectors,a2ui]>=0.115.0",
     # Declared because `connectors/` imports each directly; all four arrive under
     # the [connectors] extra above, which is rule 1's case.
     #
@@ -440,12 +442,9 @@ dependencies = [
     # MCP bridge now asks a server on every model step which of its tools a
     # listing would leave out, and names each one with the reason its operation
     # condition gives, instead of listing once when the run starts and
-    # explaining nothing. It reaches this gallery no more than the last two did
-    # -- every agent here takes its operations through `service_specs=`, and no
-    # mount passes `mcp_server=` -- which is worth writing down rather than
-    # leaving implied, because it means this repo demonstrates one of the two
-    # routes a spec can reach an agent by and cannot notice a regression on the
-    # other.
+    # explaining nothing. It reaches this gallery no more than the last two did:
+    # `/mcp-agent/` passes `mcp_server=`, but none of its operations declares a
+    # condition, so nothing is ever left out.
     #
     # Raised once more with the transport, and like the one before last it
     # changes no code: it raises that package's own extras onto the bands the
@@ -473,11 +472,10 @@ dependencies = [
     #
     # Raised again with the transport, which requires it. The change is in the
     # bridge for an MCP server: a refusal it hands the model no longer repeats,
-    # as appended JSON, a detail its own sentence already states. This backend
-    # bridges no server -- its operations reach the agent through
-    # `service_specs=` -- so that half passes over, and the floor is declared so
-    # the two routes' wording cannot part company in an install that mixes
-    # releases.
+    # as appended JSON, a detail its own sentence already states. That bridge is
+    # `/mcp-agent/`'s, while the other mounts' operations reach their agents
+    # without it, and the floor is declared so the two routes' wording cannot
+    # part company in an install that mixes releases.
     #
     # Raised again with the transport, and like the earlier floor-only raises it
     # changes no code here: it floors this package's extras on the pair that
@@ -557,7 +555,10 @@ dependencies = [
     # Python 3.12 and later the line was stored unmarked, so the chat could not hide it.
     # `test_child_sessions.py` holds that, though the floor job's Python 3.11 cannot show it
     # failing. A child session's thread is also titled from its first message.
-    "django-spec-agents>=0.51.0",
+    #
+    # Raised to the runtime the transport requires, which keeps a widget's files and can
+    # move a widget between personal and shared. It adds a migration, so run `migrate`.
+    "django-spec-agents>=0.52.0",
     # The spec kernel, declared because both spec sets are written in it:
     # `board/specs.py` with DRF in its seats, and `agent/mcp_server.py` with the
     # kernel's own validator, presenters and permission checks, over the same
@@ -886,7 +887,10 @@ dependencies = [
     #     row. An event reaches only its owner, and Django's own admin registers users.
     #     The board mount's `query_model` is that function too. The sidebar's own saved
     #     widgets are an opt-in not set here: the board's are the React app's.
-    "django-admin-agent>=0.74.0",
+    #   - A release that re-vendored, so the frontends' ranges moved with it. Deleting,
+    #     printing, retrying and sharing a saved widget, grouped child sessions and a Stop
+    #     on a running sub-agent all come on with no setting.
+    "django-admin-agent>=0.77.0",
     # Declared because `agent/tools.py` and `agent/scripted.py` import it
     # directly: `RunContext` and `ToolReturn` for the server-side tools, and
     # `FunctionModel` plus the message parts for the scripted stand-in. It arrives

@@ -43,6 +43,21 @@ async def test_a_staff_session_also_sees_the_admin_agent() -> None:
 
 
 @pytest.mark.django_db(transaction=True)
+async def test_only_the_board_agent_s_entry_says_where_a_drawing_is_saved() -> None:
+    user = await _demo_user()
+    client = AsyncClient()
+    by_token = await client.get("/agents-home/agents/", headers=AUTH)
+    await sync_to_async(client.force_login)(user)
+    by_session = await client.get("/agents-home/agents/")
+
+    entries = [json.loads(home.content)["agents"] for home in (by_token, by_session)]
+    listed = {a["id"]: a["widgets_url"] for agents in entries for a in agents}
+    assert listed == {"board": "/agent/widgets/", "mcp": None, "admin": None}
+    saved = await client.get(listed["board"], headers=AUTH)
+    assert (saved.status_code, json.loads(saved.content)["widgets"]) == (200, [])
+
+
+@pytest.mark.django_db(transaction=True)
 async def test_the_inbox_carries_each_row_s_agent() -> None:
     await _demo_user()
     await run(user_message("what is on the board?"), thread="t-home")

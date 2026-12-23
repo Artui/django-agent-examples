@@ -167,6 +167,14 @@ jobs:
           grep -rq ci-sentinel-token dist/
           VITE_DEMO_TOKEN= pnpm build
           grep -rq demo-token-not-a-secret dist/
+      # The backend draws from a copy of this app's A2UI catalog where no page posts one.
+      # Behind the app, it lets a run draw what the page then cannot show.
+      - name: The backend's copy of the catalog is current
+        if: matrix.app == 'react'
+        working-directory: react
+        run: |
+          pnpm catalog
+          git diff --exit-code -- ../backend/agent/board_catalog.json
 
   # Style is checked by the hooks alone: these are applications, with no ruff and no
   # ty. `gitleaks` is skipped because its hook reads only what is staged, which here

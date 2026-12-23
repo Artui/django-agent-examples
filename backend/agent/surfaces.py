@@ -44,6 +44,27 @@ def room_hours(content: Any) -> dict[str, Any]:
     )
 
 
+def room_chart(content: Any) -> dict[str, Any]:
+    """The rows of `room_hours` as the component's own Chart, which takes only plain numbers."""
+    surface = room_hours(content)
+    return {
+        "surfaceId": "room-chart",
+        "components": [
+            {"id": "root", "component": "Card", "child": "chart"},
+            {
+                "id": "chart",
+                "component": "Chart",
+                "kind": "bar",
+                "title": "Hours booked per room",
+                "rows": {"@path": "/rows"},
+                "category": "room",
+                "series": [{"label": "Hours", "field": "hours"}],
+            },
+        ],
+        "data": {"rows": surface["data"]["rows"]},
+    }
+
+
 def week_days(content: Any) -> dict[str, Any]:
     """The overview is a sentence, so its counts are read out of it into rows."""
     said = str(content)
@@ -227,6 +248,10 @@ _DRAWINGS: tuple[tuple[str, Drawing], ...] = (
             },
             longest_bookings,
         ),
+    ),
+    (
+        r"^(?=.*\bchart\b)(?=.*\b(?:hours|rooms?)\b)",
+        Drawing("list_events", {"limit": 1000}, room_chart),
     ),
     (r"\bhours\b|\brooms?\b", Drawing("list_events", {"limit": 1000}, room_hours)),
     (r"\bweek\b|\bdays?\b", Drawing("week_overview", {}, week_days)),
