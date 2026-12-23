@@ -71,11 +71,13 @@ ASGI is not optional — the agent endpoint streams.
 
 ## One declaration, two transports
 
-`board/specs.py` builds a `SpecRegistry` and nothing else reads the specs
-directly. The viewset takes its `action_specs` from it, and
-`AGUIServer(service_specs=registry)` projects the same objects into agent tools.
-A fifth operation added there appears on both surfaces at once, which is the
-property the split exists for.
+`board/specs.py` builds a `SpecRegistry` that declares each board operation
+once. The viewset takes its specs from it, and `agent/server.py` wraps the whole
+registry in a `SpecToolset` for `AGUIServer(service_specs=...)`, so the same
+objects back both surfaces. A fifth operation added there becomes an agent tool
+with no other wiring, though it needs its line in `descriptions`. HTTP does not
+pick it up: it also needs its route in `board/views.py`, an entry in
+`action_specs` or a `@service_action` method.
 
 Two consequences worth knowing:
 
@@ -179,8 +181,10 @@ The two routes stream a call the same way, by design. They differ in three
 places, and `tests/test_mcp_bridge.py` holds each over the wire:
 
 - **The labels.** The catalog at `/mcp-agent/tools/` carries the `title` and
-  `description` the server registered, where `/agent/tools/` carries a
-  prettified name and the description declared for the spec.
+  `description` the server registered. For a board operation, `/agent/tools/`
+  carries a prettified name and the docstring of the spec's selector or service,
+  which is for the person reading the tool card. The model on the board mount
+  reads `descriptions` in `board/specs.py` instead.
 - **The gate.** The mount names no tool in `require_approval`. The bridge marks
   `create_event` destructive from the annotations the server lists, and the tool
   guard defers it on that alone.
