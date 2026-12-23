@@ -1,5 +1,3 @@
-"""ASGI entrypoint. The agent endpoint streams, so ASGI is not optional here."""
-
 from __future__ import annotations
 
 import os

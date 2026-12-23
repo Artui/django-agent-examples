@@ -1,21 +1,3 @@
-"""One person, two agent mounts, two conversation lists.
-
-The board's single-page mount and the admin's sidebar mount share one database
-and, in this gallery, one principal: the demo user is staff and holds the
-board's API token. A conversation store keys a thread by owner and thread id,
-so over one unscoped store each mount's history drawer listed the other's
-conversations -- and opening one there continued it under the wrong agent: the
-admin's tools, session principal and CSRF policy running on from a turn the
-board's spec tools produced, or the reverse. Owner scoping cannot catch it,
-because it is the same owner on both mounts.
-
-Each mount wraps its store in `ScopedConversationStore`, which partitions by a
-thread-id prefix. That is opt-in by design, since a transport that scoped by
-itself would orphan every existing single-mount project's history, which is
-why a project composing two mounts has to say so -- and why this gallery, as
-the place the family shows how to compose them, should.
-"""
-
 from __future__ import annotations
 
 import json
@@ -54,8 +36,6 @@ async def test_a_conversation_cannot_be_opened_on_the_other_mount() -> None:
 
     assert (await admin.get("/admin-agent/threads/t-board/")).status_code == 404
     assert (await board.get("/agent/threads/t-admin/", headers=AUTH)).status_code == 404
-    # Each is still reachable where it was held, so the 404s are the partition
-    # and not a thread that was never saved.
     assert (await admin.get("/admin-agent/threads/t-admin/")).status_code == 200
     assert (await board.get("/agent/threads/t-board/", headers=AUTH)).status_code == 200
 

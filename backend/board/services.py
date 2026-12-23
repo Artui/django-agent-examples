@@ -1,10 +1,3 @@
-"""Write side: plain callables plus the state rules that guard them.
-
-Nothing here imports from `rest_framework`. The exceptions are the kernel's
-(`django_service_specs`), which every transport already maps: to a
-response over HTTP, to a tool error the model can read under the agent.
-"""
-
 from __future__ import annotations
 
 from typing import Any
@@ -40,11 +33,7 @@ class UnknownEvent(ServiceNotFound):
 
 
 def owned_event(user: Any, event_id: int) -> Event:
-    """Resolve an event id against its owner, never against the id alone.
-
-    The caller supplies the id on both transports, so this is the one lookup
-    that decides whose row an operation touches.
-    """
+    """The user's event with this id; somebody else's raises as if it did not exist."""
     try:
         return Event.objects.get(pk=event_id, owner=user)
     except Event.DoesNotExist:
@@ -52,23 +41,11 @@ def owned_event(user: Any, event_id: int) -> Event:
 
 
 def slot_is_free(*, user: Any, data: MoveEventInput | CreateEventInput) -> None:
-    """A precondition: raise to abort, and note that returning False would not.
-
-    This is a state rule — it needs the database, not the payload — so it lives
-    on the spec and travels to both transports rather than sitting in a view.
-
-    One rule over *both* writes, because the rule belongs to the board rather than
-    to an operation. It guarded only `move_event` until a CSV import created three
-    events at once against a week nobody could see all of, and put two cards in one
-    cell: the grid draws one, and the other is simply gone. A rule enforced on one
-    write and not the other is not the board's rule.
-    """
+    """A precondition of both writes: it aborts by raising, and returning False would not."""
     if data.day is None or data.start_hour is None:
         return
     clash = Event.objects.filter(owner=user, day=data.day, start_hour=data.start_hour)
     if isinstance(data, MoveEventInput):
-        # A move has to ignore the slot the event is already in. A create has no
-        # self to exclude, which is the whole difference between the two cases.
         clash = clash.exclude(pk=data.event_id)
     held = clash.first()
     if held is not None:
@@ -84,8 +61,6 @@ def move_event(*, user: Any, data: MoveEventInput) -> Event:
     event.start_hour = data.start_hour
     written = ["day", "start_hour", "updated_at"]
     if data.day is None:
-        # Coming back out of the grid means joining the backlog list, and the
-        # end of it is the only place that needs no further decision.
         event.position = _next_backlog_position(user)
         written.append("position")
     event.save(update_fields=written)
@@ -96,10 +71,6 @@ def reorder_event(*, user: Any, data: ReorderEventInput) -> Event:
     """Renumber the backlog so `event_id` sits directly before `before_event_id`."""
     event = owned_event(user, data.event_id)
     if event.day is not None:
-        # Deliberately the generic member, and the contrast is the point: a
-        # scheduled event is not *colliding* with anything, and re-reading the
-        # board will not make this call work. "Understood, and still not allowed"
-        # is a 422. Not every rule is a conflict.
         raise ServiceError("Only backlog events can be reordered.")
     backlog = [
         candidate

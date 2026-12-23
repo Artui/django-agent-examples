@@ -1,14 +1,3 @@
-"""Driving the agent endpoint the way the web component drives it.
-
-Shared by the tests that assert on the protocol rather than on the database. Both
-halves of a deferred call are a wire contract — `RUN_FINISHED` carrying an
-interrupt going out, a `resume` array coming back — so these read events off the
-SSE stream and build requests as literal JSON. A round-trip through the component
-would prove the two agree, not that either is right.
-
-Nothing here is application code; it is the client, written out.
-"""
-
 from __future__ import annotations
 
 import json
@@ -53,11 +42,7 @@ async def run(
     forwarded: dict[str, Any] | None = None,
     run_id: str | None = None,
 ) -> list[dict[str, Any]]:
-    """POST one `RunAgentInput` and collect the events it streams back.
-
-    `path` is the mount, the board's by default; `auth` is the header, the demo
-    user's by default.
-    """
+    """POST one `RunAgentInput` to the mount at `path` and collect the events it streams back."""
     payload: dict[str, Any] = {
         "threadId": thread,
         "runId": run_id or f"run-{uuid.uuid4().hex[:8]}",
@@ -85,11 +70,7 @@ async def run(
 
 
 async def upload(content: bytes, *, name: str, mime: str) -> dict[str, Any]:
-    """Upload one file and return the ref the server issued.
-
-    Out of band, before any run: the bytes go to `attachments/` over multipart and
-    what comes back is four short fields. That ref is what a message carries.
-    """
+    """Upload one file, before any run, and return the ref that a message then carries."""
     response = await AsyncClient().post(
         "/agent/attachments/",
         data={"file": SimpleUploadedFile(name, content, content_type=mime)},
@@ -103,17 +84,7 @@ async def upload(content: bytes, *, name: str, mime: str) -> dict[str, Any]:
 def user_message(
     content: str, attachments: list[dict[str, Any]] | None = None
 ) -> dict[str, Any]:
-    """A user turn, with the attachment refs the composer rides on it.
-
-    The refs go in `metadata`, because that is where the composer puts them:
-    the frontends' AG-UI client deletes any field its schema does not declare
-    from a request before sending it, and `metadata` is declared. A top-level
-    `attachments` key would still be read by the server, which keeps it for
-    conversations stored by an older component -- so a helper writing it there
-    would pass every test while describing a request no frontend here sends.
-    The adapter ignores the refs; the server reads them only to build the
-    manifest.
-    """
+    """A user turn; refs go in `metadata`, since the AG-UI client deletes undeclared fields."""
     message: dict[str, Any] = {
         "id": f"msg-{uuid.uuid4().hex[:8]}",
         "role": "user",
@@ -145,11 +116,7 @@ def tool_calls(events: list[dict[str, Any]]) -> list[str]:
 
 
 def interrupts(events: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """The interrupts a run finished on, read out of `RUN_FINISHED.outcome`.
-
-    They travel inside the outcome rather than beside it, so a producer that
-    knows nothing about interrupts simply omits the field.
-    """
+    """The interrupts a run finished on, which travel inside `RUN_FINISHED.outcome`."""
     for event in events:
         if event.get("type") == "RUN_FINISHED":
             outcome = event.get("outcome") or {}
@@ -159,20 +126,7 @@ def interrupts(events: list[dict[str, Any]]) -> list[dict[str, Any]]:
 
 
 def transcript(events: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """The run rebuilt as messages, which is what the next request has to resend.
-
-    The client is the one holding the conversation, so a resumed or continued run
-    carries everything that happened: the assistant turns, their tool calls, and
-    the results of the calls that ran. `parentMessageId` on each `TOOL_CALL_START`
-    says which assistant turn a call belonged to, so three calls the model made
-    together stay one message rather than becoming three.
-
-    This is also what makes an interrupt answerable. The `resume` array answers
-    one; it does not describe it. The deferred call itself is here, in an
-    assistant message with no tool result beside it, because nothing ran — send
-    the answer without the call and the run has no pending request to attach it
-    to.
-    """
+    """The run as messages to resend; a deferred call has no result, and `resume` needs it there."""
     messages: list[dict[str, Any]] = []
     by_parent: dict[str, dict[str, Any]] = {}
     for event in events:
@@ -223,23 +177,7 @@ def _append_arguments(messages: list[dict[str, Any]], call_id: str, delta: str) 
 def answered(
     history: list[dict[str, Any]], events: list[dict[str, Any]], result: Any
 ) -> list[dict[str, Any]]:
-    """`history` plus the run that just happened plus the frontend tool's result.
-
-    A **frontend** tool ends the run rather than suspending it: the server has no
-    way to execute something that lives in a browser, so it streams the call and
-    stops. The client runs it, appends the result as a tool message, and posts the
-    whole conversation again. Nothing is deferred and no interrupt is involved —
-    the contrast with `resume` is worth keeping straight, because both look like
-    "the run paused and came back" from the outside.
-
-    Takes the previous messages and returns the whole conversation, so a multi-round
-    turn accumulates rather than being reassembled: the client is the only thing
-    holding the conversation, and forgetting the user's own turn is the easiest way
-    to prove it (the run starts over against an empty prompt).
-
-    `result` is whatever the browser would report: a page map, a string, a
-    declined-action sentence.
-    """
+    """`history`, the run that just happened, and the browser's result for its frontend tool."""
     pending = calls(events)
     assert pending, "no frontend tool was called, so there is nothing to answer"
     last = pending[-1]
@@ -266,12 +204,7 @@ def deny(events: list[dict[str, Any]]) -> list[dict[str, Any]]:
 def decide(
     events: list[dict[str, Any]], approved: Callable[[Call], bool]
 ) -> list[dict[str, Any]]:
-    """Answer each interrupt separately, by what the call it gates would do.
-
-    The array is per interrupt, so a round that deferred three calls can have two
-    approved and one refused — the shape a person clicking through three cards
-    produces.
-    """
+    """Answer each interrupt on its own, by the call it gates."""
     by_id = {call.id: call for call in calls(events)}
     return [
         _resolved(interrupt)

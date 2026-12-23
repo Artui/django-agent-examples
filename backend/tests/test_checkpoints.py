@@ -1,20 +1,3 @@
-"""Resume and fork: continuing a run from a snapshot the server kept.
-
-A conversation store records what was said. A **step** store records how a run got
-there — an append-only event log, a snapshot at every provider-valid boundary, and
-a ledger of which tool calls started and which finished. Configuring one mounts
-three owner-scoped endpoints, and those three are the whole client contract:
-
-- `GET runs/` — which runs have a snapshot worth continuing
-- `POST resume/<id>/` — a new run seeded from that snapshot
-- `POST fork/<id>/` — the same, for a run the chat puts in a conversation of its own
-
-The part that catches people is what a resumed request carries: **only the new
-turn**. The prior history comes from the snapshot, so re-sending it duplicates it,
-and the `run_id` must be fresh because the tool-effect ledger is keyed on
-`(run_id, tool_call_id)`. Both are asserted below rather than described.
-"""
-
 from __future__ import annotations
 
 import json
@@ -46,12 +29,7 @@ async def test_a_finished_run_is_listed_as_continuable() -> None:
 
 @pytest.mark.django_db(transaction=True)
 async def test_resuming_carries_the_history_the_request_did_not_send() -> None:
-    """One message in, a whole conversation out — which is what the snapshot is for.
-
-    The resumed request carries the new turn alone. What proves the prior turns
-    arrived is the thread the run *stores*: it holds the earlier exchange as well,
-    and nothing in this request supplied it.
-    """
+    """The request carries the new turn alone; the stored thread holds the earlier one too."""
     await _seed()
     first = await run(user_message("what is on the board?"), thread="t-resume")
     assert "scheduled" in text(first)
@@ -85,12 +63,7 @@ async def test_a_resumed_run_records_its_parent_and_leaves_it_alone() -> None:
 
 @pytest.mark.django_db(transaction=True)
 async def test_forking_the_same_run_twice_gives_two_independent_branches() -> None:
-    """The verb is the only difference, and branching is what it is for.
-
-    Two forks of one snapshot, each in its own thread, each holding the shared
-    first turn plus its own second one. The source is still continuable after
-    both, because nothing consumed it.
-    """
+    """Each fork holds the shared first turn and its own second; the source stays continuable."""
     await _seed()
     await run(user_message("what is on the board?"), thread="t-trunk")
     source = (await _runs())[0]["run_id"]
@@ -116,11 +89,7 @@ async def test_forking_the_same_run_twice_gives_two_independent_branches() -> No
 
 @pytest.mark.django_db(transaction=True)
 async def test_another_users_run_is_absent_rather_than_forbidden() -> None:
-    """The run id is not a secret; the owner is the boundary.
-
-    A `403` would confirm the id exists. The index simply does not list it, and
-    resuming it answers `404` — the same answer an id that never existed gets.
-    """
+    """A `403` would confirm that the id exists."""
     await _seed()
     await run(user_message("what is on the board?"), thread="t-mine")
     mine = (await _runs())[0]["run_id"]

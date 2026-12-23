@@ -1,11 +1,3 @@
-"""One registry, mounted unchanged on every transport the spec line ships.
-
-`board/portable_specs.py` declares a write and a list once. Each transport below
-serves them as they are and each test reads what that transport presents: the
-tool result, the command's JSON lines, the run's output, the response body, the
-page. Below those, one variant per transport for a spec shape it serves too.
-"""
-
 from __future__ import annotations
 
 import functools

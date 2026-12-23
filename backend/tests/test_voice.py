@@ -1,15 +1,3 @@
-"""Voice input: audio in, text out, and nothing kept.
-
-The last of the gallery's offline stand-ins. A `TranscriptionBackend` is one async
-method — no store, no artefact, nothing to open or delete — so replacing it with a
-real provider is one argument on the mount and nothing else. Which is why the
-scripted one is worth having: the seam is provable without a key.
-
-The endpoint is a plain multipart POST answering `{"text": ...}`, and the mic in
-the composer exists only because a host pointed at it. Both are asserted here; what
-a browser adds is the recorder, and the component owns that.
-"""
-
 from __future__ import annotations
 
 import json
@@ -28,11 +16,7 @@ AUTH = {"authorization": "Token demo-token-not-a-secret"}
 
 @pytest.mark.django_db(transaction=True)
 async def test_a_clip_comes_back_as_something_the_board_understands() -> None:
-    """The transcript is a phrase the scripted model answers, not filler.
-
-    A stand-in that returned "lorem ipsum" would prove the endpoint and dead-end
-    the demo. Every phrase it can return drives the board.
-    """
+    """A stand-in that answered with filler would prove the endpoint and dead-end the demo."""
     await _seed()
 
     text = await _transcribe(b"x" * 12)
@@ -42,13 +26,7 @@ async def test_a_clip_comes_back_as_something_the_board_understands() -> None:
 
 @pytest.mark.django_db(transaction=True)
 async def test_the_same_clip_always_transcribes_the_same_way() -> None:
-    """A function of the audio, not of a counter — which is what keeps it testable.
-
-    A rotating index would read more naturally to someone clicking the mic twice,
-    and would make every test here depend on the order the suite happened to run
-    in. The clip's own size chooses the phrase instead, so this is reproducible
-    and holds no state between requests.
-    """
+    """The clip's size picks the phrase; a counter would make the tests depend on their order."""
     await _seed()
     clip = b"a" * 3
 
@@ -58,12 +36,7 @@ async def test_the_same_clip_always_transcribes_the_same_way() -> None:
 
 @pytest.mark.django_db(transaction=True)
 async def test_an_empty_clip_still_answers() -> None:
-    """A recorder that captured nothing is a real case, and it is not an error.
-
-    The browser can hand over a zero-byte blob when a click is quicker than the
-    microphone; answering with the first phrase keeps the composer moving rather
-    than surfacing a failure the user cannot act on.
-    """
+    """A click quicker than the microphone hands over a zero-byte clip."""
     await _seed()
 
     assert await _transcribe(b"") == PHRASES[0]
@@ -83,12 +56,7 @@ async def test_voice_is_refused_without_a_token() -> None:
 
 
 async def test_the_backend_is_a_transcription_backend() -> None:
-    """Structural, because the protocol is what the mount type-checks against.
-
-    `TranscriptionBackend` is a runtime-checkable Protocol, so this catches a
-    signature drifting out of shape — a renamed keyword, a sync `def` — which the
-    HTTP tests above would report as a 500 rather than as what it is.
-    """
+    """Checked at runtime by method name, so a renamed method shows here and not as a 500."""
     from django_ag_ui import TranscriptionBackend
 
     assert isinstance(ScriptedTranscriptionBackend(), TranscriptionBackend)

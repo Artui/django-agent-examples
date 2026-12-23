@@ -1,10 +1,3 @@
-"""Settings for the gallery's shared demo backend.
-
-Deliberately small: SQLite, no admin, no template engine beyond the default,
-one app for the board and one module for the agent. Everything in here that a
-real deployment would do differently is called out where it happens.
-"""
-
 from __future__ import annotations
 
 import os

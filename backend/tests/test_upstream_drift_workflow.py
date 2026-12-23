@@ -1,27 +1,3 @@
-"""Every job in upstream-drift.yml that opens an issue also closes it.
-
-The workflow runs only on its schedule, never on a pull request, so a job that
-opens an issue and has no way to close it merges green and is found months
-later as an issue nobody can tell is current. Both of this repository's jobs
-shipped that way. Each now has one step that opens or updates its issue and one
-that closes it, chosen by one outcome of the job:
-
-- `backend-resolve-latest` files on failure and closes on a pass.
-- `typescript-next-major` writes a `state` of `blocked`, `adoptable` or
-  `adopted`. The first two open or update its issue; only `adopted` closes it.
-
-These tests sit beside the backend's because the gallery has no other place for
-tests about its own CI, and the backend suite is the one `tests.yml` runs on
-every pull request.
-
-The workflow is read as text rather than parsed: the checks are about which
-strings a job's block contains, and no YAML parser is declared here. The two
-exceptions are the readiness job's report script and the probe's snippet that
-reads the registry's answer, which are executed, because which state the job
-writes is decided by what they compute and a string match cannot say what a
-condition evaluates to.
-"""
-
 from __future__ import annotations
 
 import json
@@ -121,9 +97,7 @@ def test_each_close_comments_with_the_run_and_the_report_then_closes(job: str) -
     comment = closing.index("issues.createComment(")
     assert "issue_number: match.number, body," in closing[comment:]
     assert comment < closing.index(_CLOSES)
-    # Nothing is opened just to be closed: a quiet week with no open issue
-    # stays quiet, and the comment is added once because a closed issue is not
-    # found again by the open-issue lookup.
+    # A quiet week with no open issue stays quiet: nothing is opened just to be closed.
     assert _OPENS not in closing
     assert closing.index("if (!match)") < comment
     assert 'state: "open", labels: "upstream-drift"' in closing
@@ -131,21 +105,18 @@ def test_each_close_comments_with_the_run_and_the_report_then_closes(job: str) -
 
 @pytest.mark.parametrize("job", sorted(_WHEN))
 def test_each_job_names_its_issue_once(job: str) -> None:
-    # Both steps find the issue by exact title. Named once at job level, the
-    # step that closes it cannot drift from the step that opened it.
+    """Both steps find the issue by its title, and a step's own env would shadow the job's."""
     block = _jobs()[job]
     assert len(re.findall(r"^    env:\n      ISSUE_TITLE: ", block, re.MULTILINE)) == 1
     assert 'const title = "' not in block, "the title is restated in a script"
     assert 'issue.title === "' not in block, "the title is restated in a script"
-    # A step-level env would shadow the job's title for that step alone.
     assert not re.search(r"^ {8,}ISSUE_TITLE:", block, re.MULTILINE)
     for marker in (_OPENS, _CLOSES):
         assert "process.env.ISSUE_TITLE" in _the_step(job, marker), marker
 
 
 def test_no_two_jobs_share_an_issue() -> None:
-    # Both issues carry the same label, so the title is all that tells them
-    # apart; a shared one would have each job close the other's issue.
+    """The label is shared, so with one title each job would close the other's issue."""
     titles = []
     for job in _WHEN:
         match = re.search(r"^      ISSUE_TITLE: (.+)$", _jobs()[job], re.MULTILINE)
@@ -155,10 +126,7 @@ def test_no_two_jobs_share_an_issue() -> None:
 
 
 def test_the_probe_writes_the_fields_the_report_reads() -> None:
-    # The fifth field is what tells an app that has adopted the next major from
-    # one that merely builds under it. A probe and a report disagreeing on the
-    # count would make every line unreadable, which keeps the issue open
-    # forever without failing anything.
+    """A probe and a report that disagree would keep the issue open and fail nothing."""
     probe = _the_step(_READINESS, "id: probe")
     assert 'npm view "typescript@$before" version --json' in probe
     assert 'echo "$app|$before|$resolved|$verdict|$majors" >> "$GITHUB_OUTPUT"' in probe
@@ -166,16 +134,8 @@ def test_the_probe_writes_the_fields_the_report_reads() -> None:
 
 
 def _run_majors(admitted: str) -> subprocess.CompletedProcess[str]:
-    """Run the probe's majors snippet on `admitted`, which is what `npm view` printed.
-
-    The snippet sits in the shell's double quotes, so what node receives is the
-    text in the workflow only while it has nothing those quotes interpret.
-    """
     step = _the_step(_READINESS, "id: probe")
-    # Anchored at both ends of its lines on purpose. Under the runner's default
-    # `bash -e`, a bare assignment from a command substitution fails the step
-    # when node exits non-zero; an `|| true` or a pipe after the closing quote
-    # would swallow that exit, and stops this from matching at all.
+    # Anchored at both ends: an `|| true` or a pipe after the quote would swallow node's exit.
     match = re.search(
         r'^ *majors="\$\(ADMITTED="\$admitted" node -p "\n(.*?)\n *"\)"$',
         step,
@@ -194,11 +154,8 @@ def _run_majors(admitted: str) -> subprocess.CompletedProcess[str]:
     )
 
 
-# What `npm view "typescript@<range>" version --json` prints, as npm 11 prints
-# it: one version as a bare string, several as a list, and a failure as an
-# `error` object on stdout. `json.dumps` with an indent of two writes the same
-# bytes npm does. The shell's `$(...)` strips the trailing newline.
 def _npm_error(code: str, summary: str, detail: str) -> str:
+    """The `error` object npm 11 prints on stdout, byte for byte."""
     return json.dumps({"error": {"code": code, "summary": summary, "detail": detail}}, indent=2)
 
 
@@ -238,9 +195,7 @@ _NEEDS_NODE = pytest.mark.skipif(
     ],
 )
 def test_the_probe_reads_the_majors_a_range_admits(admitted: str, majors: str) -> None:
-    # `declares` in the report looks the probed major up in this list, so a
-    # snippet reading the wrong part of a version, or the JSON as raw text,
-    # answers no for every app and the issue never closes.
+    """A wrong major here would answer no for every app, and the issue would never close."""
     completed = _run_majors(admitted)
     assert completed.returncode == 0, completed.stderr
     assert completed.stdout == f"{majors}\n"
@@ -251,17 +206,12 @@ def test_the_probe_reads_the_majors_a_range_admits(admitted: str, majors: str) -
     ("admitted", "said"),
     [
         pytest.param(_NPM_UNREACHABLE, "ECONNREFUSED", id="registry-unreachable"),
-        # npm dying before it prints anything leaves the `|| true` an empty
-        # string, and one dying mid-way leaves text that is not JSON.
         pytest.param("", "printed no JSON", id="nothing-printed"),
         pytest.param("npm ERR! cb() never called", "printed no JSON", id="not-json"),
     ],
 )
 def test_a_registry_that_does_not_answer_fails_the_probe(admitted: str, said: str) -> None:
-    # Read as no majors, an unreachable registry would say every app that
-    # builds had still to bump: `adopted` would read as `adoptable` and open
-    # the issue again, and an open issue would get a comment for a change
-    # nobody made. Failing here skips the report, and with it both issue steps.
+    """Read as no majors, it would report every app as still to bump and open the issue again."""
     completed = _run_majors(admitted)
     assert completed.returncode != 0
     assert completed.stdout == ""
@@ -269,12 +219,7 @@ def test_a_registry_that_does_not_answer_fails_the_probe(admitted: str, said: st
 
 
 def _run_report(results: str, tmp_path: Path) -> tuple[str, str]:
-    """Run the readiness job's report script on `results`; return report and outputs.
-
-    `results` has the shape the probe step writes: one
-    `app|declared|probed|verdict|majors` line per app, the verdict being `ok` or
-    `blocked` and `majors` the majors the declared range admits.
-    """
+    """The report and outputs for `results`: an `app|declared|probed|verdict|majors` line each."""
     step = _the_step(_READINESS, "id: report")
     match = re.search(r"<<'PY'[^\n]*\n(.*?)\n *PY\n", step, re.DOTALL)
     assert match is not None
@@ -372,25 +317,17 @@ _ADOPTED_HEADLINE = "**Every app declares the next major and builds under it.**"
 def test_the_report_states_how_far_adoption_has_got(
     results: str, state: str, to_bump: list[str], tmp_path: Path
 ) -> None:
+    """The headline states the state, so the comment and the step's condition cannot disagree."""
     report, outputs = _run_report(results, tmp_path)
     assert outputs == f"state={state}\n"
-    # The prose says what the state is, so the comment a step posts and the
-    # condition that chose the step cannot disagree.
     assert (_ADOPTABLE_HEADLINE in report) is (state == "adoptable")
     assert (_ADOPTED_HEADLINE in report) is (state == "adopted")
-    # The apps still to bump are named with the Dependabot entry to delete, and
-    # an app that has adopted is not.
     for app in ("react", "vue", "svelte", "angular"):
         assert (f'the entry under `directory: "/{app}"`' in report) is (app in to_bump), app
 
 
 def test_an_app_bumping_moves_the_fingerprint(tmp_path: Path) -> None:
-    # Both are `adoptable` and every verdict is `ok` in both, so a fingerprint
-    # of the verdicts alone would call them the same report. The open step runs
-    # on each, rewrites the body silently and comments only when the
-    # fingerprint moves, so two apps bumping would be announced to nobody
-    # watching the issue. `adoptable` to `adopted` needs no such help: the
-    # close step runs then instead, and it comments whatever the fingerprint.
+    """The step comments only when it moves, and every verdict is `ok` in both reports."""
     three, _ = _run_report(_THREE_TO_BUMP, tmp_path)
     one, _ = _run_report(_ONE_TO_BUMP, tmp_path)
     assert _fingerprint(three) != _fingerprint(one)

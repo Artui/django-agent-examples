@@ -1,16 +1,3 @@
-"""The server-side approval loop, driven the way the web component drives it.
-
-The apps already show a client-side confirmation: `confirmPredicate` asks before
-the element dispatches a page action, and a refusal never leaves the browser.
-This is the other mechanism, and it is the one that matters for a write. A gated
-service tool is *deferred* instead of executed: the run finishes carrying an
-interrupt, the client answers it in the next `RunAgentInput`, and only then does
-the tool run.
-
-Everything here is asserted off the wire — see `tests/wire.py`, which is the
-client written out.
-"""
-
 from __future__ import annotations
 
 import json
@@ -37,11 +24,7 @@ from tests.wire import (
 
 @pytest.mark.django_db(transaction=True)
 async def test_a_gated_write_defers_instead_of_running() -> None:
-    """The run finishes on an interrupt, and the row is not there yet.
-
-    A booking on the week, because the reviewer clears one that only adds a card
-    to the backlog: see the two reviewer tests below.
-    """
+    """On the week, because the reviewer clears a booking that only joins the backlog."""
     await _seed()
 
     events = await run(user_message("book a design sync on 2026-08-14 at 14:00"))
@@ -130,12 +113,7 @@ async def test_a_weekday_booking_lands_on_that_weekday() -> None:
 
 @pytest.mark.django_db(transaction=True)
 async def test_the_reviewer_clears_a_backlog_booking_without_asking() -> None:
-    """A second model answered the card, and the result says which one did.
-
-    The guard deferred the call as it always does; the reviewer was asked whether
-    the booking takes a slot on the week, said no, and the call ran in the same
-    run. The mark on the result is what the tool card draws.
-    """
+    """The call runs in the same run, and its result is marked as the reviewer's answer."""
     await _seed()
 
     events = await run(user_message("add a design sync to the backlog"))
@@ -171,21 +149,7 @@ async def _seed() -> None:
 
 @pytest.mark.django_db(transaction=True)
 async def test_a_booking_the_board_refuses_is_not_reported_as_added() -> None:
-    """A refused write must not be answered as a successful one.
-
-    The board refuses a taken slot with a ``ServiceConflict``, which reaches the
-    model as an ordinary successful tool return carrying ``{"error": ...}`` --
-    ``outcome`` is ``"success"`` and nothing structural says otherwise. So the
-    only signal is the shape of the content, and an answer that reads the fields
-    it expected finds none of them: the title falls back to "it", the day is
-    absent, and the reply used to be "Added it to the backlog." for a write that
-    created nothing.
-
-    ``_import_verdict`` has always read this correctly for a batch, and says in
-    its own docstring that reporting only the created rows "would call a refused
-    import a success, which is the failure mode worth writing out". This is that
-    failure mode, on the single-booking path.
-    """
+    """The fields of an added event are all absent here, and each of them has a fallback."""
     await _seed()
     taken = user_message("book a design sync on 2026-08-10 at 9:00")
 
@@ -203,22 +167,6 @@ async def test_a_booking_the_board_refuses_is_not_reported_as_added() -> None:
 
 @pytest.mark.django_db(transaction=True)
 async def test_a_board_refusal_reaches_the_browser_marked_failed() -> None:
-    """The whole chain, asserted where it composes.
-
-    Five packages have to agree for a refused tool call to render as one: the
-    spec raises a ``ServiceConflict``; ``django-spec-agents``' spec toolset turns
-    that into a ``ToolFailed`` rather than a successful return carrying
-    ``{"error": ...}``; pydantic-ai marks the tool return ``outcome="failed"``;
-    ``django-ag-ui`` forwards that into ``TOOL_CALL_RESULT``'s ``metadata``; and
-    the web component reads it there to settle the card as an error instead of
-    a success.
-
-    Only the last of those is invisible from here, so this asserts the four that
-    are not -- on the bytes a browser receives rather than on any object in
-    process. Before this batch of releases the same refusal reached the browser
-    as a ``TOOL_CALL_RESULT`` indistinguishable from a success, which is what
-    made a refused booking render as a green card.
-    """
     await _seed()
     taken = user_message("book a design sync on 2026-08-10 at 9:00")
 
@@ -230,30 +178,17 @@ async def test_a_board_refusal_reaches_the_browser_marked_failed() -> None:
 
     results = [event for event in settled if event.get("type") == "TOOL_CALL_RESULT"]
     assert results, "the refused booking produced no tool result at all"
-    # Read from `metadata`, which is the only place the component looks: its
-    # AG-UI client deletes an undeclared top-level field before the card sees
-    # it. The transport still writes one there for older components, so an
-    # assertion on it would stay green with the field the browser reads gone.
+    # Not the top-level field: the component's AG-UI client deletes it before the card reads it.
     outcome = (results[-1].get("metadata") or {}).get("outcome")
     assert outcome == "failed", (
         f"a board refusal must reach the browser marked failed, got: {results[-1]!r}"
     )
-    # And the reason travels with it, so the card has something to show.
     assert "already held by" in str(results[-1].get("content"))
 
 
 @pytest.mark.django_db(transaction=True)
 async def test_a_board_refusal_is_stored_marked_failed() -> None:
-    """The copy a reload replays says what the stream said.
-
-    Every frontend here is given the thread index, so a reload rebuilds the
-    conversation from the server's stored copy rather than the tab's, and each
-    card is settled a second time from whatever that copy kept. The stream can
-    be right while the store is wrong: the stored thread is pydantic-ai's own
-    dump, which kept a tool call's outcome nowhere the component reads it, so a
-    booking shown as refused came back from a reload as a green card. Read
-    through the thread endpoint the component fetches, on the field it reads.
-    """
+    """A reload draws the card from the stored copy, which can be wrong when the stream is right."""
     await _seed()
     taken = user_message("book a design sync on 2026-08-10 at 9:00")
 

@@ -1,10 +1,3 @@
-"""Server-side tools, alongside the spec tools.
-
-The board's own operations reach the agent as spec tools (see `board/specs.py`),
-so what belongs here is anything that is not a board operation: a summary the ORM
-can answer directly, and the two halves of AG-UI shared state.
-"""
-
 from __future__ import annotations
 
 from collections import Counter
@@ -63,8 +56,6 @@ def write_week_note(ctx: RunContext[AgentDeps], body: str) -> ToolReturn:
     """Replace the shared week note with `body`."""
     ctx.deps.state = {**(ctx.deps.state or {}), "note": body}
     return ToolReturn(
-        # What the model sees, and what the client sees, are different things:
-        # `return_value` goes into the transcript, `metadata` onto the wire.
         return_value="Week note updated.",
         metadata=[StateSnapshotEvent(type=EventType.STATE_SNAPSHOT, snapshot=ctx.deps.state)],
     )

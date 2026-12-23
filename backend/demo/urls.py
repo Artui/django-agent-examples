@@ -1,5 +1,3 @@
-"""Eight mounts and the MCP Apps proxy page: the agents, their directory, two answers mounts."""
-
 from __future__ import annotations
 
 from django.conf import settings

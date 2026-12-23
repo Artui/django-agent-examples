@@ -1,16 +1,3 @@
-"""A delegated question, read off the wire on both mounts that delegate.
-
-The planner sub-agent answers inside one `delegate_task` call. Everything the
-browser draws about that hand-off arrives on events the transport emits around
-it, so these assert on those events' own fields rather than on the reply text:
-a reply saying "the planner says" would read the same if the delegation had
-been drawn as nothing at all.
-
-The join is the thing to check. `SUBAGENT_STARTED.parentToolCallId` must be the
-`toolCallId` of the `delegate_task` call already on screen, or the component
-opens a second row instead of filling in the card it drew.
-"""
-
 from __future__ import annotations
 
 import datetime
@@ -94,29 +81,25 @@ def _delegation(events: list[dict[str, Any]]) -> dict[str, Any]:
 
 
 def _assert_delegated_to_the_planner(events: list[dict[str, Any]]) -> None:
+    """Opened once, on the card drawn for the call, with its steps inside, closed before the run."""
     seen = _delegation(events)
     call = seen["call"]
     assert call.arguments["agent_name"] == "planner"
 
-    # Opened once, on the card already drawn for the call.
     assert len(seen["started"]) == 1
     started = seen["started"][0]
     assert started["parentToolCallId"] == call.id
     assert started["name"] == "planner"
 
-    # Closed once, as a success, naming the same child run.
     assert seen["failed"] == []
     assert len(seen["finished"]) == 1
     assert seen["finished"][0]["subagentRunId"] == started["subagentRunId"]
 
-    # The child's one tool call, reported as it was made and as it landed.
     phases = [(step["value"]["phase"], step["value"]["tool"]["name"]) for step in seen["steps"]]
     assert phases == [("tool_call", "free_hours"), ("tool_result", "free_hours")]
     assert {step["value"]["delegationId"] for step in seen["steps"]} == {call.id}
     assert seen["steps"][-1]["value"]["tool"]["ok"] is True
 
-    # Ordered as a client verifies them: the steps inside the lifetime, and the
-    # lifetime closed before the run is.
     order = seen["order"]
     opened = order.index("SUBAGENT_STARTED")
     closed = order.index("SUBAGENT_FINISHED")
@@ -127,13 +110,12 @@ def _assert_delegated_to_the_planner(events: list[dict[str, Any]]) -> None:
 
 @pytest.mark.django_db(transaction=True)
 async def test_the_board_agent_delegates_to_the_planner() -> None:
+    """The two held hours are absent from the answer, and the hour between them is not."""
     await _owner()
 
     events = await run(user_message("ask the planner when Friday is free"))
 
     _assert_delegated_to_the_planner(events)
-    # The child's answer reached the parent and was read off the board: the two
-    # held hours are absent, the hour between them is not.
     said = text(events)
     assert "The planner says:" in said
     assert "10:00" in said
@@ -142,6 +124,7 @@ async def test_the_board_agent_delegates_to_the_planner() -> None:
 
 @pytest.mark.django_db(transaction=True)
 async def test_the_admin_agent_delegates_to_the_planner() -> None:
+    """One admin frontend tool is enough to route the script to the admin's branch."""
     user = await _owner(is_staff=True, is_superuser=True)
     client = AsyncClient()
     await sync_to_async(client.force_login)(user)
@@ -149,8 +132,6 @@ async def test_the_admin_agent_delegates_to_the_planner() -> None:
         "threadId": "thread-admin",
         "runId": f"run-{uuid.uuid4().hex[:8]}",
         "messages": [user_message("ask the planner when Friday is free")],
-        # One admin frontend tool is enough to route the script to the admin's
-        # branch, which is how the sidebar's runs are told apart.
         "tools": [
             {
                 "name": "open_changelist",
@@ -177,12 +158,7 @@ async def test_the_admin_agent_delegates_to_the_planner() -> None:
 
 @pytest.mark.django_db(transaction=True)
 async def test_an_unwrapped_delegation_still_answers_only_unseen(settings: Any) -> None:
-    """Without the observer the hand-off works and the browser hears nothing of it.
-
-    The child then runs unstreamed, so this is also what holds the scripted
-    planner to keeping its non-streamed half: without it the planner crashes
-    and the answer never comes back.
-    """
+    """The child then runs unstreamed, which the scripted planner's other half answers."""
     settings.ROOT_URLCONF = __name__
     await _owner()
 
@@ -191,13 +167,10 @@ async def test_an_unwrapped_delegation_still_answers_only_unseen(settings: Any) 
     order = [event["type"] for event in events]
     assert "RUN_ERROR" not in order, order
     assert order[-1] == "RUN_FINISHED", order
-    # One hand-off, made the same way as on the wrapped mount.
     seen = _delegation(events)
     assert seen["call"].arguments["agent_name"] == "planner"
-    # And nothing around it: no lifetime and no steps for the browser to draw.
     assert seen["started"] == [] and seen["finished"] == [] and seen["failed"] == []
     assert seen["steps"] == []
-    # The planner still read the board and its answer still reached the parent.
     said = text(events)
     assert "The planner says:" in said
     assert "10:00" in said

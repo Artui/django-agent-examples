@@ -1,8 +1,3 @@
-"""Create the demo user, its API token, and a week's worth of events.
-
-Idempotent: run it as often as you like. `--reset` throws the events away first.
-"""
-
 from __future__ import annotations
 
 import datetime
@@ -89,21 +84,15 @@ class Command(BaseCommand):
             defaults={
                 "email": "demo@example.com",
                 "is_active": True,
-                # Staff, because the same demo person also uses the admin
-                # surface, and the admin agent's gate fails closed on non-staff.
                 "is_staff": True,
                 "is_superuser": True,
             },
         )
         if created:
-            # No usable password anywhere in the gallery: the admin is reached
-            # through `/demo-login/`, which only works while DEBUG is on.
             user.set_unusable_password()
             user.save(update_fields=["password"])
+        # `get_or_create` defaults apply only on creation, so promote a user seeded earlier.
         elif not (user.is_staff and user.is_superuser):
-            # Idempotent means idempotent: `get_or_create` defaults only apply on
-            # creation, so a user seeded before the admin surface existed would
-            # never become staff and the admin agent would refuse it.
             user.is_staff = True
             user.is_superuser = True
             user.save(update_fields=["is_staff", "is_superuser"])
