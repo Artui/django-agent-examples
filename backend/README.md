@@ -217,17 +217,26 @@ stream carries, inside that one tool call:
 
 | Event | What it says |
 | --- | --- |
+| `TOOL_CALL_*` with a `subagentRunId` | The planner's own tool call and its result. |
 | `SUBAGENT_STARTED` | The planner is working, on the card whose `toolCallId` is its `parentToolCallId`. |
-| `CUSTOM` `ag_ui.subagent` | One per tool call the planner makes, and one per result. |
+| `CUSTOM` `ag_ui.subagent` | One per tool call the planner makes, and one per result. On the board mount, also one when the planner can be stopped and one when a person stops it. |
 | `SUBAGENT_FINISHED` | The planner is done; its answer is the call's `TOOL_CALL_RESULT`. |
+| `SUBAGENT_ERROR` | The planner failed, or a person stopped it (`code` is `cancelled`). |
 
-The web component draws all three onto the card it already drew, with no setting
+The web component draws them onto the card it already drew, with no setting
 on the page. Under its default step-group display that card is one click down,
 in the row the run's tool calls fold into. The admin sidebar draws the opened
 call as a compact row: the planner's steps stay on it, and its arguments and
 result are one click further. All four apps and the admin sidebar have been
 driven to it in a browser.
 `tests/test_delegation.py` reads them off both mounts' streams.
+
+While the planner runs, its row on the board mount has a Stop button. The
+scripted planner waits six seconds before it answers, so there is time to click
+it. Stopping ends the planner and not the board agent's run: the agent is told
+that a person stopped the planner, says so, and does not ask it again unasked.
+The admin mount has no Stop, because django-ag-ui stops a delegation only on a
+mount with a `run_store`.
 
 ## Routines
 

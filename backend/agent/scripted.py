@@ -968,6 +968,14 @@ _FACILITIES = re.compile(r"\bfacilities\b")
 _CHILD_NAMES = {"mcp": "The MCP agent", "board": "My other session"}
 _REPORTER = re.compile(r'^<task_output[^>]*\bagent_name="([^"]*)"')
 _REPORT = re.compile(r"^<task_output[^>]*>\n?(.*?)\n?</task_output>", re.DOTALL)
+# How django-ag-ui opens the result of a delegation a person stopped.
+_STOPPED = "A person stopped the sub-agent"
+# Long enough to read the planner's row and click Stop on it.
+PLANNER_PACE = 6.0
+# A request opens with it, after any politeness: a question about the planner does not.
+_ASKS_PLANNER = re.compile(
+    r"^\W*(?:(?:please|ok|can you|could you)\b\W*)*ask the planner\b"
+)
 
 
 def _child_session_script(turn: Turn, available: set[str]) -> list[Any]:
@@ -1003,10 +1011,20 @@ def _delegate_script(turn: Turn, available: set[str]) -> list[Any]:
     """Hand the planner the user's whole sentence, since it never sees this conversation."""
     if "delegate_task" not in available:
         return [_missing_tools("delegate_task")]
+    if turn.round == 0 and not _ASKS_PLANNER.search(turn.prompt.lower()):
+        return [
+            "I ask the planner only when you ask me to, and a planner you stop stays "
+            "stopped. Say *ask the planner when Friday is free*."
+        ]
     if turn.round == 0:
         return [_call("delegate_task", {"agent_name": "planner", "task": turn.prompt})]
     if turn.last_outcome != "success":
         return [f"The planner could not answer that: {turn.last}"]
+    if str(turn.last).startswith(_STOPPED):
+        return [
+            "You stopped the planner before it finished, so I have no answer. "
+            "I will not ask it again unless you ask me to."
+        ]
     return [f"The planner says: {turn.last}"]
 
 
@@ -1029,6 +1047,9 @@ def _planner_function(messages: list[ModelMessage], info: AgentInfo) -> ModelRes
 async def _planner_stream(messages: list[ModelMessage], info: AgentInfo) -> AsyncIterator[Any]:
     turn = _read_turn(messages, ())
     for chunk in _planner_respond(turn, datetime.date.today()):
+        # The answer, not the tool call: the row has its step on it by then.
+        if isinstance(chunk, str):
+            await sleep(PLANNER_PACE)
         yield chunk
 
 
