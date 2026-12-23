@@ -90,5 +90,6 @@ def _paths(calls: list[dict[str, Any]], data: Any) -> list[dict[str, Any]]:
                     "expr": expr.replace("CALL", f"calls.{call['id']}"),
                 }
                 for key, expr in values.items()
+                if key in data
             ]
     return []

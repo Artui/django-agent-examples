@@ -16,7 +16,7 @@
  * chat keeps its own for its requests, so both get the token before insertion.
  */
 
-import { THREAD_EVENT, defineAgents } from "@artooi/agents-web-components";
+import { defineAgents } from "@artooi/agents-web-components";
 import { registerA2ui } from "@artooi/agents-web-components/a2ui";
 import { defineChat } from "@artooi/agents-web-components/chat";
 import { registerMcpApps } from "@artooi/agents-web-components/mcp-apps";
@@ -121,25 +121,19 @@ export function AgentsHome({ onBoard }: { onBoard: () => void }) {
         : null;
 
     // Chat about this, on a pinned widget: the agent that can read it comes to the front
-    // first. Its conversation is restored some time after the switch, and the chat drops a
-    // reference given before that as belonging to the last one, so it waits for the thread.
+    // first. The widgets can be on screen before the directory has listed that agent, and
+    // it cannot be brought forward until then, so the reference is kept for the listing.
     let about: WidgetReference | null = null;
-    let restored = false;
+    let listsWidgetsAgent = false;
     const giveAbout = () => {
-      if (about !== null && restored && provider.agent === WIDGETS_AGENT) {
+      if (about !== null && listsWidgetsAgent) {
+        provider.agent = WIDGETS_AGENT;
         chat.chatAbout(about);
         about = null;
       }
     };
-    chat.addEventListener(THREAD_EVENT, () => {
-      restored = true;
-      giveAbout();
-    });
     provider.addEventListener(CHAT_ABOUT_EVENT, (event) => {
       about = (event as CustomEvent<WidgetReference>).detail;
-      if (provider.agent !== WIDGETS_AGENT) {
-        provider.agent = WIDGETS_AGENT;
-      }
       giveAbout();
     });
 
@@ -153,14 +147,11 @@ export function AgentsHome({ onBoard }: { onBoard: () => void }) {
         pending = null;
         void provider.openThread(target.agent, target.thread);
       }
+      listsWidgetsAgent = listed.some((entry) => entry.id === WIDGETS_AGENT);
+      giveAbout();
     });
     provider.addEventListener("ag-ui-agent-change", (event) => {
-      const { id } = (event as CustomEvent<{ agent: Entry }>).detail.agent;
-      setCurrent(id);
-      restored = false;
-      if (id !== WIDGETS_AGENT) {
-        about = null;
-      }
+      setCurrent((event as CustomEvent<{ agent: Entry }>).detail.agent.id);
     });
 
     // The badge sits outside the provider, in the header, bound by the provider's id.
