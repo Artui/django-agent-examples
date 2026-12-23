@@ -1,0 +1,24 @@
+{% extends "django_spec_html/base.html" %}
+{% block title %}Support{% endblock %}
+{% block content %}
+<h1>Support</h1>
+{% with switch=impersonation %}{% if switch %}
+{% include "support/banner.html" with actor=switch.actor subject=switch.subject %}
+{% else %}
+<p>You are viewing your own board.</p>
+{% endif %}{% endwith %}
+<h2>Customers</h2>
+<ul>
+{% for customer in customers %}<li>{{ customer }}
+<form method="post" action="{% url 'support-start' customer.pk %}">{% csrf_token %}<button type="submit">Start</button></form></li>
+{% empty %}<li>There is no customer to view as.</li>
+{% endfor %}</ul>
+<h2>Recent changes</h2>
+<table>
+<thead><tr><th>When</th><th>Event</th><th>Change</th><th>Whose board</th><th>Made by</th></tr></thead>
+<tbody>
+{% for change in changes %}<tr><td>{{ change.made_at|date:"Y-m-d H:i" }}</td><td>{{ change.title }}</td><td>{{ change.get_action_display }}</td><td>{{ change.owner }}</td><td>{{ change.made_by }}</td></tr>
+{% empty %}<tr><td colspan="5">Nothing has changed yet.</td></tr>
+{% endfor %}</tbody>
+</table>
+{% endblock %}

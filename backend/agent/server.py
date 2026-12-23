@@ -24,12 +24,12 @@ from django_spec_agents.contrib.store.default_step_store import DefaultStepStore
 from django_spec_agents.policy.audit.logging_audit_logger import LoggingAuditLogger
 from django_spec_agents.spec_tools import SpecToolset
 
-from agent.auth import token_or_sign_in_session_user
 from agent.board_catalog import BOARD_CATALOG
 from agent.child_sessions import child_sessions, drain, inbound_queue, run_store, runner
 from agent.delegation import delegation
 from agent.guide_sets import BOARD_CLIENT_TOOLS
 from agent.guide_sets import load as load_guides
+from agent.impersonation import answers_as_it_was_asked, board_deps, signed_in_user
 from agent.model import build_demo_model, build_reviewer_model, build_widget_compiler_model
 from agent.staff_reads import staff_reads
 from agent.tools import registry as tool_registry
@@ -250,7 +250,13 @@ agent = AGUIServer(
     # A connector's sign-in popup and its OAuth callback are browser navigations,
     # which carry no header: on those two GET routes alone the session's user
     # stands in (`/demo-login/?as=` gives one). Every write still needs the token.
-    get_user=token_or_sign_in_session_user,
+    get_user=signed_in_user,
+    # A staff member viewing as a customer: the board's tools answer as the customer, while
+    # the thread, the skills, the routines and the widgets stay the staff member's.
+    deps_factory=board_deps,
+    # The deps are built again for the run that answers an approval card, so one raised
+    # before the switch changed would be carried out on the other person's board.
+    authorize=answers_as_it_was_asked,
     # Stated, because the skill and routines editors read an unstated value as `False`;
     # every other endpoint already resolved `None` to `True`.
     csrf_exempt=True,

@@ -4,7 +4,7 @@ from typing import Any
 
 from django_service_specs import ServiceConflict, ServiceError, ServiceNotFound
 
-from board.models import Event
+from board.models import Event, EventChange
 from board.serializers import CreateEventInput, MoveEventInput, ReorderEventInput
 
 
@@ -40,6 +40,19 @@ def owned_event(user: Any, event_id: int) -> Event:
         raise UnknownEvent(f"No event {event_id} belongs to you.") from None
 
 
+def record_change(
+    event: Event, action: EventChange.Action, *, user: Any, impersonator: Any
+) -> None:
+    """Names the actor behind the call, else the user; the spec's transaction holds both writes."""
+    EventChange.objects.create(
+        event=event,
+        title=event.title,
+        action=action,
+        owner=user,
+        made_by=impersonator or user,
+    )
+
+
 def slot_is_free(*, user: Any, data: MoveEventInput | CreateEventInput) -> None:
     """A precondition of both writes: it aborts by raising, and returning False would not."""
     if data.day is None or data.start_hour is None:
@@ -54,7 +67,9 @@ def slot_is_free(*, user: Any, data: MoveEventInput | CreateEventInput) -> None:
         )
 
 
-def move_event(*, user: Any, data: MoveEventInput) -> Event:
+def move_event(
+    *, user: Any, data: MoveEventInput, impersonator: Any = None
+) -> Event:
     """Put an event in a day and hour of the grid, or send it back to the backlog."""
     event = owned_event(user, data.event_id)
     event.day = data.day
@@ -64,10 +79,13 @@ def move_event(*, user: Any, data: MoveEventInput) -> Event:
         event.position = _next_backlog_position(user)
         written.append("position")
     event.save(update_fields=written)
+    record_change(event, EventChange.Action.MOVED, user=user, impersonator=impersonator)
     return event
 
 
-def reorder_event(*, user: Any, data: ReorderEventInput) -> Event:
+def reorder_event(
+    *, user: Any, data: ReorderEventInput, impersonator: Any = None
+) -> Event:
     """Renumber the backlog so `event_id` sits directly before `before_event_id`."""
     event = owned_event(user, data.event_id)
     if event.day is not None:
@@ -93,10 +111,13 @@ def reorder_event(*, user: Any, data: ReorderEventInput) -> Event:
             candidate.position = position
             candidate.save(update_fields=["position", "updated_at"])
     event.refresh_from_db()
+    record_change(event, EventChange.Action.REORDERED, user=user, impersonator=impersonator)
     return event
 
 
-def create_event(*, user: Any, data: CreateEventInput) -> Event:
+def create_event(
+    *, user: Any, data: CreateEventInput, impersonator: Any = None
+) -> Event:
     """Add an event to the board, scheduled if given a day and hour, else in the backlog."""
     event = Event(
         owner=user,
@@ -109,6 +130,7 @@ def create_event(*, user: Any, data: CreateEventInput) -> Event:
     if data.day is None:
         event.position = _next_backlog_position(user)
     event.save()
+    record_change(event, EventChange.Action.ADDED, user=user, impersonator=impersonator)
     return event
 
 

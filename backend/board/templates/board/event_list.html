@@ -1,0 +1,7 @@
+{% extends "django_spec_html/base.html" %}
+{% block title %}{{ user }}'s board{% endblock %}
+{% block content %}
+<h1>{{ user }}'s board</h1>
+<form method="get"><label>Search <input type="search" name="search" value="{{ request.GET.search }}"></label> <button type="submit">Search</button></form>
+<div id="spec-results">{% include "django_spec_html/spec_selector_fragment.html" %}</div>
+{% endblock %}

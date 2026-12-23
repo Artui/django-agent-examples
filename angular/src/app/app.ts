@@ -1,4 +1,4 @@
-import { Component, computed, signal } from "@angular/core";
+import { Component, DestroyRef, computed, inject, signal } from "@angular/core";
 import { Router } from "@angular/router";
 import type { RouteMap } from "@artooi/agents-web-components";
 import { AssistantComponent } from "./assistant/assistant.component";
@@ -8,6 +8,7 @@ import { BoardService } from "./board/board.service";
 import { isoDate, labelForIso, weekDays } from "./board/calendar";
 import { buildPageMap, type ViewName } from "./board/pageMap";
 import { WeekGridComponent } from "./board/week-grid.component";
+import { type Impersonation, SUPPORT_URL, watchImpersonation } from "./impersonation";
 
 /** The routes the agent may navigate to, matching `app.routes.ts`. */
 const ROUTE_MAP: RouteMap = [
@@ -60,6 +61,13 @@ const ROUTE_MAP: RouteMap = [
         </label>
       </header>
 
+      @if (viewing(); as viewing) {
+        <p class="impersonation" role="status">
+          Signed in as {{ viewing.actor }}, viewing {{ viewing.subject }}'s board.
+          <a [href]="supportUrl" target="_blank" rel="noreferrer">Stop on the support page</a>
+        </p>
+      }
+
       @if (board.error() !== null) {
         <p class="error" role="alert">{{ board.error() }}</p>
       }
@@ -89,6 +97,8 @@ const ROUTE_MAP: RouteMap = [
 })
 export class App {
   readonly routeMap = ROUTE_MAP;
+  readonly supportUrl = SUPPORT_URL;
+  readonly viewing = signal<Impersonation | null>(null);
   private readonly path = signal(window.location.pathname);
 
   readonly view = computed<ViewName>(() => {
@@ -108,6 +118,7 @@ export class App {
     private readonly router: Router,
   ) {
     void this.board.reload();
+    inject(DestroyRef).onDestroy(watchImpersonation((now) => this.viewing.set(now)));
     // The URL is the source of truth for the view; the agent changes it through
     // `navigate`, exactly as the buttons do.
     this.router.events.subscribe(() => {

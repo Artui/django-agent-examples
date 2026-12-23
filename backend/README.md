@@ -16,12 +16,17 @@ ASGI is not optional — the agent endpoint streams.
 
 | File | What it holds |
 | --- | --- |
-| `board/models.py` | One model. An event is either in a grid cell or in the backlog. |
-| `board/services.py` | The write side: plain callables, plus the state rule that guards both writes. |
+| `board/models.py` | The event, in a grid cell or in the backlog, and `EventChange`, who really changed one. |
+| `board/services.py` | The write side: plain callables, the state rule that guards both writes, and the record each one leaves. |
 | `board/selectors.py` | The read side. |
 | `board/serializers.py` | Input dataclasses and the output serializer. |
 | `board/specs.py` | The four operations, declared once, in a `SpecRegistry`. |
 | `board/views.py` | HTTP routes over those same specs. |
+| `board/portable_specs.py` | A list and an add operation written on the kernel alone, for transports without DRF. |
+| `board/pages.py` | Those two as HTML pages. |
+| `support/access.py` | Who may view as whom: the impersonation policy. |
+| `support/principal.py` | Whom a signed-in user runs as, and the hook the pages and the API share. |
+| `support/views.py` | The support page, start and stop, and the read the apps' banner asks. |
 | `agent/server.py` | The `AGUIServer` every single-page app points at. |
 | `agent/admin_server.py` | The `AdminAgentServer` the admin sidebar points at. |
 | `agent/mcp_server.py` | Two board operations served by an MCP server, and an agent that reaches them. |
@@ -38,6 +43,8 @@ ASGI is not optional — the agent endpoint streams.
 | `agent/scripted.py` | The offline model. |
 | `agent/transcribe.py` | The offline speech-to-text, on the same terms. |
 | `agent/auth.py` | Who is acting, on the agent endpoint. |
+| `agent/impersonation.py` | The same switch for a run, and the refusal of an approval from before it changed. |
+| `agent/board_events.py` | The board a function tool reads, asked for through the spec so the policy is asked too. |
 
 ## Endpoints
 
@@ -47,6 +54,10 @@ ASGI is not optional — the agent endpoint streams.
 | `POST /api/events/move/` | Schedule or unschedule an event. |
 | `POST /api/events/reorder/` | Reorder the backlog. |
 | `POST /api/events/` | Create an event. |
+| `GET /api/impersonation/` | `null`, or `{"actor", "subject"}`: whom the token's user is viewing as. |
+| `GET /board/`, `GET`, `POST /board/add/` | The board and its add form as HTML pages, for the signed-in session. |
+| `GET /support/` | Staff only: the customers, the switch and the recent changes. |
+| `POST /support/start/<id>/`, `POST /support/stop/` | Turn the switch on and off; session and CSRF. |
 | `POST /agent/` | The AG-UI run endpoint. |
 | `GET /agent/tools/` | Tool label catalog, for the chat element's cards. |
 | `GET /agent/skills/` | Skill catalog, for the prompt chips. |
@@ -132,17 +143,33 @@ The frontends send `Authorization: Token <key>`, seeded by `seed_board` as a
 deliberately fake token. DRF authenticates its own routes. The AG-UI views are
 plain Django views, so DRF's authentication classes do not reach them: the
 endpoint takes a `get_user` hook instead (`agent/auth.py`), which resolves the
-same header. One credential, two layers, no cookie anywhere.
+same header. One credential, two layers, and no cookie on either.
 
-Because no cookie is involved, CSRF does not apply and the endpoint's default
+`/board/` and `/support/` are pages, so they use the session and Django's CSRF check.
+
+Because no cookie is involved on the agent endpoint, CSRF does not apply and the endpoint's default
 exemption is correct here. **A deployment that authenticates with session cookies
 must pass `csrf_exempt=False`** and send the token from the client, or any
 third-party page can drive the agent as the logged-in user.
 
 The demo user owns every row it can see: `list_events` filters on `owner=user`
 and `owned_event` resolves an id against its owner rather than against the id
-alone. That is the only thing standing between two users' boards, on both
-transports.
+alone. That is the only thing standing between two users' boards, on every
+transport.
+
+**`user` is not always who signed in.** `support/principal.py` turns the signed-in user into
+the kernel's `Impersonating(actor, subject)` while they [view as a
+customer](../README.md#impersonation). Three places ask it: `ImpersonationMixin` on the
+viewset and on the pages, and `deps_factory=` on the agent mount. The kernel then asks
+`SERVICE_SPECS_IMPERSONATION_POLICY` on every call, runs the operation with the subject as
+`user`, and hands a service that names `impersonator` the member of staff.
+
+- **The agent resolves it in `get_user`.** `AGUIServer` calls a `deps_factory` on the event
+  loop, where a query raises, and `get_user` off it.
+- **A function tool has to ask for itself.** The policy guards specs, so `week_overview` and
+  `free_hours` read the board by dispatching `list_events` rather than from `ctx.deps.user`.
+- **`reorder_event` opts out** with `allow_impersonation=False`: a `403` over the API and a
+  failed result through the agent.
 
 ## Two mounts, two auth models
 

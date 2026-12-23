@@ -61,12 +61,12 @@ requires-dist = [
     { name = "django", specifier = ">=5.2" },
     { name = "django-admin-agent", specifier = ">=0.77.0" },
     { name = "django-ag-ui", extras = ["specs", "harness", "mcp", "connectors", "a2ui"], specifier = ">=0.115.0" },
-    { name = "django-service-specs", specifier = ">=0.45.0" },
-    { name = "django-spec-agents", specifier = ">=0.52.0" },
+    { name = "django-service-specs", specifier = ">=0.50.0" },
+    { name = "django-spec-agents", specifier = ">=0.58.0" },
     { name = "django-spec-cli", specifier = ">=0.9.0" },
-    { name = "django-spec-html", specifier = ">=0.18.0" },
+    { name = "django-spec-html", specifier = ">=0.22.0" },
     { name = "django-spec-mcp", specifier = ">=0.22.0" },
-    { name = "django-spec-rest", specifier = ">=0.18.0" },
+    { name = "django-spec-rest", specifier = ">=0.22.0" },
     { name = "django-spec-tasks", extras = ["django-tasks"], specifier = ">=0.3.0" },
     { name = "django-tasks-db", specifier = ">=0.13.0" },
     { name = "djangorestframework", specifier = ">=3.15" },
@@ -536,15 +536,15 @@ wheels = [
 
 [[package]]
 name = "django-spec-html"
-version = "0.19.0"
+version = "0.22.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "django" },
     { name = "django-service-specs" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/86/e6/cb016e46430912f3807ce9de14ecbfce127eff4a0bed58ff0848a1c87246/django_spec_html-0.19.0.tar.gz", hash = "sha256:8052c3d61e5224528454fedbc744e59ef8c0deb86550ff89443f8a5313aa1fbb", size = 493398, upload-time = "2026-12-09T17:31:22.987Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/28/77/ee4fd3e4be94aba9a6044174a148fe5a36b51ae3a295286b2e7ecc202f67/django_spec_html-0.22.0.tar.gz", hash = "sha256:dbd900e118f711c7a92ba0949bbef87a27dbc2c354a47d8fb0266e77c759e193", size = 511090, upload-time = "2026-12-22T13:48:56.128Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/a4/7c/53ffdb7c291d82975328f04032196f19de3822b085f5ce8c3fc5a68510ef/django_spec_html-0.19.0-py3-none-any.whl", hash = "sha256:e8f8508a8983c14f6060579617fd85d903fb725ba135187f9d782e93779eccdf", size = 113704, upload-time = "2026-12-09T17:31:21.449Z" },
+    { url = "https://files.pythonhosted.org/packages/f8/d7/99f60b3ac2ec85f53ac9c5d3b37176bb84d7d835f275e9aca1e1702c8ff4/django_spec_html-0.22.0-py3-none-any.whl", hash = "sha256:11d187b832fa49d5172e23ae2c0e052a590749c825538f23e2d9498ae77d3edc", size = 119996, upload-time = "2026-12-22T13:48:54.702Z" },
 ]
 
 [[package]]
@@ -562,7 +562,7 @@ wheels = [
 
 [[package]]
 name = "django-spec-rest"
-version = "0.19.0"
+version = "0.24.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "django" },
@@ -571,9 +571,9 @@ dependencies = [
     { name = "djangorestframework-dataclasses" },
     { name = "typing-extensions" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/a6/14/e8e500b99ce313e050a8823ee76f42b106a3f393dba62b8124151d2983ad/django_spec_rest-0.19.0.tar.gz", hash = "sha256:88d9e992665e4296e95f50d5a9ae1ea9bb0c3e9349438732ee4eaaec5e70f7ba", size = 726031, upload-time = "2026-12-09T17:32:15.314Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/42/1f/2936570122eb96ce6a3feef222642c29832c2ba26a2ae705d15c9f23fa8b/django_spec_rest-0.24.0.tar.gz", hash = "sha256:486ce7d1c5470daf85e798c502b0b5604391b784d4ce4c541d47ec6aa817ee0f", size = 686949, upload-time = "2026-12-23T18:15:04.531Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/b0/9c/05217e7b310cfb6990878be3332bb53cffc73b6ac92c28dc80a307b731b7/django_spec_rest-0.19.0-py3-none-any.whl", hash = "sha256:136f4428baec3cf5a39e18dc875fccd36f156f73e2b8ace552cdcdec694c70e2", size = 161734, upload-time = "2026-12-09T17:32:13.396Z" },
+    { url = "https://files.pythonhosted.org/packages/62/9f/e48c17634c070c86cb848dfc40c9b33dac5f1acfacce93abf2edf92aaabd/django_spec_rest-0.24.0-py3-none-any.whl", hash = "sha256:d3290f8dd3ba83b6dc94ae31a2e32a9d7e922259a24971a2d91317d341b91c08", size = 176059, upload-time = "2026-12-23T18:15:02.945Z" },
 ]
 
 [[package]]

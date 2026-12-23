@@ -9,6 +9,7 @@ import {
 } from "react-router-dom";
 import { Assistant } from "./assistant/Assistant";
 import { AgentsHome } from "./home/AgentsHome";
+import { ImpersonationBanner } from "./ImpersonationBanner";
 import { SavedWidgets } from "./widgets/SavedWidgets";
 import { WeekNote } from "./board/WeekNote";
 import { AgendaView } from "./board/AgendaView";
@@ -120,6 +121,8 @@ function Board() {
           </select>
         </label>
       </header>
+
+      <ImpersonationBanner />
 
       {board.error === null ? null : (
         <p className="error" role="alert">

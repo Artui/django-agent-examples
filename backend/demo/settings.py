@@ -44,7 +44,11 @@ INSTALLED_APPS = [
     *(["django_tasks"] if django.VERSION < (6, 0) else []),
     "django_tasks_db",
     "django_spec_tasks",
+    # The board as server-rendered pages: the package's templates, `board/pages.py` the views.
+    "django_spec_html",
     "board",
+    # A staff member viewing as a customer: the switch, who may use it, and its page.
+    "support",
     # User- and team-managed remote MCP servers on the SPA agent: the model, its
     # policy, a Fernet credential store and the OAuth flow, all of which the
     # libraries leave to the host.
@@ -53,10 +57,10 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     "django.middleware.common.CommonMiddleware",
-    # Sessions and auth are here for the admin. The API and the SPA agent
-    # endpoint do not use them: DRF is configured for token auth only, and the
-    # SPA mount resolves its own principal from the same header. Two auth models
-    # in one project, which is the contrast the admin surface exists to show.
+    # Sessions and auth are here for the admin, the HTML board and the support page.
+    # The API and the SPA agent endpoint do not use them: DRF is configured for token
+    # auth only, and the SPA mount resolves its own principal from the same header.
+    # Two auth models in one project, which is the contrast the admin surface shows.
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
@@ -68,7 +72,7 @@ ROOT_URLCONF = "demo.urls"
 TEMPLATES = [
     {
         "BACKEND": "django.template.backends.django.DjangoTemplates",
-        # Holds the one template override the admin sidebar needs.
+        # The admin sidebar's one override, the HTML pages' layout and the 403 page.
         "DIRS": [BASE_DIR / "demo" / "templates"],
         "APP_DIRS": True,
         "OPTIONS": {
@@ -76,6 +80,7 @@ TEMPLATES = [
                 "django.template.context_processors.request",
                 "django.contrib.auth.context_processors.auth",
                 "django.contrib.messages.context_processors.messages",
+                "support.context.impersonation",
             ]
         },
     },
@@ -119,6 +124,14 @@ TASKS = {"default": {"BACKEND": "django_tasks_db.DatabaseBackend"}}
 # and the view in `demo/demo_login.py` when copying any of this into a real
 # project — a URL that logs somebody in is exactly as dangerous as it sounds.
 DEMO_AUTOLOGIN = os.environ.get("DEMO_AUTOLOGIN", "1") == "1"
+
+# Where a page sends somebody who is not signed in. The seeded users have no password,
+# so the admin's own login form is the answer only where the demo login is off.
+LOGIN_URL = "/demo-login/" if DEBUG and DEMO_AUTOLOGIN else "/admin/login/"
+
+# Who may view as whom, asked by the kernel on every impersonated call of every transport.
+# With none named, every such call is refused.
+SERVICE_SPECS_IMPERSONATION_POLICY = "support.access.may_impersonate"
 
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": [

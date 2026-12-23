@@ -644,7 +644,7 @@ def _navigate_script(turn: Turn, available: set[str]) -> list[Any]:
 
 
 def _reorder_script(turn: Turn, available: set[str]) -> list[Any]:
-    """Reordering within the backlog list, by dragging one card onto another."""
+    """Drag one card onto another, then read the page: a drag succeeds when the save is refused."""
     if not {"read_page", "drag_and_drop"} <= available:
         if {"list_events", "reorder_event"} <= available:
             return _server_reorder_script(turn)
@@ -661,6 +661,14 @@ def _reorder_script(turn: Turn, available: set[str]) -> list[Any]:
         if anchor is None:
             return [f"{card['label']} is already first in the backlog."]
         return [_call("drag_and_drop", {"from": card["id"], "to": anchor["id"]})]
+    if turn.round == 2 and not _refused(turn):
+        return [_call("read_page", {})]
+    page = _as_page(turn.last)
+    if page.get("saving") is True and turn.round < 6:
+        return [_call("read_page", {})]
+    alerts = [str(alert.get("text")) for alert in page.get("alerts") or [] if alert.get("text")]
+    if alerts:
+        return [f"The board refused that: {alerts[0]} The backlog has not moved."]
     return [_settled(turn, "Reordered the backlog.", "I left the backlog alone.")]
 
 
@@ -668,6 +676,8 @@ def _server_reorder_script(turn: Turn) -> list[Any]:
     """The same reorder with no page, through the board's own spec tools."""
     if turn.round == 0:
         return [_call("list_events", {})]
+    if (refusal := _board_refused(turn)) is not None:
+        return [f"The board refused that: {refusal}"]
     if turn.round == 1:
         rows = turn.last
         if isinstance(rows, str):
@@ -1058,6 +1068,8 @@ def _planner_respond(turn: Turn, today: datetime.date) -> list[Any]:
     weekday = _named_weekday(turn.prompt) or WEEKDAYS[today.weekday()]
     if turn.round == 0:
         return [_call("free_hours", {"day": _this_week(weekday, today)})]
+    if (refusal := _board_refused(turn)) is not None:
+        return [f"I could not read the board: {refusal}"]
     answer = turn.last if isinstance(turn.last, dict) else {}
     hours = answer.get("free") or []
     label = f"{weekday.capitalize()} {answer.get('day', '')}".strip()

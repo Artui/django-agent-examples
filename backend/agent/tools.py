@@ -7,7 +7,7 @@ from django_ag_ui import ToolCategory, ToolRegistry, tool
 from django_spec_agents import AgentDeps
 from pydantic_ai import RunContext, ToolReturn
 
-from board.models import Event
+from agent.board_events import board_events
 
 registry = ToolRegistry()
 
@@ -15,7 +15,7 @@ registry = ToolRegistry()
 @tool(registry, category=ToolCategory.INTROSPECT, summary="Week overview")
 def week_overview(ctx: RunContext[AgentDeps]) -> str:
     """Summarise the acting user's week: how many events per day, and the backlog size."""
-    events = Event.objects.filter(owner=ctx.deps.user)
+    events = board_events(ctx)
     per_day = Counter(event.day.isoformat() for event in events if event.day is not None)
     backlog = sum(1 for event in events if event.day is None)
     if not per_day and not backlog:

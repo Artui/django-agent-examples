@@ -41,6 +41,36 @@ class Event(models.Model):
         return self.day is not None and self.start_hour is not None
 
 
+class EventChange(models.Model):
+    """One write to a board and who really made it, which differs from the owner under support."""
+
+    class Action(models.TextChoices):
+        ADDED = "added"
+        MOVED = "moved"
+        REORDERED = "reordered"
+
+    event = models.ForeignKey(
+        Event, null=True, related_name="changes", on_delete=models.SET_NULL
+    )
+    # Kept, so the record still says what it was about once the event is gone.
+    title = models.CharField(max_length=120)
+    action = models.CharField(max_length=20, choices=Action)
+    owner = models.ForeignKey(
+        settings.AUTH_USER_MODEL, related_name="+", on_delete=models.CASCADE
+    )
+    # Restricted: deleting the person named here would take the answer with them.
+    made_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, related_name="+", on_delete=models.RESTRICT
+    )
+    made_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ("-made_at", "-pk")
+
+    def __str__(self) -> str:
+        return f"{self.title} {self.action} by {self.made_by}"
+
+
 class Organisation(models.Model):
     """The tenant a skill is shared in: the smallest one that makes "company skill" honest."""
 

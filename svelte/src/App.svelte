@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { RouteMap } from "@artooi/agents-web-components";
+  import { onMount } from "svelte";
   import Assistant from "./assistant/Assistant.svelte";
   import AgendaView from "./board/AgendaView.svelte";
   import Backlog from "./board/Backlog.svelte";
@@ -9,6 +10,7 @@
   import { buildPageMap, type ViewName } from "./board/pageMap";
   import { router } from "./router.svelte";
   import { BOARD } from "./i18n";
+  import { type Impersonation, SUPPORT_URL, watchImpersonation } from "./impersonation";
 
   /** The routes the agent may navigate to, matching the router. */
   const ROUTE_MAP: RouteMap = [
@@ -34,6 +36,9 @@
 
   const board = new Board();
   void board.reload();
+
+  let viewing = $state<Impersonation | null>(null);
+  onMount(() => watchImpersonation((now) => (viewing = now)));
 
   const days = weekDays();
   const today =
@@ -70,6 +75,13 @@
       </select>
     </label>
   </header>
+
+  {#if viewing !== null}
+    <p class="impersonation" role="status">
+      Signed in as {viewing.actor}, viewing {viewing.subject}'s board.
+      <a href={SUPPORT_URL} target="_blank" rel="noreferrer">Stop on the support page</a>
+    </p>
+  {/if}
 
   {#if board.error !== null}
     <p class="error" role="alert">{board.error}</p>

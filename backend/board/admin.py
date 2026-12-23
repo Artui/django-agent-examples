@@ -1,10 +1,10 @@
 from __future__ import annotations
 
 from django.contrib import admin
-from django.db.models import QuerySet
+from django.db.models import Q, QuerySet
 from django.http import HttpRequest
 
-from board.models import Event, Membership, Organisation, Skill
+from board.models import Event, EventChange, Membership, Organisation, Skill
 
 
 @admin.register(Event)
@@ -21,6 +21,30 @@ class EventAdmin(admin.ModelAdmin):
         if request.user.is_superuser:
             return queryset
         return queryset.filter(owner=request.user)
+
+
+@admin.register(EventChange)
+class EventChangeAdmin(admin.ModelAdmin):
+    """A record: read here, written by the board's services alone."""
+
+    list_display = ("made_at", "title", "action", "owner", "made_by")
+    list_filter = ("action",)
+
+    def get_queryset(self, request: HttpRequest) -> QuerySet[EventChange]:
+        """Staff see their own board's changes and those they made; a superuser sees all."""
+        queryset: QuerySet[EventChange] = super().get_queryset(request)
+        if request.user.is_superuser:
+            return queryset
+        return queryset.filter(Q(owner=request.user) | Q(made_by=request.user))
+
+    def has_add_permission(self, request: HttpRequest) -> bool:
+        return False
+
+    def has_change_permission(self, request: HttpRequest, obj: EventChange | None = None) -> bool:
+        return False
+
+    def has_delete_permission(self, request: HttpRequest, obj: EventChange | None = None) -> bool:
+        return False
 
 
 @admin.register(Organisation)

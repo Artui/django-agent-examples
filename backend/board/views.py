@@ -11,9 +11,11 @@ from rest_framework.viewsets import GenericViewSet
 from board.models import Event
 from board.serializers import EventSerializer
 from board.specs import registry
+from support.principal import ImpersonationMixin
 
 
 class EventViewSet(
+    ImpersonationMixin,
     SelectorListMixin,
     ServiceCreateMixin,
     ActionSerializerResolver,

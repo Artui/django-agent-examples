@@ -42,7 +42,10 @@ dependencies = [
     # denials: `has_permission` is the caller stage, `has_object_permission` the
     # target stage. The agent's spec toolset hands the model a caller-stage
     # refusal as a refused call and still ends the run on a target-stage one.
-    "django-spec-rest>=0.18.0",
+    #
+    # Raised to the release whose viewsets ask `get_principal`, so a staff member's token
+    # is answered as the customer they are viewing as.
+    "django-spec-rest>=0.22.0",
     # Declared because `board/serializers.py` imports `DataclassSerializer`
     # directly: the board's operation *inputs* are dataclasses, so one declaration
     # validates an HTTP body and reflects into the schema the agent sees. It also
@@ -558,7 +561,10 @@ dependencies = [
     #
     # Raised to the runtime the transport requires, which keeps a widget's files and can
     # move a widget between personal and shared. It adds a migration, so run `migrate`.
-    "django-spec-agents>=0.52.0",
+    #
+    # Raised to the runtime whose spec tools run for an `Impersonating` principal, as the
+    # subject, while the thread stays the staff member's.
+    "django-spec-agents>=0.58.0",
     # The spec kernel, declared because both spec sets are written in it:
     # `board/specs.py` with DRF in its seats, and `agent/mcp_server.py` with the
     # kernel's own validator, presenters and permission checks, over the same
@@ -583,7 +589,10 @@ dependencies = [
     #
     # Raised with the runtime again, whose [specs] and [mcp] extras require it at their
     # floor. Its context arguments and raw values are opt-ins no spec here takes.
-    "django-service-specs>=0.45.0",
+    #
+    # Raised to the kernel that has `Impersonating`: the policy it asks on every call, a
+    # spec's `allow_impersonation`, and the `impersonator` a service is handed to record.
+    "django-service-specs>=0.50.0",
     # The MCP server `/mcp-agent/` bridges, declared because
     # `agent/mcp_server.py` builds one; the transport's [mcp] extra pulls it too.
     # The floor is the release that extra's bridge requires. `test_mcp_bridge.py`
@@ -607,11 +616,11 @@ dependencies = [
     # Raised with the runtime, whose [mcp] extra requires it at its floor, so both spec
     # routes take the same arguments.
     "django-spec-mcp>=0.22.0",
-    # The same specs as server-rendered pages: `tests/test_spec_portability.py`
-    # mounts one registry on every transport, and this is the HTML one. The
-    # floor labels a list page's rows without a label marking and advertises
-    # the spec's shapes as a form.
-    "django-spec-html>=0.18.0",
+    # The same specs as server-rendered pages: `board/pages.py` serves the board and its
+    # form at `/board/`, and `tests/test_spec_portability.py` mounts one registry on every
+    # transport, this one included. The floor asks a page whom it runs as, and hands its
+    # template the `impersonator` the banner names.
+    "django-spec-html>=0.22.0",
     # The same specs as management commands, the CLI transport of that test.
     # The floor takes an object parameter as one option holding JSON text.
     "django-spec-cli>=0.9.0",

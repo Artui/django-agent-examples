@@ -18,7 +18,8 @@ from django_service_specs import (
     SpecRegistry,
 )
 
-from board.models import Event
+from board.models import Event, EventChange
+from board.services import record_change
 
 
 class IsSignedIn(PermissionCheck):
@@ -44,8 +45,10 @@ class EventRow:
     room: str
 
 
-def add_event(*, user: Any, data: dict[str, Any]) -> Event:
-    return Event.objects.create(owner=user, title=data["title"], room=data["room"])
+def add_event(*, user: Any, data: dict[str, Any], impersonator: Any = None) -> Event:
+    event = Event.objects.create(owner=user, title=data["title"], room=data["room"])
+    record_change(event, EventChange.Action.ADDED, user=user, impersonator=impersonator)
+    return event
 
 
 def events_of(*, user: Any, search: str = "") -> QuerySet[Event]:
