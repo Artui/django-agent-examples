@@ -8,7 +8,8 @@
 #
 # The default `curl-auth-header` rule stays as gitleaks ships it, and this file
 # only adds an allowlist to it: a *real* token appearing in one of the CI curl
-# steps is exactly the mistake this scan should catch.
+# steps is exactly the mistake this scan should catch. CLAUDE.md says where the
+# rule stops short of that.
 
 [extend]
 useDefault = true
@@ -21,8 +22,8 @@ id = "curl-auth-header"
   # `manage.py seed_board` mints it, prints it, and says what it is in its own
   # name; the board's fixtures are public sample data and the endpoint it opens
   # is a throwaway local server. Allowlisting the string rather than the file
-  # keeps the rule live for those same steps: paste a genuine token into one of
-  # these curl commands and the scan still fails, which is the property worth
+  # keeps the rule live for those same steps, so a genuine token committed with
+  # its curl command still fails the scan, which is the property worth
   # preserving.
   #
   # Matched on the value rather than by fingerprint on purpose. A gitleaks

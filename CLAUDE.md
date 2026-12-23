@@ -82,7 +82,7 @@ Rules for the manifests:
   replace a read through an alias, and the token is then dropped in silence.
 - **`demo-token-not-a-secret` is allowed by its value in `.gitleaks.toml`.** Another token in
   a curl `Authorization` header (`-H` or `--header`, also on a continuation line a few lines
-  down) fails the secret scan. The scan reads only added lines, so a commit that changes the
-  header line alone, leaving its `curl` line as it was, is not seen by that rule.
+  down) fails the secret scan. The scan reads only added lines, so that rule sees a header on a
+  continuation line only when the same commit also adds its `curl` line and every line between.
 - **`upstream-drift.yml` never runs on a pull request.** `tests/test_upstream_drift_workflow.py`
   is what checks a change to it.
