@@ -63,8 +63,11 @@ Ask the assistant:
 - *ask the planner when Friday is free* — the agent hands the question to a
   sub-agent, and the tool card shows the planner working until it answers. Stop
   on its row ends the planner, and the agent carries on
-- *draw the hours booked per room*, *draw my week* or *draw the longest bookings*, in
-  the React app, whose catalog the agent draws from ([Drawn surfaces](#drawn-surfaces))
+- *draw the hours booked per room*, *draw a chart of the hours per room*, *draw my week* or
+  *draw the longest bookings*, in the React app, whose catalog the agent draws from
+  ([Drawn surfaces](#drawn-surfaces))
+- *in a session of its own, draw the hours booked per room*: the drawing is made in a
+  conversation of its own, listed under this one, which reports back when it is done
 
 To be someone else, set `VITE_DEMO_TOKEN` before `pnpm dev` or `pnpm build` in the
 React, Vue or Svelte app, or put it in that app's `.env.local` (git-ignored).
@@ -90,15 +93,26 @@ In the React app the agent can answer with an A2UI surface: it reads with a tool
 calls `render_a2ui` with components and the rows to fill them.
 
 - **The page brings the components.** `react/src/assistant/boardCatalog.ts` is the
-  catalog: A2UI's basic components plus one of the app's own, `LoadBar`, a labelled bar.
+  catalog: A2UI's basic components, the library's `Chart` (`chartComponent()`) and one of
+  the app's own, `LoadBar`, a labelled bar.
   `registerA2ui(chat, { catalog })` posts it with each run, and the backend offers
   `render_a2ui` only to a page that did. The other three apps post none, so there the
   agent says it has nothing to draw with, and lists the facilities rooms in words.
-- **Five surfaces, five reads.** Hours per room come from `list_events`, the week from
-  `week_overview`, the longest bookings from `query_model` (django-admin-agent's, kept
-  here to the user's own events and offered to staff only), *draw what is on my screen*
-  from the page's own `read_board`, and *draw the facilities rooms* from the Facilities
-  connector's `show_rooms`, set up [below](#connectors).
+- **A run with no page draws too.** A routine's firing and a child session have no page to
+  post a catalog, so the board mount holds a copy of React's (`a2ui_catalog=` in
+  `backend/agent/server.py`). Run `pnpm catalog` in `react/` after changing the catalog; CI
+  fails when `backend/agent/board_catalog.json` is behind. The copy joins the context of
+  every such run, about 13,500 characters of the 40,000 `max_chars` allows.
+  A child session is offered only the tools its parent had, so it draws when it was started
+  from the React app.
+- **Only React shows them.** Opened in the Vue, Svelte or Angular app, a thread a routine or
+  a child session drew in has the tool steps and the agent's words, and nothing in the
+  drawing's place.
+- **Six surfaces, five reads.** Hours per room, as bars or as a chart, come from
+  `list_events`, the week from `week_overview`, the longest bookings from `query_model`
+  (django-admin-agent's, kept here to the user's own events and offered to staff only),
+  *draw what is on my screen* from the page's own `read_board`, and *draw the facilities
+  rooms* from the Facilities connector's `show_rooms`, set up [below](#connectors).
 - **Values are bound, not written in.** The tool's rows go in the surface's data and the
   components point at them, so the same components can be filled again from a later read.
   A real model is told so by the `drawing-from-data` guide, since a value it writes into a
@@ -110,12 +124,15 @@ calls `render_a2ui` with components and the rows to fill them.
 ### Saved widgets
 
 A drawn surface can outlive its conversation. In the React app, press **Save as a widget**
-under one: a live widget reads its data again, a snapshot keeps it as it was.
+under one, on the board or on the agents home with the board agent in front: a live widget
+reads its data again, a snapshot keeps it as it was.
 [The backend's README](backend/README.md#saved-widgets) says which can be live and who may share.
 
 - **On the board**, `<ag-ui-widgets>` lists them under **Saved widgets**, to refresh or pin.
   A button that writes first shows the call and asks, and the board reloads after it.
-- **On the agents home**, the pinned ones are in the rail.
+- **On the agents home**, the pinned ones are in the rail. One saved there is listed on the
+  board, where Pin puts it in the rail. The save button comes from the board agent's
+  directory entry, which names its `widgets_url`; the MCP agent's names none.
 - **Some data is the page's.** *Draw what is on my screen* is refreshed by the server asking
   the page to run `read_board`, which `react/src/widgets/SavedWidgets.tsx` registers as
   `refreshable`. The home has no board to read, so there that widget says its data could not

@@ -95,9 +95,8 @@ create_event_spec = ServiceSpec(
     permissions=_signed_in,
 )
 
-# The one declaration site. `board/views.py` reads it for the HTTP routes and
-# `agent/server.py` hands it to AGUIServer, so a new operation cannot arrive on
-# one transport and be forgotten on the other.
+# The one declaration site. The agent takes the whole registry (`agent/server.py`),
+# but HTTP names each operation, so a new one also needs its route in `board/views.py`.
 registry = SpecRegistry()
 registry.register("list_events", list_events_spec, tags=("read",))
 registry.register("move_event", move_event_spec, tags=("write",))

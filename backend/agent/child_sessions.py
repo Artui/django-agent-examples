@@ -68,10 +68,13 @@ def drain(agent_id: str) -> DrainInbound:
 
 
 def child_sessions() -> ChildSessionsToolset:
-    """The board agent's tools to start a child session on the MCP agent and follow it."""
+    """The board agent's tools to start a child session, on the MCP agent or itself, and follow it."""
     return ChildSessionsToolset(
         "board",
-        agents={"mcp": "Reads the board through its MCP server and answers one question."},
+        agents={
+            "mcp": "Reads the board through its MCP server and answers one question.",
+            "board": "This assistant in a conversation of its own, for a drawing to keep apart.",
+        },
         runner=runner,
         index=index,
         queue=inbound_queue,

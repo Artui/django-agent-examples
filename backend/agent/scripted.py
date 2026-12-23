@@ -15,7 +15,6 @@ from pydantic_ai.messages import (
     ModelMessage,
     ModelRequest,
     ModelResponse,
-    RetryPromptPart,
     TextContent,
     TextPart,
     ToolCallPart,
@@ -55,7 +54,9 @@ HELP = (
     "- *set up a weekly recap* or *list my routines* (prompts that run on a schedule)\n"
     "- *show the facilities rooms* (a connector's view, once `run_rooms_mcp` is connected)\n"
     "- *draw the hours booked per room*, *draw my week*, *draw the longest bookings* or"
-    " *draw what is on my screen* (surfaces, which the React app is the one that draws)"
+    " *draw what is on my screen* (surfaces, which the React app is the one that draws)\n"
+    "- *draw a chart of the hours per room*, or *in a session of its own, draw the hours booked"
+    " per room* (a child session that draws, in the React app)"
 )
 
 WEEKDAYS = ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")
@@ -199,7 +200,7 @@ def _respond(turn: Turn, available: set[str], instructions: str = "") -> list[An
     if "open_changelist" in available:
         return _admin_respond(turn, available, text)
 
-    if _MCP_AGENT.search(text):
+    if _CHILD.search(text):
         return _child_session_script(turn, available)
     drawing = drawing_for(text)
     if drawing is not None:
@@ -962,8 +963,10 @@ def _routine_script(turn: Turn, available: set[str], text: str) -> list[Any]:
 # --- delegation ---------------------------------------------------------------
 
 _PLANNER = re.compile(r"\bplanner\b")
-_MCP_AGENT = re.compile(r"\bmcp agent\b")
+_CHILD = re.compile(r"\b(mcp agent|session of its own)\b")
 _FACILITIES = re.compile(r"\bfacilities\b")
+_CHILD_NAMES = {"mcp": "The MCP agent", "board": "My other session"}
+_REPORTER = re.compile(r'^<task_output[^>]*\bagent_name="([^"]*)"')
 _REPORT = re.compile(r"^<task_output[^>]*>\n?(.*?)\n?</task_output>", re.DOTALL)
 # How django-ag-ui opens the result of a delegation a person stopped.
 _STOPPED = "A person stopped the sub-agent"
@@ -976,21 +979,22 @@ _ASKS_PLANNER = re.compile(
 
 
 def _child_session_script(turn: Turn, available: set[str]) -> list[Any]:
-    """Start a child session on the MCP agent with the question alone, then say where it went."""
+    """Start a child session with the question alone, then say where it went."""
     if "start_session" not in available:
         return [_missing_tools("start_session")]
+    asked = _CHILD.search(turn.prompt.lower())
+    agent = "mcp" if asked.group(1) == "mcp agent" else "board"
     if turn.round == 0:
-        question = _MCP_AGENT.split(turn.prompt.lower(), maxsplit=1)[-1].strip(" ,:")
-        task = question or "what is on the board?"
-        return [_call("start_session", {"agent": "mcp", "prompt": task})]
+        task = turn.prompt.lower()[asked.end() :].strip(" ,:") or "what is on the board?"
+        return [_call("start_session", {"agent": agent, "prompt": task})]
     receipt = turn.last
     thread = getattr(receipt, "thread_id", None) or (
         receipt.get("thread_id") if isinstance(receipt, dict) else None
     )
     if thread is None:
-        return [f"The MCP agent could not take that: {getattr(receipt, 'reason', receipt)}"]
+        return [f"{_CHILD_NAMES[agent]} could not take that: {getattr(receipt, 'reason', receipt)}"]
     return [
-        "I have asked the MCP agent in a thread of its own; open it from the card to watch. "
+        f"{_CHILD_NAMES[agent]} has it, in a thread of its own; open it from the card to watch. "
         "When it reports I answer here, which shows once this thread is opened again."
     ]
 
@@ -999,7 +1003,8 @@ def _report_script(turn: Turn) -> list[Any]:
     """Answer the user from a child's `<task_output>` report, which arrives as the prompt."""
     found = _REPORT.search(turn.prompt)
     said = html.unescape(found.group(1)).strip() if found else turn.prompt
-    return [f"The MCP agent reports: {said}"]
+    named = _REPORTER.search(turn.prompt)
+    return [f"{_CHILD_NAMES.get(named.group(1) if named else '', 'A child session')} reports: {said}"]
 
 
 def _delegate_script(turn: Turn, available: set[str]) -> list[Any]:
@@ -1154,10 +1159,6 @@ def _read_turn(messages: Sequence[ModelMessage], attached: tuple[Attached, ...])
                 returns.append(part.content)
                 outcomes.append(part.outcome)
                 names.append(part.tool_name)
-            # A retry's shape before pydantic-ai 2.60, kept apart from `returns` like the newer one.
-            elif isinstance(part, RetryPromptPart) and part.tool_name:
-                said = part.content if isinstance(part.content, str) else str(part.content)
-                retries.append((part.tool_name, said))
     return Turn(
         prompt=prompt,
         returns=tuple(returns),

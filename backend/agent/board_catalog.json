@@ -475,6 +475,60 @@
       ],
       "description": "A component that allows selecting one or more options from a list."
     },
+    "Chart": {
+      "description": "A chart of a list of records, for numbers worth comparing or following over time.",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "bar",
+            "line",
+            "pie",
+            "scatter",
+            "stacked"
+          ],
+          "default": "bar",
+          "description": "A pie draws the first series alone, one slice per record."
+        },
+        "title": {
+          "$ref": "DynamicString"
+        },
+        "rows": {
+          "$ref": "DataBinding",
+          "description": "The records: a list of objects in the data, in the order to draw them."
+        },
+        "category": {
+          "type": "string",
+          "description": "The field that labels a record."
+        },
+        "series": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "label": {
+                "type": "string"
+              },
+              "field": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "field"
+            ]
+          },
+          "description": "One per value to draw: its name, and the field that holds it. Every record needs a plain number there; text, \"$12.50\" or \"12.50\", is not drawn."
+        },
+        "weight": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "rows",
+        "category",
+        "series"
+      ]
+    },
     "LoadBar": {
       "description": "One labelled horizontal bar showing value against max. Repeat it over rows to compare amounts; give every bar the same max.",
       "properties": {
