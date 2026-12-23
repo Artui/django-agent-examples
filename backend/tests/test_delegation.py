@@ -87,6 +87,10 @@ def _delegation(events: list[dict[str, Any]]) -> dict[str, Any]:
     }
 
 
+def _phases(events: list[dict[str, Any]]) -> list[str]:
+    return [event["value"]["phase"] for event in events if event.get("name") == SUBAGENT]
+
+
 def _assert_delegated_to_the_planner(events: list[dict[str, Any]]) -> None:
     """Opened once, on the card drawn for the call, with its steps inside, closed before the run."""
     seen = _delegation(events)
@@ -161,6 +165,7 @@ async def test_the_admin_agent_delegates_to_the_planner() -> None:
                 events.append(json.loads(line[6:]))
 
     _assert_delegated_to_the_planner(events)
+    assert "stoppable" not in _phases(events)
 
 
 @pytest.mark.django_db(transaction=True)
@@ -227,7 +232,7 @@ async def test_a_stopped_planner_is_reported_as_stopped(monkeypatch: pytest.Monk
                     continue
                 events.append(json.loads(line[6:]))
                 value = events[-1].get("value")
-                if events[-1].get("name") == SUBAGENT and value["phase"] == "stoppable":
+                if events[-1].get("name") == SUBAGENT and value["phase"] == "tool_result":
                     url = f"/agent/threads/thread-stop/delegations/{value['delegationId']}/stop/"
                     stopped = await client.post(url, headers=AUTH)
                     assert stopped.status_code == 202, stopped.content[:400]
@@ -236,7 +241,9 @@ async def test_a_stopped_planner_is_reported_as_stopped(monkeypatch: pytest.Monk
         "cancelled"
     ]
     assert events[-1]["type"] == "RUN_FINISHED"
-    assert tool_calls(events) == ["delegate_task"]
+    assert tool_calls(events).count("delegate_task") == 1
+    phases = _phases(events)
+    assert phases.index("tool_result") < phases.index("stop_requested")
     said = text(events)
     assert "You stopped the planner" in said
     assert "The planner says:" not in said
