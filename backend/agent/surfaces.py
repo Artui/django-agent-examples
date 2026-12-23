@@ -249,7 +249,10 @@ _DRAWINGS: tuple[tuple[str, Drawing], ...] = (
             longest_bookings,
         ),
     ),
-    (r"\bchart\b", Drawing("list_events", {"limit": 1000}, room_chart)),
+    (
+        r"^(?=.*\bchart\b)(?=.*\b(?:hours|rooms?)\b)",
+        Drawing("list_events", {"limit": 1000}, room_chart),
+    ),
     (r"\bhours\b|\brooms?\b", Drawing("list_events", {"limit": 1000}, room_hours)),
     (r"\bweek\b|\bdays?\b", Drawing("week_overview", {}, week_days)),
 )

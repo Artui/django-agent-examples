@@ -459,3 +459,11 @@ def _basic() -> set[str]:
     return set(
         "Text Image Icon Row Column List Card Divider Button TextField CheckBox ChoicePicker".split()
     )
+
+
+def test_a_chart_is_drawn_of_the_rooms_and_not_of_the_week() -> None:
+    chart = surfaces.drawing_for("draw a chart of the hours per room")
+    week = surfaces.drawing_for("draw a chart of my week")
+
+    assert chart is not None and chart.surface is surfaces.room_chart
+    assert week is not None and week.surface is surfaces.week_days

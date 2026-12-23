@@ -895,8 +895,7 @@ dependencies = [
     #     widgets are an opt-in not set here: the board's are the React app's.
     #   - A release that re-vendored, so the frontends' ranges moved with it. Deleting,
     #     printing, retrying and sharing a saved widget, grouped child sessions and a Stop
-    #     on a running sub-agent all come on with no setting. The Svelte app's
-    #     German `strings` owe the new ones a translation.
+    #     on a running sub-agent all come on with no setting.
     "django-admin-agent>=0.77.0",
     # Declared because `agent/tools.py` and `agent/scripted.py` import it
     # directly: `RunContext` and `ToolReturn` for the server-side tools, and
