@@ -25,6 +25,7 @@ from django_spec_agents.policy.audit.logging_audit_logger import LoggingAuditLog
 from django_spec_agents.spec_tools import SpecToolset
 
 from agent.auth import token_or_sign_in_session_user
+from agent.board_catalog import BOARD_CATALOG
 from agent.child_sessions import child_sessions, drain, inbound_queue, run_store, runner
 from agent.delegation import delegation
 from agent.guide_sets import BOARD_CLIENT_TOOLS
@@ -106,9 +107,9 @@ agent = AGUIServer(
     # the agent config, and the capability orders itself before the handler that
     # raises the card.
     #
-    # Beside the inline hand-off, a durable one: `start_session` opens a whole thread on
-    # the MCP agent, which runs headless and reports into this thread's inbox when it
-    # settles; the report wakes this thread, and `drain` hands it to the model. The tool
+    # Beside the inline hand-off, a durable one: `start_session` opens a whole thread on the
+    # MCP agent, or on this one, which runs headless and reports into this thread's inbox when
+    # it settles; the report wakes this thread, and `drain` hands it to the model. The tool
     # result names the child's thread, which is what the card links to after a reload.
     #
     # And the admin agent's `query_model`, for staff and their own events alone: see
@@ -288,7 +289,10 @@ agent = AGUIServer(
         },
         # A2UI surfaces: a page that posts a catalog is offered `render_a2ui`, which draws
         # from that catalog. The React app posts one; the others are not offered the tool.
+        # A run with no page, a routine's or a child session's, draws from the copy held here.
+        # It joins each such run's context, so it costs its size there, under `max_chars` below.
         a2ui_enabled=True,
+        a2ui_catalog=BOARD_CATALOG,
         # A live save asks this model once for the recipe its refreshes follow; no refresh does.
         widget_compiler_model=build_widget_compiler_model(),
         # The catalog shares one ceiling with what else the page posts, and the page map,

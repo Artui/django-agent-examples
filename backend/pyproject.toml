@@ -362,7 +362,11 @@ dependencies = [
     # back, a forked thread's included, where 0.112.0's stopped at the fork. A drawing
     # made before a fork can be saved as a widget there. `test_surfaces.py` and
     # `test_widgets.py` hold both.
-    "django-ag-ui[specs,harness,mcp,connectors,a2ui]>=0.113.0",
+    #
+    # Raised to the transport whose `a2ui_catalog=` lets a run no page starts draw: a
+    # routine's firing and a child session. Stopping a running delegation, sharing a saved
+    # widget and deleting a routine arrived with it or one release below, with no setting.
+    "django-ag-ui[specs,harness,mcp,connectors,a2ui]>=0.115.0",
     # Declared because `connectors/` imports each directly; all four arrive under
     # the [connectors] extra above, which is rule 1's case.
     #
@@ -551,7 +555,10 @@ dependencies = [
     # Python 3.12 and later the line was stored unmarked, so the chat could not hide it.
     # `test_child_sessions.py` holds that, though the floor job's Python 3.11 cannot show it
     # failing. A child session's thread is also titled from its first message.
-    "django-spec-agents>=0.51.0",
+    #
+    # Raised to the runtime the transport requires, which keeps a widget's files and can
+    # move a widget between personal and shared. It adds a migration, so run `migrate`.
+    "django-spec-agents>=0.52.0",
     # The spec kernel, declared because both spec sets are written in it:
     # `board/specs.py` with DRF in its seats, and `agent/mcp_server.py` with the
     # kernel's own validator, presenters and permission checks, over the same
@@ -880,7 +887,10 @@ dependencies = [
     #     row. An event reaches only its owner, and Django's own admin registers users.
     #     The board mount's `query_model` is that function too. The sidebar's own saved
     #     widgets are an opt-in not set here: the board's are the React app's.
-    "django-admin-agent>=0.74.0",
+    #   - A release that re-vendored, so the frontends' ranges moved with it. Deleting,
+    #     printing, retrying and sharing a saved widget, grouped child sessions and a Stop
+    #     on a running sub-agent all come on with no setting.
+    "django-admin-agent>=0.77.0",
     # Declared because `agent/tools.py` and `agent/scripted.py` import it
     # directly: `RunContext` and `ToolReturn` for the server-side tools, and
     # `FunctionModel` plus the message parts for the scripted stand-in. It arrives
