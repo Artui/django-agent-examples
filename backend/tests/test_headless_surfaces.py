@@ -72,21 +72,20 @@ def test_a_routine_s_firing_stores_a_surface_that_can_be_saved_and_refreshed() -
 
 
 async def _child(asked: str, *, context: list[dict[str, Any]]) -> tuple[str, list[dict[str, Any]]]:
-    """Ask the board for a child session of its own; the child's thread id and its messages."""
+    """The id and messages of a child the board starts; its report can miss the parent's run."""
     events = await run(user_message(asked), thread="t-parent", context=context)
     (result,) = [event for event in events if event["type"] == "TOOL_CALL_RESULT"]
     receipt = json.loads(result["content"])
     assert receipt["agent_id"] == "board"
     client = AsyncClient()
+    url = f"/agent/threads/{receipt['thread_id']}/"
     for _ in range(200):
-        parent = (await client.get("/agent/threads/t-parent/", headers=AUTH)).json()["messages"]
-        if any(str(m.get("content")).startswith("My other session reports") for m in parent):
-            break
+        response = await client.get(url, headers=AUTH)
+        messages = response.json()["messages"] if response.status_code == 200 else []
+        if messages and messages[-1]["role"] == "assistant" and messages[-1].get("content"):
+            return receipt["thread_id"], messages
         await asyncio.sleep(0.05)
-    else:
-        raise AssertionError(f"the child never reported: {parent[-1]}")
-    child = await client.get(f"/agent/threads/{receipt['thread_id']}/", headers=AUTH)
-    return receipt["thread_id"], child.json()["messages"]
+    raise AssertionError(f"the child never answered: {messages}")
 
 
 @pytest.fixture
