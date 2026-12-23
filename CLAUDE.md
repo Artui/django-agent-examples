@@ -70,8 +70,8 @@ Rules for the manifests:
 ## Traps
 
 - **A tool function's docstring is data**: the model reads it as the tool's description. Do not
-  shorten one to tidy it. A spec's docstring is not: the model reads `descriptions` in
-  `board/specs.py`, or the `description=` a tool is registered with.
+  shorten one to tidy it. For a board spec the model reads `descriptions` in `board/specs.py`
+  instead, but `/agent/tools/` serves the callable's docstring to the browser.
 - **The order of the branches in `agent/scripted.py` matters.** Several match the same words, and
   the first one wins.
 - **`slot_is_free` compares start hours only.** An event's duration blocks no other slot, and the
@@ -80,7 +80,8 @@ Rules for the manifests:
   unscoped store lists another agent's threads.
 - **`VITE_DEMO_TOKEN` is read as `import.meta.env.VITE_DEMO_TOKEN`, in full.** Vite does not
   replace a read through an alias, and the token is then dropped in silence.
-- **`demo-token-not-a-secret` is allowed by its value in `.gitleaks.toml`.** Any other token in a
-  curl command fails the secret scan.
+- **`demo-token-not-a-secret` is allowed by its value in `.gitleaks.toml`.** Any other token
+  on the same line as its `curl` fails the secret scan. A header on a continuation line is not
+  seen by that rule.
 - **`upstream-drift.yml` never runs on a pull request.** `tests/test_upstream_drift_workflow.py`
   is what checks a change to it.

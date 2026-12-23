@@ -116,7 +116,7 @@ async def test_a_typed_answer_works_as_well_as_a_chosen_one() -> None:
 
 @pytest.mark.django_db(transaction=True)
 async def test_a_chosen_option_is_matched_to_the_page_not_parsed() -> None:
-    """This label carries no time, so parsing it would only ask the same question again."""
+    """This label carries no time, so parsing it would ask the user to rephrase it."""
     await _seed()
     worded = {
         **PAGE,

@@ -740,7 +740,7 @@ def _book_script(turn: Turn, available: set[str]) -> list[Any]:
 # --- the file the user attached -----------------------------------------------
 
 # What makes an utterance about the attachment rather than about the board. Kept
-# narrow on purpose: see the routing comment in `_respond`.
+# narrow: the manifest rides every later turn, so a file alone must not claim one.
 _ABOUT_THE_FILE = re.compile(r"\b(import|csv|file|attachment|attached|upload(?:ed)?|these)\b")
 
 _ASKING_WHAT_IT_SAYS = re.compile(r"\b(what|read|says?|show|summar|contain)\b")
