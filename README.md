@@ -241,7 +241,7 @@ rights is refused on the next call, and can still stop.
 | `/board/` and its form | `/admin/` and its assistant, `/admin-agent/` |
 | `/api/events/` | `/mcp-agent/`, the agent whose tools come from an MCP server |
 | The board agent's operations, its week overview and the planner's free hours | `/answers/`, the one-click answers |
-| What a saved widget reads and what its button does | The conversations, the saved widgets, routines and the sessions an agent starts |
+| What a saved widget reads and what its button does, and the people `@` finds | The conversations, `#` included, the saved widgets, routines and the sessions an agent starts |
 
 What that means in use:
 
@@ -323,6 +323,7 @@ scripted model instead, which checks the driver without a key.
 | Refetch after a write the page did not make | the component's `ag-ui-run-finished` event |
 | Co-edit one object with the agent | AG-UI shared state, in the React app's week note |
 | Read a file the user attached | `attachment_store=` and the composer's `data-attachments-url` |
+| Mention a person with `@`, or one of your own conversations with `#` | `mentions=` and the composer's `data-mentions-url` ([Mentions](#a-mention-is-an-id-and-the-id-is-a-claim)) |
 | Ask the user a question mid-run | `askUser`, the component's built-in `ask_user` frontend tool |
 | Resume or fork a past run | `step_store=` and the ⭯ panel's `data-runs-url` |
 | Launch a prompt the page completes | a skill with a `{placeholder}`, filled from `skillContext` |
@@ -435,14 +436,14 @@ again afterwards rather than assuming (see the notes below).
 
 ## Things that are not obvious
 
-Eighteen things that cost us time, each one its own heading so you can skim the
+Nineteen things that cost us time, each one its own heading so you can skim the
 outline and read only what is about to bite you. Nothing here is a workaround for a
 broken package — most of it is a seam that behaves correctly and differently from
 how it reads.
 
 - **Driving a page** — [native drag and drop](#the-board-must-use-native-html5-drag-and-drop) · [dispatch is not outcome](#a-page-action-reports-that-it-fired-not-that-it-worked) · [a page that saves late](#a-page-that-saves-asynchronously-should-say-so) · [the context field goes nowhere](#runagentinputcontext-does-not-reach-the-model) · [embedded needs a bounded box](#placementembedded-fills-the-box-the-host-gives-it) · [scrolling](#both-ends-of-a-two-axis-scroll-are-not-centred)
 - **Approvals and writes** — [two confirmation mechanisms](#there-are-two-confirmation-mechanisms-and-they-are-not-variants-of-each-other) · [a server write the page cannot see](#a-server-side-write-is-invisible-to-the-page-showing-the-data) · [which refusal it is](#a-refused-write-says-which-kind-of-refusal-it-is) · [a batch of gated writes](#a-batch-of-gated-writes-asks-once-per-call-in-that-calls-own-card)
-- **Channels to and from the model** — [shared state](#shared-state-is-the-other-channel-and-it-is-not-a-substitute) · [attachments](#an-attached-file-never-travels-on-the-wire) · [skills](#a-skill-either-publishes-its-prompt-or-keeps-it) · [voice](#voice-is-one-method-and-the-gallerys-is-scripted-like-the-model) · [asking a question](#asking-a-question-is-a-tool-call-not-an-interrupt)
+- **Channels to and from the model** — [shared state](#shared-state-is-the-other-channel-and-it-is-not-a-substitute) · [attachments](#an-attached-file-never-travels-on-the-wire) · [mentions](#a-mention-is-an-id-and-the-id-is-a-claim) · [skills](#a-skill-either-publishes-its-prompt-or-keeps-it) · [voice](#voice-is-one-method-and-the-gallerys-is-scripted-like-the-model) · [asking a question](#asking-a-question-is-a-tool-call-not-an-interrupt)
 - **Runs that outlive a page** — [resuming](#a-resumed-run-is-a-new-run-seeded-from-a-snapshot) · [reading the run list](#the-run-list-is-readable-and-has-one-rough-edge-left) · [errors after the first byte](#an-error-after-the-first-byte-of-a-stream-is-an-event-not-a-status-code)
 
 ### The board must use native HTML5 drag and drop
@@ -585,6 +586,18 @@ Two consequences worth knowing: a large file costs one upload rather than a payl
 every turn, and — because the manifest is derived from the *messages* — it rides every
 later turn of the conversation, which is durable across a reload and therefore not a
 signal that the current question is about the file.
+
+### A mention is an id, and the id is a claim
+
+Type `@mem` and pick *member*, or `#` and pick an earlier conversation. The message reads
+as plain text and carries an id for each in its `metadata`. The server asks each source to
+find that id again, in every run, as the person who sent it, so a thread id somebody made
+up, or one of another person's threads, reaches the model as *not found or not permitted*.
+`agent/people.py` and `agent/conversations.py` are the two sources.
+
+The model is told a short text and the id, not what the conversation says. It reads that
+with `read_conversation`, a tool that asks the store for the caller's own thread and finds
+nothing else. Try *what was said in #…* after picking one, or *who is @member*.
 
 ### A skill either publishes its prompt or keeps it
 

@@ -8,8 +8,11 @@ from django_spec_agents import AgentDeps
 from pydantic_ai import RunContext, ToolReturn
 
 from agent.board_events import board_events
+from agent.conversations import read_conversation
 
 registry = ToolRegistry()
+
+tool(registry, category=ToolCategory.INTROSPECT, summary="Read a conversation")(read_conversation)
 
 
 @tool(registry, category=ToolCategory.INTROSPECT, summary="Week overview")

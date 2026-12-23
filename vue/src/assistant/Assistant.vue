@@ -203,6 +203,7 @@ onBeforeUnmount(() => {
       :data-thread-status="AGENT === 'mcp' ? 'poll' : undefined"
       :data-detach-runs="BASE === '/agent/' ? '' : undefined"
       :data-attachments-url="BASE === '/agent/' ? '/agent/attachments/' : undefined"
+      :data-mentions-url="BASE === '/agent/' ? '/agent/mentions/' : undefined"
       :data-runs-url="`${BASE}runs/`"
       :data-transcribe-url="BASE === '/agent/' ? '/agent/transcribe/' : undefined"
       data-prompt-chips=""

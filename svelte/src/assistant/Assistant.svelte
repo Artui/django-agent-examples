@@ -90,10 +90,12 @@
     // Read once, at connect: set before the element is inserted.
     chat.setAttribute("endpoint", BASE);
     chat.setAttribute("data-tools-url", `${BASE}tools/`);
-    // Skills, attachments and transcription live on the board mount only: the MCP mount has none.
+    // Skills, attachments, mentions and transcription live on the board mount only: the MCP
+    // mount has none.
     if (BASE === "/agent/") {
       chat.setAttribute("data-skills-url", `${BASE}skills/`);
       chat.setAttribute("data-attachments-url", `${BASE}attachments/`);
+      chat.setAttribute("data-mentions-url", `${BASE}mentions/`);
       chat.setAttribute("data-transcribe-url", `${BASE}transcribe/`);
       chat.setAttribute("data-skill-editor-url", "/agent/skills/editor/");
       chat.setAttribute("data-skill-editor-button", "");

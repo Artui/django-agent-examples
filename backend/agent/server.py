@@ -11,14 +11,10 @@ from django_ag_ui.connectors import ConnectorMount
 from django_spec_agents import (
     ApprovalReviewerConfig,
     ReviewedApprovals,
-    ScopedConversationStore,
     ToolGuardConfig,
 )
 from django_spec_agents.contrib.store.default_attachment_store import (
     DefaultAttachmentStore,
-)
-from django_spec_agents.contrib.store.default_conversation_store import (
-    DefaultConversationStore,
 )
 from django_spec_agents.contrib.store.default_step_store import DefaultStepStore
 from django_spec_agents.policy.audit.logging_audit_logger import LoggingAuditLogger
@@ -26,11 +22,13 @@ from django_spec_agents.spec_tools import SpecToolset
 
 from agent.board_catalog import BOARD_CATALOG
 from agent.child_sessions import child_sessions, drain, inbound_queue, run_store, runner
+from agent.conversations import conversation_store, conversations
 from agent.delegation import delegation
 from agent.guide_sets import BOARD_CLIENT_TOOLS
 from agent.guide_sets import load as load_guides
 from agent.impersonation import answers_as_it_was_asked, board_deps, signed_in_user
 from agent.model import build_demo_model, build_reviewer_model, build_widget_compiler_model
+from agent.people import people
 from agent.staff_reads import staff_reads
 from agent.tools import registry as tool_registry
 from agent.transcribe import ScriptedTranscriptionBackend
@@ -167,10 +165,13 @@ agent = AGUIServer(
         views=True,
     ),
     connector_editor=True,
-    # Scoped, because the admin mount keeps its conversations in the same table
-    # for the same person: unscoped, each drawer listed the other's threads, and
-    # opening one continued it under the wrong agent. See `admin_server.py`.
-    conversation_store=ScopedConversationStore(DefaultConversationStore(), scope="board"),
+    # The mount's own part of the table: `agent/conversations.py`.
+    conversation_store=conversation_store,
+    # Mentions: `@` finds a person and `#` one of the caller's own conversations, served at
+    # `mentions/`, which `data-mentions-url` in the apps points at. A message carries ids, each
+    # looked up again in every run as the run's user, so a forged one tells the agent nothing.
+    # The agent gets a short text and the id; `read_conversation` reads what was said.
+    mentions=[people, conversations],
     # A surface is pushed beside the conversation rather than stored in it, so a reopened
     # thread would say "drawn above" under nothing. This puts each one back from the
     # caller's own stored runs, a forked thread's from before the fork included. It takes
