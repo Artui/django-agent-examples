@@ -1,5 +1,5 @@
 /**
- * The gallery's A2UI catalog: the component's basic one, plus one of this app's own.
+ * The gallery's A2UI catalog: the component's basic one, its Chart, and one of this app's own.
  *
  * A surface the agent draws names components from here and nothing else, so a host
  * widens what can be drawn by adding to this object, never by accepting markup. The
@@ -8,9 +8,12 @@
  * It is exported as one object because every place that draws a stored surface needs
  * the same one: a surface keeps the catalog id it was drawn under. A change that
  * breaks a drawn surface takes a new id.
+ *
+ * The backend holds the document this makes, for the runs no page starts. After a change
+ * here, `pnpm catalog` records it again in `backend/agent/board_catalog.json`.
  */
 
-import type { registerA2ui } from "@artooi/agents-web-components/a2ui";
+import { chartComponent, type registerA2ui } from "@artooi/agents-web-components/a2ui";
 import "./surfaces.css";
 
 type HostCatalog = NonNullable<NonNullable<Parameters<typeof registerA2ui>[1]>["catalog"]>;
@@ -94,9 +97,12 @@ const loadBar: Renderer = (component, scope) => {
   return root;
 };
 
+const chart = chartComponent();
+
 export const boardCatalog: HostCatalog = {
   catalogId: "https://github.com/Artui/django-agent-examples/a2ui/board/v1",
   components: {
+    ...chart.components,
     LoadBar: {
       description:
         "One labelled horizontal bar showing value against max. Repeat it over rows to compare amounts; give every bar the same max.",
@@ -109,5 +115,5 @@ export const boardCatalog: HostCatalog = {
       required: ["label", "value", "max"],
     },
   },
-  renderers: { LoadBar: loadBar },
+  renderers: { ...chart.renderers, LoadBar: loadBar },
 };

@@ -16,6 +16,7 @@ from pydantic_ai import ModelRetry
 from rest_framework.authtoken.models import Token
 
 from agent import surfaces
+from agent.board_catalog import BOARD_CATALOG
 from agent.staff_reads import _staff_request, query_model
 from board.models import Event
 from tests.connectors_server import free_port, rooms_server
@@ -41,12 +42,10 @@ from tests.wire import (
 )
 
 REPO = Path(__file__).resolve().parents[2]
-# What the React app posts, captured from a run it sent.
-CATALOG = json.loads((Path(__file__).parent / "fixtures" / "react_a2ui_catalog.json").read_text())
 POSTED = [
     {
         "description": A2UI_SCHEMA_CONTEXT_DESCRIPTION,
-        "value": json.dumps(CATALOG, separators=(",", ":")),
+        "value": json.dumps(BOARD_CATALOG, separators=(",", ":")),
     }
 ]
 
@@ -141,10 +140,23 @@ def test_a_surface_is_drawn_from_a_tool_s_rows_with_the_host_component(
 
     assert tool_calls(events) == [tool, "render_a2ui"]
     surface, components, data = _drawn(events)
-    assert surface["catalogId"] == CATALOG["catalogId"]
+    assert surface["catalogId"] == BOARD_CATALOG["catalogId"]
     shown = [{key: row[key] for key in row if key != "id"} for row in data["rows"]]
     assert (shown, data["most"]) == (rows, most)
     _assert_bound(components, data)
+
+
+@pytest.mark.django_db(transaction=True)
+def test_a_chart_names_fields_its_rows_have_and_holds_plain_numbers(board: Any) -> None:
+    events = async_to_sync(partial(run, context=POSTED))(
+        user_message("draw a chart of the hours per room")
+    )
+
+    _, components, data = _drawn(events)
+    (chart,) = [component for component in components if component["component"] == "Chart"]
+    assert data == {"rows": [{"room": "Aurora", "hours": 4}, {"room": "Basalt", "hours": 2}]}
+    assert chart["rows"] == {"@path": "/rows"}
+    assert {chart["category"], chart["series"][0]["field"]} == data["rows"][0].keys()
 
 
 @pytest.mark.django_db(transaction=True)
@@ -429,9 +441,12 @@ def test_drawing_the_board_is_left_to_the_mcp_view() -> None:
 def test_the_captured_catalog_is_the_one_the_react_app_declares() -> None:
     declared = (REPO / "react/src/assistant/boardCatalog.ts").read_text()
 
-    assert f'catalogId: "{CATALOG["catalogId"]}"' in declared
-    (name,) = set(CATALOG["components"]) - _basic()
-    host = CATALOG["components"][name]
+    assert f'catalogId: "{BOARD_CATALOG["catalogId"]}"' in declared
+    added = set(BOARD_CATALOG["components"]) - _basic()
+    assert added == {"Chart", "LoadBar"}
+    assert "...chart.components," in declared
+    name = "LoadBar"
+    host = BOARD_CATALOG["components"][name]
     assert f"{name}: {{" in declared
     assert json.dumps(host["description"]) in declared
     assert f"required: {json.dumps(host['required'])}" in declared
@@ -444,3 +459,11 @@ def _basic() -> set[str]:
     return set(
         "Text Image Icon Row Column List Card Divider Button TextField CheckBox ChoicePicker".split()
     )
+
+
+def test_a_chart_is_drawn_of_the_rooms_and_not_of_the_week() -> None:
+    chart = surfaces.drawing_for("draw a chart of the hours per room")
+    week = surfaces.drawing_for("draw a chart of my week")
+
+    assert chart is not None and chart.surface is surfaces.room_chart
+    assert week is not None and week.surface is surfaces.week_days

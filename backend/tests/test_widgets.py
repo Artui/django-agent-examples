@@ -48,6 +48,7 @@ WIDGETS = "/agent/widgets/"
 MEMBER = {"authorization": f"Token {MEMBER_TOKEN}"}
 STRANGER = {"authorization": "Token stranger-token"}
 HOURS = "draw the hours booked per room"
+CHART = "draw a chart of the hours per room"
 LONGEST = "draw the longest bookings"
 SCREEN = "draw what is on my screen"
 READ_BOARD = {
@@ -155,6 +156,7 @@ def _read(response: Any) -> dict[str, Any]:
     ("asked", "page", "bound"),
     [
         (HOURS, None, ["/count", "/most", "/rows"]),
+        (CHART, None, ["/rows"]),
         (LONGEST, None, ["/count", "/most", "/rows"]),
         (SCREEN, PAGE, ["/backlog", "/filter", "/most", "/scheduled"]),
     ],

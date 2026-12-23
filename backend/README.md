@@ -32,6 +32,7 @@ ASGI is not optional — the agent endpoint streams.
 | `agent/tools.py` | Server-side tools that are not board operations. |
 | `agent/staff_reads.py` | django-admin-agent's `query_model` on the board mount, for staff. |
 | `agent/surfaces.py` | The A2UI surfaces the offline model draws, and the read each is fed by. |
+| `agent/board_catalog.py` | The React app's A2UI catalog, for the runs no page starts. |
 | `agent/widgets.py` | Which of those may be kept as [saved widgets](#saved-widgets), and what their button calls. |
 | `agent/scripted_compiler.py` | The offline model that writes a live widget's recipe. |
 | `agent/scripted.py` | The offline model. |
@@ -241,6 +242,8 @@ thread instead, and the thread shows under "Needs you" in the agents home.
   SQLite file and no broker is involved.
 - The board mount serves the routines editor under `/agent/routines/`, and each row
   of `/agent/threads/` names the routine whose firing started it.
+- A firing can draw, from the catalog in `agent/board_catalog.py`: its thread shows the
+  surface in the React app, where it can be saved like any other.
 - Asked for one in the chat (*set up a weekly recap*), the agent writes it itself: nothing
   is saved until the member approves the card, and a firing cannot write routines.
 
@@ -271,6 +274,7 @@ the drawn data again. A refresh asks no model: it makes the calls as whoever is 
 | Ask for | Live | Fed by |
 | --- | --- | --- |
 | *draw the hours booked per room* | yes | `list_events` |
+| *draw a chart of the hours per room* | yes | `list_events` |
 | *draw the longest bookings* | yes; filled for staff only | `query_model` |
 | *draw what is on my screen* | yes; the browser answers | `read_board`, a tool of the page's |
 | *draw my week* | snapshot only | `week_overview` |
