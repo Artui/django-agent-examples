@@ -115,8 +115,7 @@ dependencies = [
     # than a row of empty fields, and a `many=True` service spec is refused when
     # the toolset is built. The board declares no affordance, every one of its
     # tools answers with an event or a list of them, and no spec is `many=True`,
-    # so this suite reads the same at either floor; the reason to take it is
-    # currency, as above.
+    # so the `[spec-tools]` half changes nothing this suite reads.
     #
     # A later move is an SSE heartbeat and a delegated sub-agent stopped when
     # the client that asked for it disconnects. Neither reaches this suite:
