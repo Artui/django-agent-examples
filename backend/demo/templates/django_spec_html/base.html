@@ -14,7 +14,7 @@ td, th { padding: 0.25rem 0.75rem 0.25rem 0; text-align: left; }
 </style>
 </head>
 <body>
-{% if impersonator %}{% include "support/banner.html" with actor=impersonator subject=user only %}{% endif %}
+{% if impersonator %}{% include "support/banner.html" with actor=impersonator subject=user %}{% endif %}
 <nav><a href="{% url 'board' %}">Board</a><a href="{% url 'board-add' %}">Add an event</a>{% if impersonator or user.is_staff %}<a href="{% url 'support' %}">Support</a>{% endif %}</nav>
 <main>
 {% block content %}{% endblock %}

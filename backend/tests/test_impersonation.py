@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 from io import StringIO
 from typing import Any
 
@@ -113,6 +114,27 @@ def test_start_and_stop_need_the_csrf_token_their_page_carries(people: tuple[Any
     assert client.post(begin, {"csrfmiddlewaretoken": str(token)}).status_code == 302
     assert client.post("/support/stop/").status_code == 403
     assert Impersonation.objects.exists()
+
+
+@pytest.mark.parametrize(
+    ("page", "is_staff"),
+    [("/board/", True), ("/board/add/", True), ("/support/", True), ("/board/", False)],
+)
+def test_the_banner_s_own_stop_button_works(
+    people: tuple[Any, Any], page: str, is_staff: bool
+) -> None:
+    """Posts the form as drawn: a token read from the context hides a form that has none."""
+    demo, member = people
+    switch(demo, member)
+    get_user_model().objects.filter(pk=demo.pk).update(is_staff=is_staff)
+    client = signed_in(demo, enforce_csrf_checks=True)
+
+    drawn = _body(client.get(page)).split('action="/support/stop/">', 1)[1].split("</form>")[0]
+    token = re.search(r'name="csrfmiddlewaretoken" value="([^"]+)"', drawn)
+
+    assert token is not None
+    assert client.post("/support/stop/", {"csrfmiddlewaretoken": token[1]}).status_code == 302
+    assert not Impersonation.objects.exists()
 
 
 def test_someone_not_signed_in_is_sent_to_sign_in(people: tuple[Any, Any]) -> None:

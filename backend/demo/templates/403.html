@@ -1,8 +1,8 @@
 {% extends "django_spec_html/base.html" %}
-{# A refused page names no `impersonator`, so the way to stop is read from the login instead. #}
+{# A refused page names no `impersonator`, so the way to stop is read from the login. #}
 {% block title %}Not allowed{% endblock %}
 {% block content %}
-{% with switch=impersonation %}{% if switch %}{% include "support/banner.html" with actor=switch.actor subject=switch.subject only %}{% endif %}{% endwith %}
+{% with switch=impersonation %}{% if switch %}{% include "support/banner.html" with actor=switch.actor subject=switch.subject %}{% endif %}{% endwith %}
 <h1>Not allowed</h1>
 <p>{{ exception|default:"You may not open this page." }}</p>
 {% endblock %}

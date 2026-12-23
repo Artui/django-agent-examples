@@ -3,7 +3,7 @@
 {% block content %}
 <h1>Support</h1>
 {% with switch=impersonation %}{% if switch %}
-{% include "support/banner.html" with actor=switch.actor subject=switch.subject only %}
+{% include "support/banner.html" with actor=switch.actor subject=switch.subject %}
 {% else %}
 <p>You are viewing your own board.</p>
 {% endif %}{% endwith %}
