@@ -25,6 +25,11 @@ def signed_in_user(request: HttpRequest) -> Any:
     return user
 
 
+def request_principal(request: HttpRequest) -> Any:
+    """Whom a read outside the agent's tools runs as: the customer while the switch is on."""
+    return getattr(request, "runs_as", None) or request.user
+
+
 def board_deps(request: HttpRequest) -> AgentDeps:
     """A headless run, a routine's for one, passes no sign-in, so it runs as its own person."""
     principal = getattr(request, "runs_as", None)

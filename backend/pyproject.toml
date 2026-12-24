@@ -899,7 +899,10 @@ dependencies = [
     #   - A release that re-vendored, so the frontends' ranges moved with it. Deleting,
     #     printing, retrying and sharing a saved widget, grouped child sessions and a Stop
     #     on a running sub-agent all come on with no setting.
-    "django-admin-agent>=0.77.0",
+    #   - A release that re-vendored, so the frontends' ranges moved with it, for the menu
+    #     `@` and `#` open. The admin mount has no mention source, so its composer has none.
+    #     Nested arguments in a card, and Print all on the saved widgets, come on with no setting.
+    "django-admin-agent>=0.78.0",
     # Declared because `agent/tools.py` and `agent/scripted.py` import it
     # directly: `RunContext` and `ToolReturn` for the server-side tools, and
     # `FunctionModel` plus the message parts for the scripted stand-in. It arrives

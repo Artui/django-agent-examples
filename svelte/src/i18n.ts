@@ -90,6 +90,7 @@ export const CHAT: Partial<UiStrings> = {
   toolPayloadEmpty: "Keine",
   toolPayloadItems: "Einträge ({count})",
   toolPayloadFields: "Felder ({count})",
+  toolPayloadItemOf: "{index} von {count}",
   // The planner sub-agent's row, on a run that delegates to it.
   subAgentWorking: "Arbeitet...",
   subAgentDelegatedTo: "An {agent} übergeben",
@@ -194,6 +195,7 @@ export const CHAT: Partial<UiStrings> = {
   announceResponding: "Der Assistent antwortet",
   announceAnswerReady: "Der Assistent hat geantwortet",
   announceAwaitingDecision: "{count} Aktion wartet auf deine Genehmigung",
+  announceAwaitingAnswer: "Eine Frage wartet auf deine Antwort",
   announceFailed: "Die Antwort ist fehlgeschlagen",
   announceStopped: "Antwort angehalten",
   // Tool cards. The English statuses lead with a glyph; these say it in words.
@@ -237,6 +239,8 @@ export const CHAT: Partial<UiStrings> = {
     "Dieser Lauf lässt sich nicht mehr fortsetzen. Verzweige ihn, um von dort in einem neuen Gespräch weiterzumachen.",
   conversationNotLoaded:
     "Das Gespräch konnte nicht vom Server geladen werden, deshalb wurde nichts gesendet. Versuch es noch einmal.",
+  // Mentions: the note in the menu when a search fails.
+  mentionsFailed: "Die Suche ist fehlgeschlagen. Tippe weiter, um es noch einmal zu versuchen.",
   // Attachments and voice.
   removeAttachment: "Anhang entfernen",
   retryUpload: "Hochladen wiederholen",

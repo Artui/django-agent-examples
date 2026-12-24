@@ -7,7 +7,7 @@ import html
 import json
 import re
 from collections.abc import AsyncIterator, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from asyncio import sleep
 from typing import Any
 
@@ -71,6 +71,17 @@ class Attached:
 
 
 @dataclass(frozen=True)
+class Mentioned:
+    """One thing the user mentioned, as the run instructions describe it."""
+
+    said: str
+    kind: str = ""
+    id: str = ""
+    # What the server found, or `None` where it refused.
+    told: str | None = None
+
+
+@dataclass(frozen=True)
 class Turn:
     """One user utterance and everything the tools have answered since."""
 
@@ -80,6 +91,7 @@ class Turn:
     outcomes: tuple[str, ...] = ()
     names: tuple[str, ...] = ()
     attached: tuple[Attached, ...] = field(default_factory=tuple)
+    mentioned: tuple[Mentioned, ...] = ()
     # Calls handed back to be tried again: not in `returns`, or a retry would advance `round`.
     retries: tuple[tuple[str, str], ...] = ()
 
@@ -115,6 +127,7 @@ class Turn:
             outcomes=tuple(self.outcomes[index] for index in keep),
             names=tuple(self.names[index] for index in keep),
             attached=self.attached,
+            mentioned=self.mentioned,
             retries=self.retries,
         )
 
@@ -134,7 +147,7 @@ def build_scripted_model() -> FunctionModel:
 
 
 async def _stream(messages: list[ModelMessage], info: AgentInfo) -> AsyncIterator[Any]:
-    turn = _read_turn(messages, _attached(info.instructions))
+    turn = _with_mentions(_read_turn(messages, _attached(info.instructions)), info.instructions)
     available = {definition.name for definition in info.function_tools}
     if SLOW_CUE in turn.prompt.lower() and "open_changelist" not in available:
         for word in SLOW_ANSWER.split():
@@ -192,6 +205,9 @@ def _respond(turn: Turn, available: set[str], instructions: str = "") -> list[An
     pressed = _pressed(turn.prompt)
     if pressed is not None:
         return _pressed_script(turn, available, pressed)
+
+    if turn.mentioned and _ABOUT_A_MENTION.search(_without_mentions(turn)):
+        return _mention_script(turn, available)
 
     widget = "read_widget" in available and (turn.round == 0 or "read_widget" in turn.names)
     if widget and _ABOUT_THE_WIDGET.search(text):
@@ -1145,6 +1161,50 @@ def _attached(instructions: str | None) -> tuple[Attached, ...]:
         Attached(id=match.group("id").strip(), name=match.group("name").strip())
         for match in _MANIFEST_LINE.finditer(instructions)
     )
+
+
+_MENTIONS_LABEL = "What the user mentioned in this conversation"
+_MENTION_LINE = re.compile(
+    r"- (?:(?P<said>.+?) \(kind: (?P<kind>[^,]+), id: (?P<id>[^)]+)\): (?P<told>.+)"
+    r"|not found or not permitted: (?P<refused>.+))"
+)
+_ABOUT_A_MENTION = re.compile(r"\b(who is|who are|about|said|say|read|discuss\w*|summari[sz]e)\b", re.I)
+
+
+def _with_mentions(turn: Turn, instructions: str | None) -> Turn:
+    """What this utterance mentions, read from the lines the server adds to the instructions."""
+    _, _, block = (instructions or "").partition(_MENTIONS_LABEL)
+    listed: list[Mentioned] = []
+    for line in block.splitlines()[2:]:
+        match = _MENTION_LINE.fullmatch(line)
+        if match is None:
+            break
+        if match["refused"] is not None:
+            listed.append(Mentioned(said=match["refused"]))
+        else:
+            listed.append(Mentioned(match["said"], match["kind"], match["id"], match["told"]))
+    return replace(turn, mentioned=tuple(one for one in listed if one.said in turn.prompt))
+
+
+def _without_mentions(turn: Turn) -> str:
+    said = turn.prompt
+    for one in turn.mentioned:
+        said = said.replace(one.said, " ")
+    return said
+
+
+def _mention_script(turn: Turn, available: set[str]) -> list[Any]:
+    """Reads each conversation named, once, and says what the server told of the rest."""
+    threads = [one for one in turn.mentioned if one.kind == "conversation"]
+    if threads and turn.round == 0 and "read_conversation" in available:
+        return [_calls([("read_conversation", {"conversation_id": one.id}) for one in threads])]
+    lines = [f"{one.said} is {one.told}." for one in turn.mentioned if one.kind == "person"]
+    for one, read in zip(threads, turn.returns, strict=False):
+        lines.append(f"In \"{one.told}\" this was said:\n\n{read}")
+    refused = [one.said for one in turn.mentioned if one.told is None]
+    if refused:
+        lines.append(f"I could not find {_join(refused)}, or you may not see it.")
+    return ["\n\n".join(lines)]
 
 
 def _read_turn(messages: Sequence[ModelMessage], attached: tuple[Attached, ...]) -> Turn:

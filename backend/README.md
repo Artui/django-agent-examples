@@ -44,6 +44,8 @@ ASGI is not optional — the agent endpoint streams.
 | `agent/transcribe.py` | The offline speech-to-text, on the same terms. |
 | `agent/auth.py` | Who is acting, on the agent endpoint. |
 | `agent/impersonation.py` | The same switch for a run, and the refusal of an approval from before it changed. |
+| `agent/people.py` | What `@` finds: the people in the organisation whose board is shown. |
+| `agent/conversations.py` | What `#` finds: the caller's own threads, and the tool that reads one. |
 | `agent/board_events.py` | The board a function tool reads, asked for through the spec so the policy is asked too. |
 
 ## Endpoints
@@ -62,6 +64,7 @@ ASGI is not optional — the agent endpoint streams.
 | `GET /agent/tools/` | Tool label catalog, for the chat element's cards. |
 | `GET /agent/skills/` | Skill catalog, for the prompt chips. |
 | `GET /agent/threads/` | Thread index, for the history drawer. |
+| `GET /agent/mentions/` | The characters that open a menu; with `?trigger=<name>&q=<text>`, what one finds. |
 | `POST /agent/attachments/` | Upload a file; answers with a ref, never the bytes. |
 | `GET /agent/attachments/<id>/` | Download one, owner-checked. |
 | `GET /agent/runs/` | Which runs have a snapshot, for the ⭯ checkpoint panel. |

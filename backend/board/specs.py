@@ -14,7 +14,7 @@ from django_spec_rest.service_specs.serializer_presenter import SerializerPresen
 from django_spec_rest.service_specs.serializer_validator import SerializerValidator
 from rest_framework.permissions import IsAuthenticated
 
-from board.selectors import list_events
+from board.selectors import list_colleagues, list_events
 from board.serializers import (
     CreateEventInputSerializer,
     EventSerializer,
@@ -66,6 +66,12 @@ list_events_spec = SelectorSpec(
             ),
         ),
     ),
+)
+
+# Not in the registry below, so neither the agent nor HTTP gets it: `agent/people.py` asks it for
+# the `@` menu, through a spec so that the impersonation policy is asked as it is for the board.
+list_colleagues_spec = SelectorSpec(
+    kind=SelectorKind.LIST, selector=list_colleagues, permissions=_signed_in
 )
 
 move_event_spec = ServiceSpec(

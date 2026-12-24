@@ -122,6 +122,9 @@ export function Assistant(props: AssistantProps) {
     // mounted and the button is not built at all, so uploads are opt-in per host
     // rather than per deployment.
     chat.setAttribute("data-attachments-url", "/agent/attachments/");
+    // Mentions: `@` opens a menu of people and `#` one of your own conversations. The
+    // server names the characters and answers each search (`agent/server.py`).
+    chat.setAttribute("data-mentions-url", "/agent/mentions/");
     // The ⭯ panel in the header, which only exists when this is set: it lists the
     // runs the server says have a snapshot to seed from. Type the next turn, then
     // pick resume, which continues this conversation, or fork, which opens a new one.
