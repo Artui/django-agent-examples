@@ -24,6 +24,16 @@ class EventSerializer(serializers.ModelSerializer):
         )
 
 
+class TeamEventSerializer(serializers.ModelSerializer):
+    """What a colleague's calendar would show: whose it is, and no handle to change it by."""
+
+    owner = serializers.CharField(source="owner.username")
+
+    class Meta:
+        model = Event
+        fields = ("title", "owner", "room", "day", "start_hour", "duration_hours")
+
+
 class SelectableEventSerializer(EventSerializer):
     """`EventSerializer`, narrowed to the fields a caller names in `?fields=`.
 

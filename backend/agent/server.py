@@ -21,7 +21,14 @@ from django_spec_agents.policy.audit.logging_audit_logger import LoggingAuditLog
 from django_spec_agents.spec_tools import SpecToolset
 
 from agent.board_catalog import BOARD_CATALOG
-from agent.child_sessions import child_sessions, drain, inbound_queue, run_store, runner
+from agent.child_sessions import (
+    child_sessions,
+    drain,
+    inbound_queue,
+    named_agent_work,
+    run_store,
+    runner,
+)
 from agent.conversations import conversation_store, conversations
 from agent.delegation import delegation
 from agent.guide_sets import BOARD_CLIENT_TOOLS
@@ -29,11 +36,12 @@ from agent.guide_sets import load as load_guides
 from agent.impersonation import answers_as_it_was_asked, board_deps, signed_in_user
 from agent.model import build_demo_model, build_reviewer_model, build_widget_compiler_model
 from agent.people import people
+from agent.skill_writes import own_skill_writes
 from agent.staff_reads import staff_reads
 from agent.tools import registry as tool_registry
 from agent.transcribe import ScriptedTranscriptionBackend
 from agent.widgets import widget_mount
-from board.models import Routine, Skill
+from board.models import Routine, Skill, WorkItem
 from connectors.models import Connector
 from connectors.oauth_flow import McpOAuthFlow
 from connectors.store import FernetCredentialStore
@@ -112,12 +120,19 @@ agent = AGUIServer(
     #
     # And the admin agent's `query_model`, for staff and their own events alone: see
     # `agent/staff_reads.py`.
-    toolsets=[child_sessions(), staff_reads()],
+    #
+    # And `delegate_to`, for an agent the message mentions: the task becomes a `WorkItem`,
+    # which `make worker` runs in a thread of its own as that agent on the person's behalf.
+    # `work_items` is how this mount knows such a thread: with no chain kept on it, as before the
+    # worker starts or once it is deleted, a run there is refused, never done as the person alone.
+    toolsets=[child_sessions(), staff_reads(), named_agent_work()],
+    work_items=WorkItem,
     inbound_queue=inbound_queue,
     child_threads=runner,
     capabilities=[
         delegation(),
         drain("board"),
+        own_skill_writes(),
         ReviewedApprovals(
             ApprovalReviewerConfig(
                 model=build_reviewer_model(),
@@ -167,7 +182,7 @@ agent = AGUIServer(
     connector_editor=True,
     # The mount's own part of the table: `agent/conversations.py`.
     conversation_store=conversation_store,
-    # Mentions: `@` finds a person and `#` one of the caller's own conversations, served at
+    # Mentions: `@` finds a person or an agent and `#` one of the caller's own conversations, served at
     # `mentions/`, which `data-mentions-url` in the apps points at. A message carries ids, each
     # looked up again in every run, `#` as the run's user and `@` as the customer viewed as, if
     # any, so a forged one tells the agent nothing.

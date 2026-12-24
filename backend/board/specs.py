@@ -14,13 +14,15 @@ from django_spec_rest.service_specs.serializer_presenter import SerializerPresen
 from django_spec_rest.service_specs.serializer_validator import SerializerValidator
 from rest_framework.permissions import IsAuthenticated
 
-from board.selectors import list_colleagues, list_events
+from board.permissions import MayViewEvents
+from board.selectors import list_colleagues, list_events, list_team_events
 from board.serializers import (
     CreateEventInputSerializer,
     EventSerializer,
     MoveEventInputSerializer,
     ReorderEventInputSerializer,
     SelectableEventSerializer,
+    TeamEventSerializer,
 )
 from board.services import create_event, move_event, reorder_event, slot_is_free
 
@@ -68,6 +70,17 @@ list_events_spec = SelectorSpec(
     ),
 )
 
+# The one read here that being signed in does not buy. An agent acting for a person needs both to
+# hold the permission, so asking an agent that has it does not lend it to somebody who has not.
+list_team_events_spec = SelectorSpec(
+    kind=SelectorKind.LIST,
+    selector=list_team_events,
+    presenter=SerializerPresenter(
+        TeamEventSerializer, field_audiences={"title": FieldMarking.label()}
+    ),
+    permissions=(*_signed_in, MayViewEvents()),
+)
+
 # Not in the registry below, so neither the agent nor HTTP gets it: `agent/people.py` asks it for
 # the `@` menu, through a spec so that the impersonation policy is asked as it is for the board.
 list_colleagues_spec = SelectorSpec(
@@ -104,9 +117,10 @@ create_event_spec = ServiceSpec(
 )
 
 # The one declaration site. The agent takes the whole registry (`agent/server.py`),
-# but HTTP names each operation, so a new one also needs its route in `board/views.py`.
+# but HTTP names each operation, so one the pages need also gets a route in `board/views.py`.
 registry = SpecRegistry()
 registry.register("list_events", list_events_spec, tags=("read",))
+registry.register("list_team_events", list_team_events_spec, tags=("read",))
 registry.register("move_event", move_event_spec, tags=("write",))
 registry.register("reorder_event", reorder_event_spec, tags=("write",))
 registry.register("create_event", create_event_spec, tags=("write",))
@@ -115,6 +129,10 @@ registry.register("create_event", create_event_spec, tags=("write",))
 # developer, so the agent's toolset takes these and never falls back to it.
 descriptions = {
     "list_events": "Every event on the signed-in user's board, scheduled and in the backlog.",
+    "list_team_events": (
+        "What everyone in the user's organisation has scheduled, and whose each event is. "
+        "Refused to anyone without permission to view events."
+    ),
     "create_event": (
         "Add an event to the board: scheduled when given a day and an hour, "
         "otherwise in the backlog."

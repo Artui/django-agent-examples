@@ -68,6 +68,9 @@ Ask the assistant:
   ([Drawn surfaces](#drawn-surfaces))
 - *in a session of its own, draw the hours booked per room*: the drawing is made in a
   conversation of its own, listed under this one, which reports back when it is done
+- *@triage book a retro on Friday at 18:00* or *@triage how busy is the team?*, picking
+  `@triage` from the menu and with `make worker` running: an agent with a user and permissions
+  of its own does it ([Named agents](#an-agent-that-is-somebody))
 
 To be someone else, set `VITE_DEMO_TOKEN` before `pnpm dev` or `pnpm build` in the
 React, Vue or Svelte app, or put it in that app's `.env.local` (git-ignored).
@@ -255,6 +258,8 @@ What that means in use:
 - **The explain button** on a customer's event finds nothing, since that answer is about the
   reader's own events. The team's brief works when both are in one organisation, as the two
   seeded users are.
+- **`@` offers no agent.** The customer never asked for its work, so only somebody who is
+  acting as themselves may hand an agent any.
 - **`query_model` is withheld**, so *draw the longest bookings* draws nothing while viewing.
 - **A widget can lag by a minute.** Its last values are kept per signed-in user, so a widget
   refreshed just before the switch shows those until it may be refreshed again.
@@ -337,6 +342,7 @@ scripted model instead, which checks the driver without a key.
 | Hand a question to a sub-agent, and show it working | `SubAgents` wrapped in `SubAgentObserver`, on the board and admin mounts |
 | Connect a remote MCP server over OAuth, for yourself or the team | `ConnectorMount` and the component's `data-connectors-url` ([Connectors](#connectors)) |
 | View the board as a customer, with a record of who really changed it | one `get_principal` hook for the pages and the API, and a `deps_factory` for the agent ([Impersonation](#impersonation)) |
+| Hand work to an agent that has permissions of its own | `agent_mention_source`, `DelegationToolset` and `work_items=` on the board mount ([Named agents](#an-agent-that-is-somebody)) |
 
 All four apps implement the first nine, and every one of them has been driven
 agent-side in a browser rather than only compiled. The admin surface adds two more
@@ -416,9 +422,10 @@ in it and no error to explain why. This backend adds
 
 ## How the pieces fit
 
-**One spec set, two transports.** The board's four operations are declared once
+**One spec set, two transports.** The board's operations are declared once
 in `backend/board/specs.py` as `ServiceSpec` / `SelectorSpec` objects in a
-`SpecRegistry`. The DRF viewset reads that registry for its HTTP routes, and
+`SpecRegistry`. The DRF viewset reads that registry for its HTTP routes (all but the
+team's week, which only an agent asks for), and
 `AGUIServer(service_specs=registry)` turns the same objects into agent tools with
 no MCP hop in the path. So the drag a user performs and the move an agent
 performs end in the same service, with the same permission check and the same
@@ -596,11 +603,44 @@ as plain text and carries an id for each in its `metadata`. The server asks each
 find that id again, in every run, with the rights of the person who sent it, or for `@` the
 customer's while they view as one. A thread id somebody made up, or one of another person's
 threads, reaches the model as *not found or not permitted*.
-`agent/people.py` and `agent/conversations.py` are the two sources.
+`agent/people.py` and `agent/conversations.py` are the two sources; `@` also finds
+[named agents](#an-agent-that-is-somebody).
 
 The model is told a short text and the id, not what the conversation says. It reads that
 with `read_conversation`, a tool that asks the store for the caller's own thread and finds
 nothing else. Try *what was said in #…* after picking one, or *who is @member*.
+
+### An agent that is somebody
+
+`@triage` is an agent with a user of its own, so it has permissions of its own and its name
+goes on what it changes. Mention it and the board's agent hands your message on. The work is
+queued, runs in a thread of its own that you can open, and answers in the thread you asked
+from, which shows it when you next open it.
+
+**It may do only what both of you may.** Every permission is asked of the agent and of you, so
+handing work on never widens what you can reach. `seed_board` lets `triage` and `demo` read
+the whole team's week, and `member` not:
+
+| Who asks | *@triage how busy is the team?* |
+| --- | --- |
+| `demo` | the agent counts everyone's events |
+| `member` | refused, though the agent may read them when nobody asked it |
+
+**It works on your board, and the record names it.** *@triage book a retro on Friday at 18:00*
+waits in the agent's thread for your approval, as a booking in your own chat does. The event is
+then yours, and `EventChange` says `triage` made it.
+
+**A person answers for it.** `demo` is its sponsor. Deactivate that user, or take their admin
+role in the organisation away, and work already queued is refused when the worker reaches it.
+The next `run_due_routines` switches the agent off, and `@` stops offering it. Seeding again
+does not switch it back on.
+
+**It has a duty of its own.** *Weekday team check* is a routine with nobody behind it: it runs
+as the agent alone and may use only the tools in the agent's charter, here the one read. Its
+threads belong to the sponsor. What another member asked the agent stays theirs: the sponsor
+cannot open that thread.
+
+[backend/README.md](backend/README.md#named-agents) says how it is wired.
 
 ### A skill either publishes its prompt or keeps it
 

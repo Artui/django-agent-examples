@@ -4,6 +4,7 @@ from typing import Any
 
 from django_service_specs import ServiceConflict, ServiceError, ServiceNotFound
 
+from board.acting import acting_hand, board_owner
 from board.models import Event, EventChange
 from board.serializers import CreateEventInput, MoveEventInput, ReorderEventInput
 
@@ -33,9 +34,9 @@ class UnknownEvent(ServiceNotFound):
 
 
 def owned_event(user: Any, event_id: int) -> Event:
-    """The user's event with this id; somebody else's raises as if it did not exist."""
+    """The board's event with this id; somebody else's raises as if it did not exist."""
     try:
-        return Event.objects.get(pk=event_id, owner=user)
+        return Event.objects.get(pk=event_id, owner=board_owner(user))
     except Event.DoesNotExist:
         raise UnknownEvent(f"No event {event_id} belongs to you.") from None
 
@@ -48,8 +49,8 @@ def record_change(
         event=event,
         title=event.title,
         action=action,
-        owner=user,
-        made_by=impersonator or user,
+        owner=board_owner(user),
+        made_by=impersonator or acting_hand(user),
     )
 
 
@@ -57,7 +58,7 @@ def slot_is_free(*, user: Any, data: MoveEventInput | CreateEventInput) -> None:
     """A precondition of both writes: it aborts by raising, and returning False would not."""
     if data.day is None or data.start_hour is None:
         return
-    clash = Event.objects.filter(owner=user, day=data.day, start_hour=data.start_hour)
+    clash = Event.objects.filter(owner=board_owner(user), day=data.day, start_hour=data.start_hour)
     if isinstance(data, MoveEventInput):
         clash = clash.exclude(pk=data.event_id)
     held = clash.first()
@@ -92,7 +93,7 @@ def reorder_event(
         raise ServiceError("Only backlog events can be reordered.")
     backlog = [
         candidate
-        for candidate in Event.objects.filter(owner=user, day__isnull=True).order_by(
+        for candidate in Event.objects.filter(owner=board_owner(user), day__isnull=True).order_by(
             "position", "id"
         )
         if candidate.pk != event.pk
@@ -120,7 +121,7 @@ def create_event(
 ) -> Event:
     """Add an event to the board, scheduled if given a day and hour, else in the backlog."""
     event = Event(
-        owner=user,
+        owner=board_owner(user),
         title=data.title,
         room=data.room,
         day=data.day,
@@ -135,7 +136,7 @@ def create_event(
 
 
 def _next_backlog_position(user: Any) -> int:
-    positions = Event.objects.filter(owner=user, day__isnull=True).values_list(
+    positions = Event.objects.filter(owner=board_owner(user), day__isnull=True).values_list(
         "position", flat=True
     )
     return max(positions, default=-1) + 1

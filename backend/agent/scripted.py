@@ -6,8 +6,9 @@ import io
 import html
 import json
 import re
+from collections import Counter
 from collections.abc import AsyncIterator, Sequence
-from dataclasses import dataclass, field, replace
+from dataclasses import asdict, dataclass, field, is_dataclass, replace
 from asyncio import sleep
 from typing import Any
 
@@ -51,6 +52,8 @@ HELP = (
     "- attach `samples/week.csv` and say *import these events*\n"
     "- *ask the planner when Friday is free* (a sub-agent answers it)\n"
     "- *ask the MCP agent what is on the board* (a child session on another agent)\n"
+    "- *@triage book a retro on Friday at 15:00* or *@triage how busy is the team?* (an agent"
+    " with permissions of its own works on it, once `make worker` runs)\n"
     "- *set up a weekly recap* or *list my routines* (prompts that run on a schedule)\n"
     "- *show the facilities rooms* (a connector's view, once `run_rooms_mcp` is connected)\n"
     "- *draw the hours booked per room*, *draw my week*, *draw the longest bookings* or"
@@ -94,6 +97,7 @@ class Turn:
     mentioned: tuple[Mentioned, ...] = ()
     # Calls handed back to be tried again: not in `returns`, or a retry would advance `round`.
     retries: tuple[tuple[str, str], ...] = ()
+    at_work: dict[str, str] = field(default_factory=dict)
 
     @property
     def round(self) -> int:
@@ -129,6 +133,7 @@ class Turn:
             attached=self.attached,
             mentioned=self.mentioned,
             retries=self.retries,
+            at_work=self.at_work,
         )
 
 
@@ -206,6 +211,10 @@ def _respond(turn: Turn, available: set[str], instructions: str = "") -> list[An
     if pressed is not None:
         return _pressed_script(turn, available, pressed)
 
+    asked_of = _asked_agent(turn)
+    if asked_of is not None:
+        return _named_agent_script(turn, available, asked_of)
+
     if turn.mentioned and _ABOUT_A_MENTION.search(_without_mentions(turn)):
         return _mention_script(turn, available)
 
@@ -235,6 +244,8 @@ def _respond(turn: Turn, available: set[str], instructions: str = "") -> list[An
         return _book_script(turn, available)
     if re.search(r"\b(move|reschedule|drag|shift)\b", text) and "backlog" not in text:
         return _move_script(turn, available)
+    if _TEAM.search(text):
+        return _team_script(turn, available)
     if re.search(r"\b(draw|show) the board\b", text):
         return _view_script(turn, available)
     if re.search(r"\b(scroll|jump|show me|find|where is)\b", text):
@@ -919,6 +930,25 @@ def _overview_script(turn: Turn, available: set[str]) -> list[Any]:
     return _summarise(turn.last, _named_weekday(turn.prompt))
 
 
+_TEAM = re.compile(r"\b(team|everyone)\b")
+
+
+def _team_script(turn: Turn, available: set[str]) -> list[Any]:
+    """Everyone's week: refused unless whoever asked, and any agent asked, may both read it."""
+    if "list_team_events" not in available:
+        return [_missing_tools("list_team_events")]
+    if turn.round == 0:
+        return [_call("list_team_events", {})]
+    if (refusal := _board_refused(turn)) is not None:
+        return [f"I may not read the team's week for you: {refusal}"]
+    rows = _rows(turn.last)
+    if not rows:
+        return ["Nobody on the team has anything scheduled."]
+    per_person = Counter(str(row.get("owner")) for row in rows)
+    counted = [f"{owner} has {count}" for owner, count in sorted(per_person.items())]
+    return [f"The team has {len(rows)} scheduled: {_join(counted)}."]
+
+
 def _titles_script(turn: Turn, available: set[str]) -> list[Any]:
     """Select `items` first, the mistake a model makes here, then correct it from the retry."""
     if "list_events" not in available:
@@ -993,6 +1023,7 @@ _CHILD = re.compile(r"\b(mcp agent|session of its own)\b")
 _FACILITIES = re.compile(r"\bfacilities\b")
 _CHILD_NAMES = {"mcp": "The MCP agent", "board": "My other session"}
 _REPORTER = re.compile(r'^<task_output[^>]*\bagent_name="([^"]*)"')
+_REPORT_THREAD = re.compile(r'^<task_output[^>]*\btask_id="([^"]*)"')
 _REPORT = re.compile(r"^<task_output[^>]*>\n?(.*?)\n?</task_output>", re.DOTALL)
 # How django-ag-ui opens the result of a delegation a person stopped.
 _STOPPED = "A person stopped the sub-agent"
@@ -1025,10 +1056,42 @@ def _child_session_script(turn: Turn, available: set[str]) -> list[Any]:
     ]
 
 
+_ASKS_WHO = re.compile(r"\bwho (is|are)\b", re.I)
+
+
+def _asked_agent(turn: Turn) -> Mentioned | None:
+    """The mentioned agent a message gives work to, or `None` when it only asks who that is."""
+    if _ASKS_WHO.search(turn.prompt):
+        return None
+    return next((one for one in turn.mentioned if one.kind == "agent"), None)
+
+
+def _named_agent_script(turn: Turn, available: set[str], agent: Mentioned) -> list[Any]:
+    """Hand the message on without the mention, since the agent sees nothing of this thread."""
+    if "delegate_to" not in available:
+        return [_missing_tools("delegate_to")]
+    if turn.round == 0:
+        task = " ".join(_without_mentions(turn).split()).strip(" ,:")
+        return [_call("delegate_to", {"handle": agent.id, "task": task or "what is on the board?"})]
+    if (refusal := _board_refused(turn)) is not None:
+        return [f"{agent.said} could not take that: {refusal}"]
+    receipt = _receipt(turn.last)
+    if receipt.get("thread_id") is None:
+        return [f"{agent.said} could not take that: {receipt.get('reason')}"]
+    return [
+        f"{agent.said} has it, in a thread of its own that you will find in your history. "
+        "It may do only what both of you may. Its answer comes here: open this chat again to see it."
+    ]
+
+
 def _report_script(turn: Turn) -> list[Any]:
     """Answer the user from a child's `<task_output>` report, which arrives as the prompt."""
     found = _REPORT.search(turn.prompt)
     said = html.unescape(found.group(1)).strip() if found else turn.prompt
+    thread = _REPORT_THREAD.search(turn.prompt)
+    agent = turn.at_work.get(thread.group(1)) if thread else None
+    if agent is not None:
+        return [f"@{agent} reports: {said}"]
     named = _REPORTER.search(turn.prompt)
     return [f"{_CHILD_NAMES.get(named.group(1) if named else '', 'A child session')} reports: {said}"]
 
@@ -1193,12 +1256,16 @@ def _without_mentions(turn: Turn) -> str:
     return said
 
 
+# A person and an agent are told of in a line; a conversation is read.
+_TOLD_OF = {"person", "agent"}
+
+
 def _mention_script(turn: Turn, available: set[str]) -> list[Any]:
     """Reads each conversation named, once, and says what the server told of the rest."""
     threads = [one for one in turn.mentioned if one.kind == "conversation"]
     if threads and turn.round == 0 and "read_conversation" in available:
         return [_calls([("read_conversation", {"conversation_id": one.id}) for one in threads])]
-    lines = [f"{one.said} is {one.told}." for one in turn.mentioned if one.kind == "person"]
+    lines = [f"{one.said} is {one.told}." for one in turn.mentioned if one.kind in _TOLD_OF]
     for one, read in zip(threads, turn.returns, strict=False):
         lines.append(f"In \"{one.told}\" this was said:\n\n{read}")
     refused = [one.said for one in turn.mentioned if one.told is None]
@@ -1238,7 +1305,29 @@ def _read_turn(messages: Sequence[ModelMessage], attached: tuple[Attached, ...])
         names=tuple(names),
         attached=attached,
         retries=tuple(retries),
+        at_work=_at_work(messages),
     )
+
+
+def _at_work(messages: Sequence[ModelMessage]) -> dict[str, str]:
+    """Read from this thread's own `delegate_to` calls: a report names a mount, not an agent."""
+    handles: dict[str, str] = {}
+    found: dict[str, str] = {}
+    for part in (part for message in messages for part in message.parts):
+        if isinstance(part, ToolCallPart) and part.tool_name == "delegate_to":
+            handles[part.tool_call_id] = str(part.args_as_dict().get("handle"))
+        elif isinstance(part, ToolReturnPart) and part.tool_call_id in handles:
+            thread = _receipt(part.content).get("thread_id")
+            if thread is not None:
+                found[str(thread)] = handles[part.tool_call_id]
+    return found
+
+
+def _receipt(content: Any) -> dict[str, Any]:
+    """What `delegate_to` answered: its own object in the run that called it, JSON after that."""
+    if is_dataclass(content) and not isinstance(content, type):
+        return asdict(content)
+    return _as_page(content)
 
 
 def _flatten(content: Sequence[Any]) -> str:
@@ -1417,16 +1506,24 @@ def _board_refused(turn: Turn) -> str | None:
 
 
 
-def _summarise(content: Any, weekday: str | None = None) -> list[str]:
-    """The board, or one day of it when the question named a day."""
+def _rows(content: Any) -> Any:
+    """The rows of a list tool's answer, however it is wrapped; text that is no JSON as it is."""
     rows = content
     if isinstance(rows, str):
         try:
             rows = json.loads(rows)
         except json.JSONDecodeError:
-            return [rows]
+            return rows
     if isinstance(rows, dict):
         rows = rows.get("items", rows.get("results", rows.get("events", [])))
+    return rows
+
+
+def _summarise(content: Any, weekday: str | None = None) -> list[str]:
+    """The board, or one day of it when the question named a day."""
+    rows = _rows(content)
+    if isinstance(rows, str):
+        return [rows]
     if not isinstance(rows, list) or not rows:
         return ["The board is empty."]
     if weekday is not None:

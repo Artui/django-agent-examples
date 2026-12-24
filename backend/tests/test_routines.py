@@ -35,6 +35,14 @@ def _seed() -> Routine:
     return Routine.objects.get(name="Monday week review")
 
 
+DUTY = "Weekday team check"
+
+
+def _written() -> Any:
+    """Every routine a person wrote, which leaves the seeded agent's own duty out."""
+    return Routine.objects.filter(actor="")
+
+
 def _fire_due() -> None:
     """One sweep, then the worker's half of each firing it enqueued, as `db_worker` would."""
     past = timezone.now() - datetime.timedelta(minutes=1)
@@ -176,7 +184,7 @@ def test_the_editor_pins_the_seeded_grant_as_the_mount_s_guard_does() -> None:
 @pytest.mark.django_db(transaction=True)
 def test_a_principal_who_left_the_organisation_has_the_routine_paused_not_fired() -> None:
     routine = _seed()
-    Membership.objects.filter(user=routine.principal).delete()
+    Membership.objects.filter(user=routine.requester).delete()
 
     _fire_due()
 
@@ -188,14 +196,14 @@ def test_a_principal_who_left_the_organisation_has_the_routine_paused_not_fired(
 @pytest.mark.django_db(transaction=True)
 def test_the_editor_lists_each_member_only_their_own_routines() -> None:
     routine = _seed()
-    _copy(routine, principal=_member())
+    _copy(routine, requester=_member())
     client = Client()
 
     theirs = client.get("/agent/routines/", headers=MEMBER)
     admin = client.get("/agent/routines/", headers=AUTH)
 
     assert _names(theirs) == ["Mine"]
-    assert _names(admin) == ["Monday week review"]
+    assert _names(admin) == ["Monday week review", DUTY], "and the duty of the agent they sponsor"
 
 
 @pytest.mark.django_db(transaction=True)
@@ -213,9 +221,9 @@ def test_a_member_s_put_to_another_member_s_routine_is_a_404() -> None:
 @pytest.mark.django_db(transaction=True)
 def test_visible_is_the_callers_own_routines_in_their_organisation() -> None:
     routine = _seed()
-    _copy(routine, principal=_member())
+    _copy(routine, requester=_member())
     elsewhere = Organisation.objects.create(name="Elsewhere")
-    _copy(routine, name="Theirs", principal=_member(), organisation=elsewhere)
+    _copy(routine, name="Theirs", requester=_member(), organisation=elsewhere)
     policy = OwnRoutinesPolicy()
 
     seen = policy.visible(_request(_member()))
@@ -227,7 +235,7 @@ def test_visible_is_the_callers_own_routines_in_their_organisation() -> None:
 def test_visible_is_empty_without_a_membership_or_a_signed_in_user() -> None:
     routine = _seed()
     stranger = get_user_model().objects.create(username="stranger")
-    _copy(routine, principal=stranger)
+    _copy(routine, requester=stranger)
     policy = OwnRoutinesPolicy()
 
     for user in (stranger, AnonymousUser(), None):
@@ -239,9 +247,9 @@ def test_can_write_refuses_another_organisation_another_principal_and_a_stranger
     routine = _seed()
     member = _member()
     elsewhere = Organisation.objects.create(name="Elsewhere")
-    abroad = _copy(routine, principal=member, organisation=elsewhere)
-    shared = Routine(organisation_id=routine.organisation_id, principal=None)
-    mine = _copy(routine, name="Own", principal=member)
+    abroad = _copy(routine, requester=member, organisation=elsewhere)
+    duty = Routine(organisation_id=routine.organisation_id, requester=None)
+    mine = _copy(routine, name="Own", requester=member)
     stranger = get_user_model().objects.create(username="stranger")
     policy = OwnRoutinesPolicy()
     request = _request(member)
@@ -249,7 +257,7 @@ def test_can_write_refuses_another_organisation_another_principal_and_a_stranger
     assert not policy.can_write(request, abroad), "another organisation"
     assert not policy.can_write(request, routine), "another member's"
     assert policy.can_write(request, mine)
-    assert policy.can_write(request, shared), "an unsaved one has no principal yet"
+    assert not policy.can_write(request, duty), "an agent's duty is its sponsor's"
     assert not policy.can_write(_request(stranger), mine), "no membership"
     assert not policy.can_write(_request(AnonymousUser()), mine), "not signed in"
 
@@ -258,7 +266,7 @@ def test_can_write_refuses_another_organisation_another_principal_and_a_stranger
 def test_a_principal_moved_to_another_organisation_has_the_routine_paused_not_fired() -> None:
     routine = _seed()
     elsewhere = Organisation.objects.create(name="Elsewhere")
-    Membership.objects.filter(user=routine.principal).update(organisation=elsewhere)
+    Membership.objects.filter(user=routine.requester).update(organisation=elsewhere)
 
     _fire_due()
 
@@ -270,7 +278,7 @@ def test_a_principal_moved_to_another_organisation_has_the_routine_paused_not_fi
 @pytest.mark.django_db(transaction=True)
 def test_an_inactive_principal_has_the_routine_paused_not_fired() -> None:
     routine = _seed()
-    get_user_model().objects.filter(pk=routine.principal_id).update(is_active=False)
+    get_user_model().objects.filter(pk=routine.requester_id).update(is_active=False)
 
     _fire_due()
 
@@ -330,16 +338,16 @@ def test_a_routine_the_agent_writes_exists_only_once_its_card_is_approved() -> N
     assert tool_calls(events) == ["create_routine"]
     (card,) = interrupts(events)
     assert "Weekly recap" in json.dumps(card) and "every Fri at 16:00" in json.dumps(card)
-    assert list(Routine.objects.all()) == [seeded], "nothing is written while the card waits"
+    assert list(_written()) == [seeded], "nothing is written while the card waits"
 
     settled = async_to_sync(run)(asked, *transcript(events), resume=approve(events))
 
     assert text(settled).startswith("Created the routine 'Weekly recap'")
     made = Routine.objects.get(name="Weekly recap")
-    assert (made.principal, made.agent_id) == (seeded.principal, "board")
+    assert (made.requester, made.agent_id) == (seeded.requester, "board")
     assert (made.organisation, made.enabled) == (seeded.organisation, True)
     listed = Client().get("/agent/routines/", headers=AUTH)
-    assert sorted(_names(listed)) == ["Monday week review", "Weekly recap"]
+    assert sorted(_names(listed)) == ["Monday week review", DUTY, "Weekly recap"]
 
 
 @pytest.mark.django_db(transaction=True)
@@ -352,12 +360,12 @@ def test_a_refused_card_writes_no_routine() -> None:
     settled = async_to_sync(run)(asked, *transcript(events), resume=deny(events))
 
     assert text(settled) == "No routine was written."
-    assert list(Routine.objects.all()) == [seeded]
+    assert list(_written()) == [seeded]
 
 
 @pytest.mark.django_db(transaction=True)
 def test_the_agent_lists_a_member_only_their_own_routines() -> None:
-    _copy(_seed(), principal=_member())
+    _copy(_seed(), requester=_member())
 
     events = async_to_sync(run)(user_message("list my routines"), auth=MEMBER)
 
@@ -374,7 +382,7 @@ def test_a_firing_is_not_offered_the_routine_tools(offered: list[set[str]]) -> N
 
     assert offered and not any(AUTHORING & available for available in offered)
     assert "create_event" in offered[0], "the firing keeps the board's own tools"
-    assert Routine.objects.count() == 1
+    assert _written().count() == 1
 
 
 def _messages(thread_id: str) -> list[dict[str, Any]]:

@@ -35,6 +35,8 @@ INSTALLED_APPS = [
     # The reference conversation store, so chat history survives a reload and
     # the web component's history drawer has something to list.
     "django_spec_agents.contrib.store",
+    # The profile that marks a user as an agent's, which `NamedAgent` resolves its identity by.
+    "django_spec_agents.contrib.agent_users",
     # Routines: `run_due_routines`, and the check that refuses a routine model
     # with no policy at startup.
     "django_spec_agents",
