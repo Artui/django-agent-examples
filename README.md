@@ -615,7 +615,7 @@ nothing else. Try *what was said in #…* after picking one, or *who is @member*
 `@triage` is an agent with a user of its own, so it has permissions of its own and its name
 goes on what it changes. Mention it and the board's agent hands your message on. The work is
 queued, runs in a thread of its own that you can open, and answers in the thread you asked
-from.
+from, which shows it when you next open it.
 
 **It may do only what both of you may.** Every permission is asked of the agent and of you, so
 handing work on never widens what you can reach. `seed_board` lets `triage` and `demo` read

@@ -1080,7 +1080,7 @@ def _named_agent_script(turn: Turn, available: set[str], agent: Mentioned) -> li
         return [f"{agent.said} could not take that: {receipt.get('reason')}"]
     return [
         f"{agent.said} has it, in a thread of its own that you will find in your history. "
-        "It may do only what both of you may, and it answers here when it is done."
+        "It may do only what both of you may. Its answer comes here: open this chat again to see it."
     ]
 
 
