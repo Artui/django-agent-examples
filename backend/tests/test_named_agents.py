@@ -1,13 +1,12 @@
 from __future__ import annotations
 
-import asyncio
 import datetime
 import json
 from io import StringIO
 from typing import Any
 
 import pytest
-from asgiref.sync import async_to_sync, sync_to_async
+from asgiref.sync import async_to_sync
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import AnonymousUser
 from django.core.management import call_command
@@ -15,6 +14,7 @@ from django.test import Client, RequestFactory
 from django.utils import timezone
 from django_service_specs import ActingFor, NotPermitted, dispatch
 from django_spec_agents import AgentDeps
+from django_spec_tasks.models import SpecRun
 from django_spec_tasks.worker.run_spec import run_spec
 from pydantic_ai import RunContext, ToolFailed
 from pydantic_ai.models.test import TestModel
@@ -70,6 +70,11 @@ def _work(item: WorkItem) -> WorkItem:
     run_spec(item.queue_run_id)
     item.refresh_from_db()
     return item
+
+
+def _run_what_is_queued() -> None:
+    for run_id in SpecRun.objects.filter(state="PENDING").values_list("pk", flat=True):
+        run_spec(str(run_id))
 
 
 def _thread(thread_id: str, auth: dict[str, str]) -> Any:
@@ -154,23 +159,21 @@ def test_the_agent_reads_the_team_for_somebody_who_may_and_not_for_somebody_who_
     )
 
 
-async def _said_once(phrase: str, thread_id: str, auth: dict[str, str]) -> str:
-    for _ in range(100):
-        said = await sync_to_async(_said)(thread_id, auth)
-        if phrase in said:
-            return said
-        await asyncio.sleep(0.05)
-    return said
+def test_the_asking_thread_is_told_what_the_agent_did_and_by_whom(demo: Any) -> None:
+    _work(_ask(TEAM, AUTH))
+    _run_what_is_queued()
+
+    assert "@triage reports: The team has 10" in _said("t-asked", AUTH)
 
 
-async def test_the_asking_thread_is_told_what_the_agent_did_and_by_whom() -> None:
-    await sync_to_async(call_command)("seed_board", stdout=StringIO())
-    await run(_asking(TEAM), thread="t-asked")
-    item = await WorkItem.objects.aget()
+def test_the_asking_thread_is_told_when_the_worker_refuses_the_work(demo: Any) -> None:
+    item = _ask(BOOK, MEMBER_AUTH)
+    get_user_model().objects.filter(pk=demo.pk).update(is_active=False)
 
-    await sync_to_async(run_spec)(item.queue_run_id)
+    _work(item)
+    _run_what_is_queued()
 
-    assert "@triage reports: The team has 10" in await _said_once("reports", "t-asked", AUTH)
+    assert f"@triage reports: {item.reason}" in _said("t-asked", MEMBER_AUTH)
 
 
 def test_the_agent_and_the_person_must_each_hold_the_permission(demo: Any) -> None:

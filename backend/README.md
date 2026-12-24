@@ -48,6 +48,7 @@ ASGI is not optional — the agent endpoint streams.
 | `agent/impersonation.py` | The same switch for a run, and the refusal of an approval from before it changed. |
 | `agent/people.py` | What `@` finds: the people in the organisation whose board is shown, and its agents. |
 | `agent/conversations.py` | What `#` finds: the caller's own threads, and the tool that reads one. |
+| `agent/reports.py` | How the thread that asked hears back from a [named agent](#named-agents). |
 | `agent/board_events.py` | The board a function tool reads, asked for through the spec so the policy is asked too. |
 
 ## Endpoints
@@ -320,6 +321,9 @@ README](../README.md#an-agent-that-is-somebody) says what it does; this is where
 - `agent/server.py` gives the board mount `work_items=`, the tool that hands work on, and the
   agents beside the people under `@`. `board/spec_tasks.py` binds the spec that does the work to
   the same queue as a routine's firing.
+- **The worker also starts the reply where the agent was asked.** A run on the worker ends with
+  its event loop, and would take a reply started there with it, so `agent/reports.py` queues
+  that reply as a job of its own. A child session's report still wakes its parent in the server.
 - **`user` may be several people.** In an agent's run a service or selector gets the kernel's
   `ActingFor`, the agent first and the person last. `board/acting.py` takes the owner from one
   end and the hand that made the change from the other; a permission class is asked of each.
