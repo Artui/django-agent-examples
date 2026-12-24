@@ -4,7 +4,6 @@ from typing import Any
 
 from django_admin_agent import bind_acting_request
 from django_admin_agent.tools.shell.query_model import query_model as admin_query_model
-from django_service_specs import Impersonating
 from django_spec_agents import AgentDeps
 from pydantic_ai import FunctionToolset, ModelRetry, RunContext
 from pydantic_ai.toolsets import AbstractToolset
@@ -45,7 +44,7 @@ def staff_reads() -> AbstractToolset[AgentDeps]:
 
 
 def _staff_request(deps: AgentDeps) -> bool:
-    """Not an impersonated run: these reads are the staff member's, whatever the board shown."""
-    if isinstance(deps.principal, Impersonating):
+    """Only a run as oneself: the admin asks its request's user, never a customer or an agent."""
+    if deps.principal is not None:
         return False
     return "request" in deps.call_context and bool(getattr(deps.user, "is_staff", False))

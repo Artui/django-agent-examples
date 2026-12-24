@@ -369,7 +369,11 @@ dependencies = [
     # Raised to the transport whose `a2ui_catalog=` lets a run no page starts draw: a
     # routine's firing and a child session. Stopping a running delegation, sharing a saved
     # widget and deleting a routine arrived with it or one release below, with no setting.
-    "django-ag-ui[specs,harness,mcp,connectors,a2ui]>=0.115.0",
+    #
+    # Raised to the transport that runs a named agent: `agent_mention_source`, which
+    # `agent/people.py` puts beside the people under `@`, and `work_items=` on the board
+    # mount. Its routine routes read `requester`, which the runtime below renamed.
+    "django-ag-ui[specs,harness,mcp,connectors,a2ui]>=0.122.0",
     # Declared because `connectors/` imports each directly; all four arrive under
     # the [connectors] extra above, which is rule 1's case.
     #
@@ -564,7 +568,11 @@ dependencies = [
     #
     # Raised to the runtime whose spec tools run for an `Impersonating` principal, as the
     # subject, while the thread stays the staff member's.
-    "django-spec-agents>=0.58.0",
+    #
+    # Raised to the runtime with named agents and the work they are handed: `NamedAgent`,
+    # `WorkItem` and the profile app that `board/` and the settings build on. It renames
+    # `AbstractRoutine.principal` to `requester`, which board's migration 0006 follows.
+    "django-spec-agents>=0.64.0",
     # The spec kernel, declared because both spec sets are written in it:
     # `board/specs.py` with DRF in its seats, and `agent/mcp_server.py` with the
     # kernel's own validator, presenters and permission checks, over the same
@@ -615,7 +623,9 @@ dependencies = [
     #
     # Raised with the runtime, whose [mcp] extra requires it at its floor, so both spec
     # routes take the same arguments.
-    "django-spec-mcp>=0.22.0",
+    #
+    # Raised with the runtime again, whose [mcp] extra requires it.
+    "django-spec-mcp>=0.25.0",
     # The same specs as server-rendered pages: `board/pages.py` serves the board and its
     # form at `/board/`, and `tests/test_spec_portability.py` mounts one registry on every
     # transport, this one included. The floor asks a page whom it runs as, and hands its

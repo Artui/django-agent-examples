@@ -16,11 +16,13 @@ ASGI is not optional — the agent endpoint streams.
 
 | File | What it holds |
 | --- | --- |
-| `board/models.py` | The event, in a grid cell or in the backlog, and `EventChange`, who really changed one. |
+| `board/models.py` | The event, in a grid cell or in the backlog, and `EventChange`, who really changed one; the routine, the named agent and its work items. |
 | `board/services.py` | The write side: plain callables, the state rule that guards both writes, and the record each one leaves. |
 | `board/selectors.py` | The read side. |
 | `board/serializers.py` | Input dataclasses and the output serializer. |
-| `board/specs.py` | The four operations, declared once, in a `SpecRegistry`. |
+| `board/specs.py` | The board's operations, declared once, in a `SpecRegistry`. |
+| `board/acting.py` | Whose board a call is about, and who made it, when an agent acts for somebody. |
+| `board/named_agent_policy.py` | Who may address, hand work to, edit and answer for a [named agent](#named-agents). |
 | `board/views.py` | HTTP routes over those same specs. |
 | `board/portable_specs.py` | A list and an add operation written on the kernel alone, for transports without DRF. |
 | `board/pages.py` | Those two as HTML pages. |
@@ -44,7 +46,7 @@ ASGI is not optional — the agent endpoint streams.
 | `agent/transcribe.py` | The offline speech-to-text, on the same terms. |
 | `agent/auth.py` | Who is acting, on the agent endpoint. |
 | `agent/impersonation.py` | The same switch for a run, and the refusal of an approval from before it changed. |
-| `agent/people.py` | What `@` finds: the people in the organisation whose board is shown. |
+| `agent/people.py` | What `@` finds: the people in the organisation whose board is shown, and its agents. |
 | `agent/conversations.py` | What `#` finds: the caller's own threads, and the tool that reads one. |
 | `agent/board_events.py` | The board a function tool reads, asked for through the spec so the policy is asked too. |
 
@@ -279,7 +281,8 @@ thread instead, and the thread shows under "Needs you" in the agents home.
 
 - `board/models.py` has `Routine`, scoped to the organisation. `board/routine_policy.py`
   decides who sees, writes and fires one: a member sees and writes their own, and a
-  firing runs only while its principal is still in that organisation.
+  firing runs only while whoever it runs as is still in that organisation. An agent's own
+  duty has no requester; its sponsor sees and writes it.
 - `board/spec_tasks.py` binds the firing spec to django-spec-tasks on Django Tasks'
   database backend (`TASKS` in `demo/settings.py`), so a firing is a row in the same
   SQLite file and no broker is involved.
@@ -293,8 +296,8 @@ thread instead, and the thread shows under "Needs you" in the agents home.
 Nothing fires until two processes run beside the backend:
 
 ```bash
-make worker     # db_worker: runs each queued firing
-make routines   # run_due_routines and sweep_spec_runs, once a minute
+make worker     # db_worker: runs each queued firing, and the work named agents are handed
+make routines   # run_due_routines and sweep_spec_runs, once a minute; also stops unsponsored agents
 ```
 
 In a deployment, the second is a cron line or a systemd timer, not a shell loop:
@@ -305,6 +308,29 @@ In a deployment, the second is a cron line or a systemd timer, not a shell loop:
 
 SQLite ignores the row lock `run_due_routines` takes, so run one sweep at a time here;
 on PostgreSQL two overlapping sweeps fire a routine once.
+
+## Named agents
+
+`seed_board` makes one, `triage`, with a user of its own that cannot sign in. [The gallery's
+README](../README.md#an-agent-that-is-somebody) says what it does; this is where each part is.
+
+- `board/models.py` has `NamedAgent` and `WorkItem`, and `Routine.named_agent_model()` names the
+  first, which is what lets a routine be an agent's duty. The user itself is marked by
+  `django_spec_agents.contrib.agent_users`.
+- `agent/server.py` gives the board mount `work_items=`, the tool that hands work on, and the
+  agents beside the people under `@`. `board/spec_tasks.py` binds the spec that does the work to
+  the same queue as a routine's firing.
+- **`user` may be several people.** In an agent's run a service or selector gets the kernel's
+  `ActingFor`, the agent first and the person last. `board/acting.py` takes the owner from one
+  end and the hand that made the change from the other; a permission class is asked of each.
+- **A function tool has to refuse for itself.** `list_team_events` is guarded by its spec, but
+  `query_model` and `read_conversation` read with the person's rights, so each is withheld from
+  an agent's run.
+- **An agent is nobody to view as and nobody to invite.** `support/access.py` and the people
+  under `@` both leave out a user with an agent's profile.
+
+Migration `0006` renames `Routine.principal` to `requester` by hand. `makemigrations` writes a
+drop and an add instead, which would lose whom each routine runs as.
 
 ## Saved widgets
 

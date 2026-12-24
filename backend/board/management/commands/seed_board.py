@@ -5,12 +5,14 @@ from typing import Any
 from zoneinfo import ZoneInfo
 
 from django.contrib.auth import get_user_model
+from django.contrib.auth.models import Permission
 from django.core.management.base import BaseCommand
 from django.utils import timezone
+from django_spec_agents.contrib.agent_users.models import AgentUser
 from django_spec_agents.routines import WeeklySchedule, next_fire_at, schedule_to_json
 from rest_framework.authtoken.models import Token
 
-from board.models import Event, Membership, Organisation, Routine, Skill
+from board.models import Event, Membership, NamedAgent, Organisation, Routine, Skill
 
 DEMO_USERNAME = "demo"
 # A fixed, obviously-fake token so the frontends can ship a working default and
@@ -39,6 +41,25 @@ ROUTINE = {
     "preapproved_tools": [{"name": "create_event", "destructive": True}],
 }
 ROUTINE_SCHEDULE = WeeklySchedule(weekdays=frozenset({0}), at=datetime.time(8, 0))
+
+# An agent with a user of its own. It may read the whole team's week, which `member` may not, so
+# `member` asking it for that is refused. The charter is all it may do when nobody asked it.
+AGENT_HANDLE = "triage"
+AGENT = {
+    "agent_id": "board",
+    "identity_key": AGENT_HANDLE,
+    "charter_tools": ["list_team_events"],
+}
+AGENT_PERMISSION = "view_event"
+
+# The agent's own duty, for nobody: the demo user, its sponsor, owns the threads and may stop it.
+DUTY = {
+    "name": "Weekday team check",
+    "agent_id": "board",
+    "prompt": "How busy is the team this week?",
+    "timezone": "Europe/London",
+}
+DUTY_SCHEDULE = WeeklySchedule(weekdays=frozenset(range(5)), at=datetime.time(8, 30))
 
 SCHEDULED = [
     ("Standup", 0, 9, 1, "Aurora"),
@@ -157,7 +178,7 @@ def _seed_organisation(user_model: Any, admin: Any) -> Any:
     )
     Routine.objects.get_or_create(
         organisation=organisation,
-        principal=admin,
+        requester=admin,
         name=ROUTINE["name"],
         defaults={
             **ROUTINE,
@@ -168,4 +189,36 @@ def _seed_organisation(user_model: Any, admin: Any) -> Any:
             ),
         },
     )
+    _seed_agent(user_model, organisation, admin)
     return member
+
+
+def _seed_agent(user_model: Any, organisation: Organisation, sponsor: Any) -> None:
+    """The agent, the user it acts as, and its duty; a reseed never switches a stopped one on."""
+    user, created = user_model.objects.get_or_create(username=AGENT_HANDLE)
+    if created:
+        user.set_unusable_password()
+        user.save(update_fields=["password"])
+        user.user_permissions.add(
+            Permission.objects.get(content_type__app_label="board", codename=AGENT_PERMISSION)
+        )
+    AgentUser.objects.get_or_create(user=user, defaults={"identity_key": AGENT_HANDLE})
+    Membership.objects.get_or_create(user=user, defaults={"organisation": organisation})
+    NamedAgent.objects.get_or_create(
+        handle=AGENT_HANDLE,
+        defaults={**AGENT, "organisation": organisation, "sponsor": sponsor},
+    )
+    Routine.objects.get_or_create(
+        organisation=organisation,
+        requester=None,
+        actor=AGENT_HANDLE,
+        name=DUTY["name"],
+        defaults={
+            **DUTY,
+            "schedule": schedule_to_json(DUTY_SCHEDULE),
+            "created_by": sponsor,
+            "next_fire_at": next_fire_at(
+                DUTY_SCHEDULE, ZoneInfo(DUTY["timezone"]), timezone.now()
+            ),
+        },
+    )

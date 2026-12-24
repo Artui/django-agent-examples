@@ -8,7 +8,7 @@ from pydantic_ai.usage import RunUsage
 from agent.server import agent
 from board.specs import descriptions
 
-TOOLS = ["create_event", "list_events", "move_event", "reorder_event"]
+TOOLS = ["create_event", "list_events", "list_team_events", "move_event", "reorder_event"]
 
 
 @pytest.mark.parametrize("name", TOOLS)

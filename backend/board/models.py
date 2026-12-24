@@ -4,11 +4,14 @@ from typing import Any
 
 from django.conf import settings
 from django.db import models
+from django_spec_agents.contrib.agent_users.agent_user_resolver import AgentUserResolver
+from django_spec_agents.named_agents import AbstractNamedAgent, NamedAgentPolicy
 from django_spec_agents.routines import AbstractRoutine, RoutinePolicy, RoutineSweep
 from django_spec_agents.skills import AbstractSkill, SkillPolicy
 from django_spec_agents.widgets.abstract_widget import AbstractWidget
 from django_spec_agents.widgets.abstract_widget_pin import AbstractWidgetPin
 from django_spec_agents.widgets.types.widget_policy import WidgetPolicy
+from django_spec_agents.work_items import AbstractWorkItem, WorkQueue
 
 
 class Event(models.Model):
@@ -122,8 +125,56 @@ class Skill(AbstractSkill):
         return OrganisationSkillPolicy()
 
 
+class NamedAgent(AbstractNamedAgent):
+    """An agent with an identity and permissions of its own, which one admin answers for."""
+
+    organisation = models.ForeignKey(
+        Organisation, related_name="named_agents", on_delete=models.CASCADE
+    )
+    # Null stops the agent rather than deleting it, so its record outlives whoever answered for it.
+    sponsor = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, related_name="+", on_delete=models.SET_NULL
+    )
+
+    class Meta:
+        ordering = ("handle",)
+
+    def __str__(self) -> str:
+        return f"@{self.handle}"
+
+    @classmethod
+    def agent_policy(cls) -> NamedAgentPolicy[NamedAgent] | None:
+        from board.named_agent_policy import OrganisationAgentPolicy
+
+        return OrganisationAgentPolicy()
+
+    @classmethod
+    def identity_resolver(cls) -> AgentUserResolver:
+        return AgentUserResolver()
+
+
+class WorkItem(AbstractWorkItem):
+    """One task handed to a named agent, run by the same worker a routine's firing is."""
+
+    class Meta(AbstractWorkItem.Meta):
+        ordering = ("-created_at", "-pk")
+
+    def __str__(self) -> str:
+        return f"@{self.agent}: {self.task[:60]} ({self.state})"
+
+    @classmethod
+    def named_agent_model(cls) -> type[NamedAgent]:
+        return NamedAgent
+
+    @classmethod
+    def work_queue(cls) -> WorkQueue:
+        from board.spec_tasks import work_queue
+
+        return work_queue
+
+
 class Routine(AbstractRoutine):
-    """A stored prompt one member runs on a schedule, inside their organisation."""
+    """A stored prompt, for the member who wrote it or, with no requester, an agent's own duty."""
 
     organisation = models.ForeignKey(
         Organisation, related_name="routines", on_delete=models.CASCADE
@@ -133,7 +184,13 @@ class Routine(AbstractRoutine):
         ordering = ("organisation", "name", "pk")
 
     def __str__(self) -> str:
-        return f"{self.name} ({self.principal})"
+        runs_as = " for ".join(filter(None, [self.actor, str(self.requester or "")]))
+        return f"{self.name} ({runs_as})"
+
+    @classmethod
+    def named_agent_model(cls) -> type[NamedAgent]:
+        """The model `WorkItem` names too: a mount refuses two that disagree."""
+        return NamedAgent
 
     @classmethod
     def routine_policy(cls) -> RoutinePolicy[Routine] | None:

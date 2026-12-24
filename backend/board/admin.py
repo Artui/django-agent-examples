@@ -4,7 +4,15 @@ from django.contrib import admin
 from django.db.models import Q, QuerySet
 from django.http import HttpRequest
 
-from board.models import Event, EventChange, Membership, Organisation, Skill
+from board.models import (
+    Event,
+    EventChange,
+    Membership,
+    NamedAgent,
+    Organisation,
+    Skill,
+    WorkItem,
+)
 
 
 @admin.register(Event)
@@ -63,3 +71,29 @@ class SkillAdmin(admin.ModelAdmin):
     list_display = ("name", "organisation", "owner", "enabled", "user_invocable", "model_invocable")
     list_filter = ("organisation", "enabled")
     search_fields = ("name", "description")
+
+
+@admin.register(NamedAgent)
+class NamedAgentAdmin(admin.ModelAdmin):
+    """Where an agent is switched off, or on again once it has a sponsor who may answer for it."""
+
+    list_display = ("handle", "organisation", "sponsor", "enabled", "paused_reason")
+    list_filter = ("organisation", "enabled")
+    readonly_fields = ("charter_failures",)
+
+
+@admin.register(WorkItem)
+class WorkItemAdmin(admin.ModelAdmin):
+    """A record: `enqueue_work` alone writes one, since it checks who asks."""
+
+    list_display = ("created_at", "agent", "task", "state", "reason", "requester_id")
+    list_filter = ("state", "agent")
+
+    def has_add_permission(self, request: HttpRequest) -> bool:
+        return False
+
+    def has_change_permission(self, request: HttpRequest, obj: WorkItem | None = None) -> bool:
+        return False
+
+    def has_delete_permission(self, request: HttpRequest, obj: WorkItem | None = None) -> bool:
+        return False

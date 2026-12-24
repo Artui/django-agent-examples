@@ -18,6 +18,7 @@ from django_spec_agents.contrib.store.default_conversation_store import (
 )
 from django_spec_agents.contrib.store.default_inbound_queue import DefaultInboundQueue
 from django_spec_agents.contrib.store.default_run_store import DefaultRunStore
+from django_spec_agents.work_items.delegation_toolset import DelegationToolset
 
 # Each child run's deadline, and each run a report or an answer wakes.
 CHILD_TIMEOUT = 300.0
@@ -80,3 +81,10 @@ def child_sessions() -> ChildSessionsToolset:
         queue=inbound_queue,
         limits=ChildSessionLimits(timeout=CHILD_TIMEOUT),
     )
+
+
+def named_agent_work() -> DelegationToolset:
+    """`delegate_to`, offered in a run whose message mentions a named agent and for it alone."""
+    from board.models import WorkItem
+
+    return DelegationToolset("board", work_items=WorkItem)
