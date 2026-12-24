@@ -37,6 +37,7 @@ ASGI is not optional — the agent endpoint streams.
 | `demo/demo_login.py` | A demo-only one-click sign-in, so no password is typed anywhere. |
 | `agent/delegation.py` | The planner sub-agent, and the capability both agent mounts delegate to it with. |
 | `agent/tools.py` | Server-side tools that are not board operations. |
+| `agent/skill_writes.py` | Keeps the tools that write a skill out of a named agent's run. |
 | `agent/staff_reads.py` | django-admin-agent's `query_model` on the board mount, for staff. |
 | `agent/surfaces.py` | The A2UI surfaces the offline model draws, and the read each is fed by. |
 | `agent/board_catalog.py` | The React app's A2UI catalog, for the runs no page starts. |
@@ -328,8 +329,9 @@ README](../README.md#an-agent-that-is-somebody) says what it does; this is where
   `ActingFor`, the agent first and the person last. `board/acting.py` takes the owner from one
   end and the hand that made the change from the other; a permission class is asked of each.
 - **A function tool has to refuse for itself.** `list_team_events` is guarded by its spec, but
-  `query_model` and `read_conversation` read with the person's rights, so each is withheld from
-  an agent's run.
+  `query_model`, `read_conversation` and the four that write a skill go by the person's rights
+  alone, so each is withheld from an agent's run. `read_attachment` stays, since the person may
+  attach a file in the agent's thread, and it opens any file that person uploaded.
 - **An agent is nobody to view as and nobody to invite.** `support/access.py` and the people
   under `@` both leave out a user with an agent's profile.
 

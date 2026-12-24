@@ -33,7 +33,15 @@ from board.models import (
     WorkItem,
 )
 from board.named_agent_policy import OrganisationAgentPolicy
-from board.specs import list_events_spec, list_team_events_spec
+from board.routine_policy import OwnRoutinesPolicy
+from board.services import UnknownEvent
+from board.specs import (
+    create_event_spec,
+    list_events_spec,
+    list_team_events_spec,
+    move_event_spec,
+    reorder_event_spec,
+)
 from support.access import customers
 from tests.people import MEMBER_AUTH, agent_run, switch
 from tests.wire import AUTH, run, text, tool_calls, user_message
@@ -210,6 +218,69 @@ def test_the_agent_s_own_board_is_not_the_person_s(demo: Any) -> None:
     assert {event.owner for event in for_demo} == {demo}
 
 
+def test_the_agent_moves_and_orders_the_person_s_events_and_nobody_else_s(demo: Any) -> None:
+    triage, member = _user("triage"), _user("member")
+    chain = ActingFor((triage, member))
+    supplies = Event.objects.get(owner=member, day=None)
+
+    def do(spec: Any, **arguments: Any) -> Event:
+        return dispatch(spec, principal=chain, arguments=arguments).value
+
+    added = do(create_event_spec, title="Label the shelves")
+    assert (added.owner, added.position) == (member, supplies.position + 1)
+    do(reorder_event_spec, event_id=added.pk, before_event_id=supplies.pk)
+    ordered = Event.objects.filter(owner=member, day=None).order_by("position")
+    assert list(ordered) == [added, supplies]
+
+    do(move_event_spec, event_id=added.pk, day="2026-08-14", start_hour=20)
+    change = EventChange.objects.filter(event=added).latest("pk")
+    assert (change.owner, change.made_by) == (member, triage)
+    with pytest.raises(UnknownEvent):
+        do(move_event_spec, event_id=demo.events.first().pk, day="2026-08-14", start_hour=21)
+
+
+def test_the_person_cannot_run_the_agent_s_thread_as_themselves_alone(demo: Any) -> None:
+    item = _ask(BOOK, MEMBER_AUTH)
+    payload = {
+        "threadId": item.thread_id,
+        "runId": "run-early",
+        "messages": [user_message("what is on the board?")],
+        "tools": [],
+        "context": [],
+        "state": {},
+        "forwardedProps": {},
+    }
+
+    answer = Client(headers=MEMBER_AUTH).post("/agent/", payload, "application/json")
+
+    assert answer.status_code == 409
+
+
+def test_an_agent_that_left_the_organisation_is_refused_whoever_it_acts_for(demo: Any) -> None:
+    triage = _user("triage")
+    agent = NamedAgent.objects.get(handle="triage")
+    duty = Routine.objects.get(actor="triage")
+    agents, routines = OrganisationAgentPolicy(), OwnRoutinesPolicy()
+    assert agents.can_delegate((triage, demo), agent) and routines.can_run((triage, demo), duty)
+
+    Membership.objects.filter(user=triage).delete()
+
+    assert not agents.can_delegate((triage, demo), agent)
+    assert not routines.can_run((triage, demo), duty)
+
+
+def test_the_admin_reads_a_work_item_and_never_writes_one(demo: Any) -> None:
+    item = _ask(BOOK, MEMBER_AUTH)
+    client = Client()
+    client.force_login(demo)
+    row = f"/admin/board/workitem/{item.pk}"
+
+    assert client.get(f"{row}/change/").status_code == 200
+    assert client.get("/admin/board/workitem/add/").status_code == 403
+    assert client.post(f"{row}/change/", {"task": "something else"}).status_code == 403
+    assert client.post(f"{row}/delete/", {"post": "yes"}).status_code == 403
+
+
 def test_the_agent_cannot_reach_a_mount_that_would_run_as_the_person_alone(demo: Any) -> None:
     item = _work(_ask("@triage ask the MCP agent what is on the board", MEMBER_AUTH))
 
@@ -328,12 +399,13 @@ def test_the_agent_is_not_lent_what_the_person_has_as_staff(
     monkeypatch.setattr(scripted, "_respond", spy)
 
     item = _ask(TEAM, AUTH)
-    assert "query_model" in offered[0], "the demo user is staff"
+    lent = {"query_model", "create_skill", "update_skill", "enable_skill", "disable_skill"}
+    assert lent <= offered[0], "the demo user is staff, and an admin of the organisation"
     offered.clear()
     _work(item)
 
     assert offered and "list_team_events" in offered[0]
-    assert not any("query_model" in available for available in offered)
+    assert not any(lent & available for available in offered)
 
 
 @pytest.mark.parametrize(

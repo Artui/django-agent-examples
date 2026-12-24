@@ -36,6 +36,7 @@ from agent.guide_sets import load as load_guides
 from agent.impersonation import answers_as_it_was_asked, board_deps, signed_in_user
 from agent.model import build_demo_model, build_reviewer_model, build_widget_compiler_model
 from agent.people import people
+from agent.skill_writes import own_skill_writes
 from agent.staff_reads import staff_reads
 from agent.tools import registry as tool_registry
 from agent.transcribe import ScriptedTranscriptionBackend
@@ -122,8 +123,8 @@ agent = AGUIServer(
     #
     # And `delegate_to`, for an agent the message mentions: the task becomes a `WorkItem`,
     # which `make worker` runs in a thread of its own as that agent on the person's behalf.
-    # `work_items` is what this mount looks such a thread's agent and person up with, on every
-    # run of it, so an approval answered there is carried out as both too.
+    # `work_items` is how this mount knows such a thread: with no chain kept on it, as before the
+    # worker starts or once it is deleted, a run there is refused, never done as the person alone.
     toolsets=[child_sessions(), staff_reads(), named_agent_work()],
     work_items=WorkItem,
     inbound_queue=inbound_queue,
@@ -131,6 +132,7 @@ agent = AGUIServer(
     capabilities=[
         delegation(),
         drain("board"),
+        own_skill_writes(),
         ReviewedApprovals(
             ApprovalReviewerConfig(
                 model=build_reviewer_model(),
