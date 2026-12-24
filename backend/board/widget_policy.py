@@ -18,7 +18,7 @@ class OrganisationWidgetPolicy(WidgetPolicy[Widget]):
         membership = _membership(request)
         if membership is not None:
             seen |= Q(scope=WidgetScope.SHARED, organisation_id=membership.organisation_id)
-        return Widget.objects.filter(seen)
+        return Widget.objects.select_related("owner").filter(seen)
 
     def can_write(self, request: HttpRequest, widget: Widget) -> bool:
         if widget.scope == WidgetScope.PERSONAL:
@@ -29,6 +29,10 @@ class OrganisationWidgetPolicy(WidgetPolicy[Widget]):
             and membership.is_admin
             and widget.organisation_id == membership.organisation_id
         )
+
+    def keeps_viewer(self, request: HttpRequest, widget: Widget) -> bool:
+        """A personal widget is its owner's alone, and a deactivated owner is let in nowhere."""
+        return widget.owner.is_active
 
     def new_widget(self, request: HttpRequest) -> Widget:
         """Somebody in no organisation may still keep a widget, with none to share it in."""

@@ -24,8 +24,8 @@ importers:
         specifier: ^22.3.2
         version: 22.3.2(@angular/common@22.3.2(@angular/core@22.3.2(@angular/compiler@22.3.2)(rxjs@7.8.2))(rxjs@7.8.2))(@angular/core@22.3.2(@angular/compiler@22.3.2)(rxjs@7.8.2))(@angular/platform-browser@22.3.2(@angular/common@22.3.2(@angular/core@22.3.2(@angular/compiler@22.3.2)(rxjs@7.8.2))(rxjs@7.8.2))(@angular/core@22.3.2(@angular/compiler@22.3.2)(rxjs@7.8.2)))(rxjs@7.8.2)
       '@artooi/agents-web-components':
-        specifier: '>=0.53.0 <1.0.0'
-        version: 0.53.0(zod@4.6.7)
+        specifier: '>=0.54.0 <1.0.0'
+        version: 0.54.0(zod@4.6.7)
       rxjs:
         specifier: ~7.8.0
         version: 7.8.2
@@ -205,8 +205,8 @@ packages:
       '@angular/platform-browser': 22.3.2
       rxjs: ^6.5.3 || ^7.4.0
 
-  '@artooi/agents-web-components@0.53.0':
-    resolution: {integrity: sha512-W+9/7qZbcD+AHoleoH222rU/BVT/0GUC4rfmOnoVgku6CJTI+Uo6alc+Yhvo9O4mecMQpyLwm0wulvCcLT93LQ==}
+  '@artooi/agents-web-components@0.54.0':
+    resolution: {integrity: sha512-hkSnvf+cp92EkRWXZqP6ViO1jwB67z+0ATsLb9gHFrexvhupGpvM2xAMqX8b0o7MD+JGKYlkG1yoo2P4xM5l8A==}
     engines: {node: '>=22'}
     hasBin: true
 
@@ -2368,7 +2368,7 @@ snapshots:
       rxjs: 7.8.2
       tslib: 2.9.1
 
-  '@artooi/agents-web-components@0.53.0(zod@4.6.7)':
+  '@artooi/agents-web-components@0.54.0(zod@4.6.7)':
     dependencies:
       '@ag-ui/client': 1.0.7(zod@4.6.7)
       '@ag-ui/core': 1.0.7(zod@4.6.7)

@@ -131,7 +131,9 @@ reads its data again, a snapshot keeps it as it was.
 - **On the board**, `<ag-ui-widgets>` lists them under **Saved widgets**, to refresh or pin.
   A button that writes first shows the call and asks, and the board reloads after it.
 - **On the agents home**, the pinned ones are in the rail. One saved there is listed on the
-  board, where Pin puts it in the rail. The save button comes from the board agent's
+  board, where Pin puts it in the rail. A pin is each person's own, so a widget the admin
+  shares appears in every member's list on the board, and in a member's rail once that member
+  pins it. The save button comes from the board agent's
   directory entry, which names its `widgets_url`; the MCP agent's names none.
 - **Some data is the page's.** *Draw what is on my screen* is refreshed by the server asking
   the page to run `read_board`, which `react/src/widgets/SavedWidgets.tsx` registers as
