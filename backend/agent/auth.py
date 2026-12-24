@@ -8,11 +8,12 @@ from rest_framework.authtoken.models import Token
 
 
 def token_user(request: HttpRequest) -> Any:
-    """The user of the board API's DRF token, since AG-UI views run no DRF authentication."""
+    """The active user of the board API's token, since AG-UI views run no DRF authentication."""
     scheme, _, key = request.headers.get("Authorization", "").partition(" ")
     if scheme.lower() != "token" or not key.strip():
         return None
-    token = Token.objects.select_related("user").filter(key=key.strip()).first()
+    active = Token.objects.select_related("user").filter(user__is_active=True)
+    token = active.filter(key=key.strip()).first()
     return None if token is None else token.user
 
 
