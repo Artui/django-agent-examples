@@ -330,7 +330,8 @@ README](../README.md#an-agent-that-is-somebody) says what it does; this is where
   end and the hand that made the change from the other; a permission class is asked of each.
 - **A function tool has to refuse for itself.** `list_team_events` is guarded by its spec, but
   `query_model`, `read_conversation` and the four that write a skill go by the person's rights
-  alone, so each is withheld from an agent's run. `read_attachment` stays, since the person may
+  alone. An agent's run is not offered them, but for `read_conversation`, which refuses it when
+  called. `read_attachment` stays, since the person may
   attach a file in the agent's thread, and it opens any file that person uploaded.
 - **An agent is nobody to view as and nobody to invite.** `support/access.py` and the people
   under `@` both leave out a user with an agent's profile.
