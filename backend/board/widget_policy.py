@@ -30,6 +30,10 @@ class OrganisationWidgetPolicy(WidgetPolicy[Widget]):
             and widget.organisation_id == membership.organisation_id
         )
 
+    def keeps_viewer(self, request: HttpRequest, widget: Widget) -> bool:
+        """A personal widget is its owner's alone, and a deactivated owner cannot sign in."""
+        return widget.owner.is_active
+
     def new_widget(self, request: HttpRequest) -> Widget:
         """Somebody in no organisation may still keep a widget, with none to share it in."""
         membership = _membership(request)

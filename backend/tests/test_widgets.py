@@ -474,6 +474,55 @@ def test_a_member_who_is_not_the_admin_keeps_their_own_but_cannot_share(people: 
     assert _client(AUTH).get(shared).status_code == 200
 
 
+def _move(url: str, scope: str, auth: dict[str, str] = AUTH) -> Any:
+    return _client(auth).patch(url, json.dumps({"scope": scope}), content_type="application/json")
+
+
+def _listed(auth: dict[str, str]) -> dict[str, list[str]]:
+    """The widgets one person's list holds, by title, with the scopes they may move each to."""
+    rows = _client(auth).get(WIDGETS).json()["widgets"]
+    return {row["title"]: row["scopes"] for row in rows}
+
+
+def test_a_widget_shared_after_it_was_made_is_listed_for_the_organisation_until_taken_back(
+    people: Any,
+) -> None:
+    url = _saved(HOURS)
+    assert (_listed(AUTH), _listed(MEMBER)) == ({"Kept": ["shared"]}, {})
+
+    shared = _move(url, "shared")
+
+    assert shared.status_code == 200, shared.content
+    assert _listed(AUTH) == {"Kept": ["personal"]}
+    assert (_listed(MEMBER), _listed(STRANGER)) == ({"Kept": []}, {})
+    assert _client(MEMBER).get(f"{WIDGETS}?pinned=1").json()["widgets"] == []
+    assert _move(url, "personal", MEMBER).status_code == 403
+
+    taken_back = _move(url, "personal")
+
+    assert taken_back.status_code == 200, taken_back.content
+    assert (_listed(AUTH), _listed(MEMBER)) == ({"Kept": ["shared"]}, {})
+    assert _client(MEMBER).get(url).status_code == 404
+
+
+def test_a_shared_widget_whose_owner_is_deactivated_is_deleted_and_not_taken_back(
+    people: Any,
+) -> None:
+    """Personal again it would be its owner's alone, and a deactivated owner cannot sign in."""
+    url = _saved(HOURS, scope="shared")
+    Membership.objects.filter(user=people["member"]).update(is_admin=True)
+    assert _listed(MEMBER) == {"Kept": ["personal"]}
+    get_user_model().objects.filter(pk=people["demo"].pk).update(is_active=False)
+
+    refused = _move(url, "personal", MEMBER)
+
+    assert refused.status_code == 400, refused.content
+    assert refused.json()["field"] == "scope"
+    assert "delete it instead" in refused.content.decode()
+    assert _listed(MEMBER) == {"Kept": []}
+    assert _client(MEMBER).delete(url).status_code == 204
+
+
 def test_the_admin_may_share_a_live_widget_but_never_a_snapshot(people: Any) -> None:
     message_id, _ = _draw(HOURS)
 

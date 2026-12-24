@@ -12,7 +12,7 @@
     "catalog": "node scripts/record-catalog.mjs"
   },
   "dependencies": {
-    "@artooi/agents-web-components": ">=0.53.0 <1.0.0",
+    "@artooi/agents-web-components": ">=0.54.0 <1.0.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-router-dom": "^7.18.7"

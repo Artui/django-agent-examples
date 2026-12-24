@@ -71,7 +71,7 @@ ASGI is not optional — the agent endpoint streams.
 | `POST /agent/resume/<id>/` | A new run seeded from that run's snapshot. |
 | `POST /agent/fork/<id>/` | The same, for a run the chat puts in a conversation of its own. |
 | `GET`, `POST /agent/widgets/` | The caller's saved widgets (`?pinned=1`, `?scope=shared`); save a drawn surface. |
-| `GET`, `DELETE /agent/widgets/<id>/` | One widget as this viewer may see it; delete it. |
+| `GET`, `PATCH`, `DELETE /agent/widgets/<id>/` | One widget as this viewer may see it; share it or take it back; delete it. |
 | `POST /agent/widgets/<id>/refresh/` | Read a live widget's data again, as this viewer. |
 | `POST /agent/widgets/<id>/actions/` | A press on its button: asks first, then runs the tool. |
 | `PUT`, `DELETE /agent/widgets/<id>/pin/` | This viewer's own pin. |
@@ -331,6 +331,11 @@ it runs. Saving either live is a `400`.
   own, and an organisation's admin (the `demo` user) may share a live one with it. The
   `member` user sees shared widgets and cannot share. A shared snapshot is refused, since it
   would show everyone the saver's own data.
+- **Shared later, and taken back.** The admin can share a widget of their own after making it,
+  with **Share** on its card. It keeps its id and its pins. **Stop sharing** makes it its
+  owner's alone again. If the owner's account is deactivated, nobody would see it then, so the
+  card does not offer it, and a page that still does is told to delete the widget instead.
+  Deleting an account deletes its widgets.
 - **A shared widget shows each viewer their own board.** `seed_board` gives `member` a small
   week in another room, so the two users' "hours per room" differ. The longest bookings stay
   empty for `member`: `query_model` is offered to staff alone.
