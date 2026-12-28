@@ -94,8 +94,8 @@ DATABASES = {
     "default": {
         "ENGINE": "django.db.backends.sqlite3",
         "NAME": os.environ.get("GALLERY_DATABASE") or BASE_DIR / "db.sqlite3",
-        # The worker writes to this file beside the backend. A deferred transaction that
-        # reads and then writes fails at once if another got there first; this one waits.
+        # The worker writes to this file too. A deferred transaction that reads, then writes,
+        # fails at once if another got there first; this one waits, up to the timeout.
         "OPTIONS": {"transaction_mode": "IMMEDIATE"},
     }
 }
