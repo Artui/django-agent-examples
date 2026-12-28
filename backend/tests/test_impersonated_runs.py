@@ -269,7 +269,7 @@ def test_staff_who_never_viewed_as_anyone_may_answer_an_older_card(
 ) -> None:
     demo, _ = people
     history, answer = _raised()
-    agent_run("what is on the board?")
+    agent_run("what is on the board?", thread="thread-later")
 
     assert _status(*history, **answer) == 200
     assert Event.objects.get(title="Design sync").owner == demo
