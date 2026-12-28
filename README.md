@@ -615,7 +615,10 @@ nothing else. Try *what was said in #…* after picking one, or *who is @member*
 `@triage` is an agent with a user of its own, so it has permissions of its own and its name
 goes on what it changes. Mention it and the board's agent hands your message on. The work is
 queued, runs in a thread of its own that you can open, and answers in the thread you asked
-from, which shows it when you next open it.
+from. The board's chat, left open on that thread, checks every five seconds for a run the
+server started, and follows one it finds running. A reply that starts and finishes between two checks, as the
+scripted model's does, can be missed: the history previews it, and the chat shows it when you
+open it again. The agents home's chat does not check, so open the thread again there.
 
 **It may do only what both of you may.** Every permission is asked of the agent and of you, so
 handing work on never widens what you can reach. `seed_board` lets `triage` and `demo` read

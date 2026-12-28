@@ -144,10 +144,9 @@ export class AssistantComponent implements OnInit, OnDestroy {
       chat.setAttribute("data-detach-runs", "");
     }
     chat.setAttribute("data-threads-url", `${BASE}threads/`);
-    // A reopened child thread shows its parent link only once the thread list is watched.
-    if (AGENT === "mcp") {
-      chat.setAttribute("data-thread-status", "poll");
-    }
+    // Checking the thread list lets an open chat follow a run the server started, such as a
+    // named agent's answer, and a reopened child thread show its parent link.
+    chat.setAttribute("data-thread-status", "poll");
     chat.setAttribute("data-runs-url", `${BASE}runs/`);
     chat.setAttribute("data-prompt-chips", "");
     chat.setAttribute("data-slash-commands", "");

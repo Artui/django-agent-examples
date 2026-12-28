@@ -115,6 +115,9 @@ export function Assistant(props: AssistantProps) {
     // organisation's. Sign-in opens a popup, which the server's callback answers.
     chat.setAttribute("data-connectors-url", "/agent/connectors/");
     chat.setAttribute("data-threads-url", "/agent/threads/");
+    // Checking the thread list lets an open chat follow a run the server started, such as a
+    // named agent's answer.
+    chat.setAttribute("data-thread-status", "poll");
     // A Save as a widget button under each drawn surface. A surface reads this when it is
     // drawn, a restored one included, so it is set before the conversation is.
     chat.setAttribute("data-widgets-url", WIDGETS_URL);
