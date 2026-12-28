@@ -334,6 +334,7 @@ scripted model instead, which checks the driver without a key.
 | Ask the user a question mid-run | `askUser`, the component's built-in `ask_user` frontend tool |
 | Resume or fork a past run | `step_store=` and the ⭯ panel's `data-runs-url` |
 | Launch a prompt the page completes | a skill with a `{placeholder}`, filled from `skillContext` |
+| Share a skill with the organisation, and take it back | `place` and `name_taken` on the skill policy ([Sharing a skill](#sharing-a-skill-moves-it-and-the-host-says-who-may)) |
 | Make the widget look like the host | four different mechanisms, one per app (below) |
 | Run the whole thing in another language | the component's `strings`, in the Svelte app |
 | Dictate instead of typing | `transcription_backend=` and the composer's `data-transcribe-url` |
@@ -452,7 +453,7 @@ how it reads.
 
 - **Driving a page** — [native drag and drop](#the-board-must-use-native-html5-drag-and-drop) · [dispatch is not outcome](#a-page-action-reports-that-it-fired-not-that-it-worked) · [a page that saves late](#a-page-that-saves-asynchronously-should-say-so) · [the context field goes nowhere](#runagentinputcontext-does-not-reach-the-model) · [embedded needs a bounded box](#placementembedded-fills-the-box-the-host-gives-it) · [scrolling](#both-ends-of-a-two-axis-scroll-are-not-centred)
 - **Approvals and writes** — [two confirmation mechanisms](#there-are-two-confirmation-mechanisms-and-they-are-not-variants-of-each-other) · [a server write the page cannot see](#a-server-side-write-is-invisible-to-the-page-showing-the-data) · [which refusal it is](#a-refused-write-says-which-kind-of-refusal-it-is) · [a batch of gated writes](#a-batch-of-gated-writes-asks-once-per-call-in-that-calls-own-card)
-- **Channels to and from the model** — [shared state](#shared-state-is-the-other-channel-and-it-is-not-a-substitute) · [attachments](#an-attached-file-never-travels-on-the-wire) · [mentions](#a-mention-is-an-id-and-the-id-is-a-claim) · [skills](#a-skill-either-publishes-its-prompt-or-keeps-it) · [voice](#voice-is-one-method-and-the-gallerys-is-scripted-like-the-model) · [asking a question](#asking-a-question-is-a-tool-call-not-an-interrupt)
+- **Channels to and from the model** — [shared state](#shared-state-is-the-other-channel-and-it-is-not-a-substitute) · [attachments](#an-attached-file-never-travels-on-the-wire) · [mentions](#a-mention-is-an-id-and-the-id-is-a-claim) · [skills](#a-skill-either-publishes-its-prompt-or-keeps-it) · [sharing a skill](#sharing-a-skill-moves-it-and-the-host-says-who-may) · [voice](#voice-is-one-method-and-the-gallerys-is-scripted-like-the-model) · [asking a question](#asking-a-question-is-a-tool-call-not-an-interrupt)
 - **Runs that outlive a page** — [resuming](#a-resumed-run-is-a-new-run-seeded-from-a-snapshot) · [reading the run list](#the-run-list-is-readable-and-has-one-rough-edge-left) · [errors after the first byte](#an-error-after-the-first-byte-of-a-stream-is-an-event-not-a-status-code)
 
 ### The board must use native HTML5 drag and drop
@@ -662,6 +663,24 @@ partly-filled prompt in the composer with `{day}` **selected**, focuses it, and 
 which value it wanted. The next keystroke replaces the placeholder. Switching to the
 day view is the other fix, which makes the guard something you can drive rather than
 read about.
+
+### Sharing a skill moves it, and the host says who may
+
+A stored skill is personal or the company's. In the skill editor, an admin of the
+organisation can share a skill they wrote: everyone in the organisation then has it in
+their catalog and their runs, and nobody outside does. *Stop sharing* gives it back to
+the person who wrote it, whichever admin presses it. A new skill of an admin's is the
+company's unless the form is set to personal. A member is offered neither choice.
+
+None of that is a setting on the component. The editor draws what the server offers,
+and the server asks this gallery's own policy, `OrganisationSkillPolicy` in
+[`backend/board/skill_policy.py`](backend/board/skill_policy.py). `can_write` says who
+may share, `place` sets the columns that hold the scope, and `name_taken` refuses a
+second skill of one name in one scope. A policy without `place` offers no sharing.
+
+`place` also refuses to give a skill back when its writer has no active account in the
+organisation, since nobody would have it then. The seeded `/meeting-brief` is such a
+skill: no person wrote it, so it can be turned off but not taken back.
 
 ### Voice is one method, and the gallery's is scripted like the model
 
