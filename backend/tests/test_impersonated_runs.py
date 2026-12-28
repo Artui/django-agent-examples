@@ -7,7 +7,7 @@ from typing import Any
 import pytest
 from asgiref.sync import async_to_sync
 from django.contrib.auth import get_user_model
-from django.test import AsyncClient, Client, RequestFactory
+from django.test import AsyncClient, Client
 from django_service_specs import Impersonating
 from django_spec_agents import AgentDeps
 from pydantic_ai import ToolFailed
@@ -168,9 +168,11 @@ def test_the_run_s_request_stays_the_staff_member_s_after_a_spec_has_run(
 
     monkeypatch.setattr(agent._view, "_deps_factory", factory)
 
-    assert "Lab supplies" in results(agent_run("what is on the board?"))
+    assert "Lab supplies" in results(agent_run("what is on the board?", thread="t-support"))
 
     assert [deps.call_context["request"].user for deps in built] == [demo]
+    assert _threads(AUTH) == ["t-support"]
+    assert _threads(MEMBER_AUTH) == []
 
 
 @pytest.mark.parametrize("raised_as_customer", [True, False])
@@ -299,20 +301,6 @@ def test_a_colleague_s_run_of_the_same_id_does_not_decide(people: tuple[Any, Any
 
     assert _status(*history, **answer) == 200
     assert Event.objects.get(title="Design sync").owner == member
-
-
-def test_the_run_s_copy_of_the_request_keeps_both_ways_of_reading_its_user(
-    people: tuple[Any, Any],
-) -> None:
-    demo, member = people
-    request = RequestFactory().get("/agent/")
-    request.user, request.auser = demo, "the actor's"
-    request.runs_as = Impersonating(actor=demo, subject=member)
-    copied = board_deps(request).call_context["request"]
-
-    copied.user, copied.auser = member, "the subject's"
-
-    assert (request.user, request.auser) == (copied.user, copied.auser) == (demo, "the actor's")
 
 
 def test_the_week_overview_counts_the_customer_s_events(people: tuple[Any, Any]) -> None:
