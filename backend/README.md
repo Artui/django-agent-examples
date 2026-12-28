@@ -68,7 +68,7 @@ ASGI is not optional — the agent endpoint streams.
 | `GET /agent/tools/` | Tool label catalog, for the chat element's cards. |
 | `GET /agent/skills/` | Skill catalog, for the prompt chips. |
 | `GET /agent/threads/` | Thread index, for the history drawer. |
-| `GET /agent/mentions/` | The characters that open a menu; with `?trigger=<name>&q=<text>`, what one finds. |
+| `GET /agent/mentions/` | The characters that open a menu; with `?trigger=<name>&q=<text>`, what one finds. `&thread=<id>` leaves the open conversation out of `#`. |
 | `POST /agent/attachments/` | Upload a file; answers with a ref, never the bytes. |
 | `GET /agent/attachments/<id>/` | Download one, owner-checked. |
 | `GET /agent/runs/` | Which runs have a snapshot, for the ⭯ checkpoint panel. |
