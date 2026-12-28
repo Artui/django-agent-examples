@@ -300,14 +300,20 @@ make worker     # db_worker: runs each queued firing, and the work named agents 
 make routines   # run_due_routines and sweep_spec_runs, once a minute; also stops unsponsored agents
 ```
 
+The worker and the backend share one SQLite file, so `demo/settings.py` sets
+`transaction_mode` to `IMMEDIATE`: a transaction takes the write lock as it begins and the
+next one waits for it, up to SQLite's five-second timeout, instead of failing at once with
+"database is locked".
+
 In a deployment, the second is a cron line or a systemd timer, not a shell loop:
 
 ```cron
 * * * * * cd /path/to/backend; uv run python manage.py run_due_routines; uv run python manage.py sweep_spec_runs
 ```
 
-SQLite ignores the row lock `run_due_routines` takes, so run one sweep at a time here;
-on PostgreSQL two overlapping sweeps fire a routine once.
+SQLite ignores the row lock `run_due_routines` takes, but a second sweep waits for the
+first one's write lock, up to the same timeout. One sweep at a time is still simplest; on
+PostgreSQL two overlapping sweeps fire a routine once.
 
 ## Named agents
 
