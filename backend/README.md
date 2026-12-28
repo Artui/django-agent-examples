@@ -37,7 +37,6 @@ ASGI is not optional — the agent endpoint streams.
 | `demo/demo_login.py` | A demo-only one-click sign-in, so no password is typed anywhere. |
 | `agent/delegation.py` | The planner sub-agent, and the capability both agent mounts delegate to it with. |
 | `agent/tools.py` | Server-side tools that are not board operations. |
-| `agent/skill_writes.py` | Keeps the tools that write a skill out of a named agent's run. |
 | `agent/staff_reads.py` | django-admin-agent's `query_model` on the board mount, for staff. |
 | `agent/surfaces.py` | The A2UI surfaces the offline model draws, and the read each is fed by. |
 | `agent/board_catalog.py` | The React app's A2UI catalog, for the runs no page starts. |

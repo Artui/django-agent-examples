@@ -36,7 +36,6 @@ from agent.guide_sets import load as load_guides
 from agent.impersonation import answers_as_it_was_asked, board_deps, signed_in_user
 from agent.model import build_demo_model, build_reviewer_model, build_widget_compiler_model
 from agent.people import people
-from agent.skill_writes import own_skill_writes
 from agent.staff_reads import staff_reads
 from agent.tools import registry as tool_registry
 from agent.transcribe import ScriptedTranscriptionBackend
@@ -132,7 +131,6 @@ agent = AGUIServer(
     capabilities=[
         delegation(),
         drain("board"),
-        own_skill_writes(),
         ReviewedApprovals(
             ApprovalReviewerConfig(
                 model=build_reviewer_model(),

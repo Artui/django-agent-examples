@@ -576,7 +576,11 @@ dependencies = [
     # Raised to the runtime with named agents and the work they are handed: `NamedAgent`,
     # `WorkItem` and the profile app that `board/` and the settings build on. It renames
     # `AbstractRoutine.principal` to `requester`, which board's migration 0006 follows.
-    "django-spec-agents>=0.64.0",
+    #
+    # Raised to the runtime that offers a run with a chain none of the tools that write a
+    # skill, nor the bundled skill that asks for them, so a named agent's run here needs no
+    # filter of its own. `test_named_agents.py` holds it.
+    "django-spec-agents>=0.65.0",
     # The spec kernel, declared because both spec sets are written in it:
     # `board/specs.py` with DRF in its seats, and `agent/mcp_server.py` with the
     # kernel's own validator, presenters and permission checks, over the same
