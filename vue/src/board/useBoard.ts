@@ -18,7 +18,7 @@ export interface BoardState {
   rooms: ComputedRef<string[]>;
   filter: Ref<RoomFilter>;
   selection: Ref<number | null>;
-  error: Ref<string | null>;
+  error: ComputedRef<string | null>;
   loading: Ref<boolean>;
   /** True while a move is saving; reported in the page map so an agent can wait. */
   saving: Ref<boolean>;
@@ -34,32 +34,33 @@ export function useBoard(): BoardState {
   const all = ref<EventRow[]>([]);
   const filter = ref<RoomFilter>("all");
   const selection = ref<number | null>(null);
-  const error = ref<string | null>(null);
+  const loadError = ref<string | null>(null);
+  const refusal = ref<string | null>(null);
   const loading = ref(true);
   const saving = ref(false);
 
   const reload = async (): Promise<void> => {
     try {
       all.value = await listEvents();
-      error.value = null;
+      loadError.value = null;
     } catch (cause) {
-      error.value = cause instanceof Error ? cause.message : String(cause);
+      loadError.value = cause instanceof Error ? cause.message : String(cause);
     } finally {
       loading.value = false;
     }
   };
 
   const persist = async (operation: Promise<EventRow>): Promise<void> => {
-    let refusal: string | null = null;
+    let refused: string | null = null;
     saving.value = true;
     try {
       await operation;
     } catch (cause) {
-      refusal = cause instanceof Error ? cause.message : String(cause);
+      refused = cause instanceof Error ? cause.message : String(cause);
     }
-    // Reload first, then report: a reload clears the banner on success.
+    // Kept apart from the load error: a reload when a run ends must not clear it.
+    refusal.value = refused;
     await reload();
-    error.value = refusal;
     saving.value = false;
   };
 
@@ -84,7 +85,7 @@ export function useBoard(): BoardState {
     ),
     filter,
     selection,
-    error,
+    error: computed(() => refusal.value ?? loadError.value),
     loading,
     saving,
     select: (eventId) => {

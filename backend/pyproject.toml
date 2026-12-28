@@ -381,7 +381,12 @@ dependencies = [
     # Raised to the transport whose worker job finishes the reply a named agent's report wakes
     # in the thread that asked, where the reply was cancelled as the job returned.
     # `test_named_agents.py` holds it.
-    "django-ag-ui[specs,harness,mcp,connectors,a2ui]>=0.124.0",
+    #
+    # Raised to the transport the admin release below requires. It runs an approved call only
+    # while the server holds it and only once, so a card answered after its thread moved on is
+    # refused. A run's log now copies the conversation it began on, so a project with a
+    # `run_store=` schedules `agent_store_prune_run_logs`.
+    "django-ag-ui[specs,harness,mcp,connectors,a2ui]>=0.134.0",
     # Declared because `connectors/` imports each directly; all four arrive under
     # the [connectors] extra above, which is rule 1's case.
     #
@@ -588,7 +593,11 @@ dependencies = [
     # Raised to the runtime whose worker job also finishes the reply to work the worker
     # refused, and records an item's end before it waits for a reply, so a slow one cannot
     # mark the item failed.
-    "django-spec-agents>=0.66.0",
+    #
+    # Raised to the runtime the transport requires, which lets one run alone claim an approval.
+    # Its receipt of a delegated task names the agent the work went to, also where the person
+    # changed the handle while approving.
+    "django-spec-agents>=0.69.0",
     # The spec kernel, declared because both spec sets are written in it:
     # `board/specs.py` with DRF in its seats, and `agent/mcp_server.py` with the
     # kernel's own validator, presenters and permission checks, over the same
@@ -928,7 +937,10 @@ dependencies = [
     #   - A release that re-vendored, so the frontends' ranges moved with it, for the menu
     #     `@` and `#` open. The admin mount has no mention source, so its composer has none.
     #     Nested arguments in a card, and Print all on the saved widgets, come on with no setting.
-    "django-admin-agent>=0.78.0",
+    #   - A release that re-vendored, so the frontends' ranges moved with it. A question asked
+    #     before a page tool runs lists its arguments, and the buttons share three heights. The
+    #     admin mount needs no setting for either.
+    "django-admin-agent>=0.79.0",
     # Declared because `agent/tools.py` and `agent/scripted.py` import it
     # directly: `RunContext` and `ToolReturn` for the server-side tools, and
     # `FunctionModel` plus the message parts for the scripted stand-in. It arrives

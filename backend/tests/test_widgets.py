@@ -646,9 +646,9 @@ def test_a_widget_attached_while_a_booking_waits_does_not_take_its_answer(
     people: Any, title: str
 ) -> None:
     """The chat sends its chip on a resume too, after a round the widget had no part in."""
+    about = _about(_saved(HOURS))
     asked = user_message(f"book a {title} on friday at 3pm")
     deferred = async_to_sync(run)(asked)
-    about = _about(_saved(HOURS))
 
     drive = async_to_sync(partial(run, context=about))
     settled = drive(asked, *transcript(deferred), resume=approve(deferred))

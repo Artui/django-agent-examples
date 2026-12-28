@@ -9,8 +9,8 @@ importers:
   .:
     dependencies:
       '@artooi/agents-web-components':
-        specifier: '>=0.59.0 <1.0.0'
-        version: 0.59.0(zod@4.6.7)
+        specifier: '>=0.78.0 <1.0.0'
+        version: 0.78.0(zod@4.6.7)
       vue:
         specifier: ^3.5.48
         version: 3.5.48(typescript@5.9.3)
@@ -56,8 +56,8 @@ packages:
     peerDependencies:
       zod: ^3.25.18 || ^4.0.0
 
-  '@artooi/agents-web-components@0.59.0':
-    resolution: {integrity: sha512-Vnx8MRtm2Y4oxoGnD4XocQN9R+5LZ16U6mMpFNmC/+O3SAk70RjbYItYkedYWaFo/NZ28LZTUXgP4Q9qCY2FKg==}
+  '@artooi/agents-web-components@0.78.0':
+    resolution: {integrity: sha512-Ys3MCdug0697vymd9Pteqi/HRPFNJBQ9o5aBYDz4trm/esyU9A0zmO11Gb/NCrWvsieDtSH9VtOqofzzdqiecg==}
     engines: {node: '>=22'}
     hasBin: true
 
@@ -755,7 +755,7 @@ snapshots:
       '@bufbuild/protobuf': 2.14.0
       zod: 4.6.7
 
-  '@artooi/agents-web-components@0.59.0(zod@4.6.7)':
+  '@artooi/agents-web-components@0.78.0(zod@4.6.7)':
     dependencies:
       '@ag-ui/client': 1.0.7(zod@4.6.7)
       '@ag-ui/core': 1.0.7(zod@4.6.7)

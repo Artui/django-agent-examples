@@ -88,6 +88,9 @@ export const CHAT: Partial<UiStrings> = {
   toolPayloadYes: "Ja",
   toolPayloadNo: "Nein",
   toolPayloadEmpty: "Keine",
+  toolPayloadEmptyText: "Leerer Text",
+  toolPayloadEmptyList: "Leere Liste",
+  toolPayloadEmptyObject: "Leeres Objekt",
   toolPayloadItems: "Einträge ({count})",
   toolPayloadFields: "Felder ({count})",
   toolPayloadItemOf: "{index} von {count}",
@@ -95,6 +98,7 @@ export const CHAT: Partial<UiStrings> = {
   subAgentWorking: "Arbeitet...",
   subAgentDelegatedTo: "An {agent} übergeben",
   subAgentFinished: "{agent} ist fertig",
+  subAgentUnfinished: "{agent} lief noch, als der Lauf endete",
   subAgentFailed: "Der Unteragent ist fehlgeschlagen",
   subAgentSteps: "Schritte des Unteragenten",
   // Stop on the planner's row, and what came of it.
@@ -131,7 +135,16 @@ export const CHAT: Partial<UiStrings> = {
   runErrorTimedOut: "Die Antwort hat zu lange gedauert und wurde abgebrochen.",
   runErrorInterrupted: "Die Antwort wurde unterbrochen, bevor sie fertig war.",
   runErrorFailed: "Die Antwort ist fehlgeschlagen. Versuch es gleich noch einmal.",
+  runErrorStalled: "Es kommt keine Antwort mehr an.",
   runErrorNewChat: "Neues Gespräch beginnen",
+  mcpAppConfirmMessage: "Diese App möchte diese Nachricht für dich senden:",
+  mcpAppConfirmTool: "Diese App möchte „{tool}“ ausführen",
+  modelFileImage: "Vom Assistenten erstelltes Bild",
+  modelFileDownload: "Herunterladen",
+  modelFileDownloadLabel: "{name} herunterladen",
+  modelFileUploaded: "Eine Datei beim Anbieter des Modells, die hier nicht angezeigt werden kann",
+  modelFileRemoved: "Hier war eine Datei, sie wurde entfernt",
+  modelFileUnreadable: "Eine Datei vom Assistenten konnte nicht gelesen werden",
   // The token line under a turn, drawn only where `show-usage` is set.
   usageBoth: "{input} ein · {output} aus (Tokens)",
   usageInput: "{input} ein (Tokens)",
@@ -194,7 +207,7 @@ export const CHAT: Partial<UiStrings> = {
   // Screen-reader announcements of a run's progress.
   announceResponding: "Der Assistent antwortet",
   announceAnswerReady: "Der Assistent hat geantwortet",
-  announceAwaitingDecision: "{count} Aktion wartet auf deine Genehmigung",
+  announceAwaitingDecision: "Wartet auf deine Genehmigung: {count}",
   announceAwaitingAnswer: "Eine Frage wartet auf deine Antwort",
   announceFailed: "Die Antwort ist fehlgeschlagen",
   announceStopped: "Antwort angehalten",
@@ -292,6 +305,7 @@ export const CHAT: Partial<UiStrings> = {
   connectorProvenance: "Von {name} ({host}), dein Connector",
   connectorProvenanceShared: "Von {name} ({host}), ein geteilter Connector",
   approvalSharedAsks: "Jeder Aufruf eines geteilten Connectors fragt dich zuerst.",
+  approvalToolAsks: "Jeder Aufruf dieses Werkzeugs fragt dich zuerst.",
   approvalAlwaysAllow: "{tool} immer erlauben",
   approvalAlwaysAllowFailed:
     "„{tool} immer erlauben“ wurde nicht gespeichert, also wird beim nächsten Mal wieder gefragt.",
@@ -391,6 +405,9 @@ export const CHAT: Partial<UiStrings> = {
   connectorOn: "An",
   connectorMemberConnected: "Verbunden",
   connectorSignOut: "Abmelden",
+  connectorSignOutPrompt: "Alle von {name} abmelden?",
+  connectorSignOutShared:
+    "Die Verbindung fehlt dann allen, bis jemand mit Bearbeitungsrecht sie neu herstellt.",
   connectorTeamConnected: "Für das Team verbunden",
   connectorTeamNotConnected: "Nicht verbunden: frag eine Bearbeiterin oder einen Bearbeiter",
   connectorReadOnlyNotice:

@@ -110,7 +110,7 @@ export class AssistantComponent implements OnInit, OnDestroy {
   readonly writeBoardState = input.required<(patch: Record<string, unknown>) => unknown>();
   readonly routeMap = input.required<RouteMap>();
   readonly navigate = input.required<(path: string) => void>();
-  /** Refetch the board after a run that used a server tool. */
+  /** Refetch the board after a run. */
   readonly reload = input.required<() => void>();
 
   @ViewChild("host", { static: true }) private host!: ElementRef<HTMLDivElement>;
@@ -209,36 +209,16 @@ export class AssistantComponent implements OnInit, OnDestroy {
       },
     });
 
-    // A server-side tool writes without this page's knowledge: approve a booking
-    // and the row exists while the board keeps showing what it fetched on mount.
-    // Nothing else the element dispatches implies "something may have moved
-    // underneath you", so this event is the signal.
+    // A server-side tool writes without this page's knowledge: approve a booking and the
+    // row exists while the board keeps showing what it fetched on mount. So every run that
+    // ends refetches it, whatever `invalidated` and `tools` list: `invalidated` is empty for
+    // a run that started and ended between two checks of the server.
     //
-    // `invalidated` is the precise half and `tools` is the fallback, and the
-    // `else` is the whole compatibility story: an older component leaves
-    // `invalidated` undefined and this reloads coarsely, exactly as it did
-    // before. Nothing negotiates and there is no version check.
-    //
-    // The board is one resource, so any key under `board.events` means reload.
-    // Matching a prefix is the *host's* call -- on the wire matching is exact,
-    // because a prefix rule there would be the library guessing at a scheme it
-    // does not own.
-    chat.addEventListener("ag-ui-run-finished", (event) => {
-      const detail = (event as CustomEvent<{
-        tools: { name: string; side: string }[];
-        invalidated?: string[];
-      }>).detail;
-      const moved = detail.invalidated ?? [];
-      if (moved.length > 0) {
-        if (moved.some((key) => key === "board.events" || key.startsWith("board.events/"))) {
-          this.reload()();
-        }
-        return;
-      }
-      if (detail.tools.some((tool) => tool.side === "server")) {
-        this.reload()();
-      }
-    });
+    // The second event tells of calls that no finished run lists, such as an approved one
+    // answered in another tab. One call can be told twice, which a refetch stands.
+    for (const heard of ["ag-ui-run-finished", "ag-ui-missed-calls"]) {
+      chat.addEventListener(heard, () => this.reload()());
+    }
 
     // A child-session link or its parent breadcrumb names the agent the thread runs on. This
     // app has no agents home, so a thread on the other mount reloads the page on that mount.
