@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import datetime
 import json
+from dataclasses import asdict, replace
 from io import StringIO
 from typing import Any
 
@@ -14,14 +15,16 @@ from django.test import Client, RequestFactory
 from django.utils import timezone
 from django_service_specs import ActingFor, NotPermitted, dispatch
 from django_spec_agents import AgentDeps
+from django_spec_agents.child_sessions.types.child_session_receipt import ChildSessionReceipt
 from django_spec_agents.contrib.store.models import StoredThreadRun
 from django_spec_tasks.models import SpecRun
 from django_spec_tasks.worker.run_spec import run_spec
 from pydantic_ai import RunContext, ToolFailed
+from pydantic_ai.messages import ModelRequest, ModelResponse, ToolCallPart, ToolReturnPart
 from pydantic_ai.models.test import TestModel
 from pydantic_ai.usage import RunUsage
 
-from agent import scripted
+from agent import scripted, server
 from agent.board_events import board_events
 from agent.child_sessions import inbound_queue
 from agent.conversations import read_conversation
@@ -47,7 +50,7 @@ from board.specs import (
 )
 from support.access import customers
 from tests.people import MEMBER_AUTH, agent_run, switch
-from tests.wire import AUTH, run, text, tool_calls, user_message
+from tests.wire import AUTH, approve, calls, run, text, tool_calls, transcript, user_message
 
 pytestmark = pytest.mark.django_db(transaction=True)
 
@@ -172,6 +175,50 @@ def test_the_asking_thread_is_told_what_the_agent_did_and_by_whom(demo: Any) -> 
     _work(_ask(TEAM, AUTH))
 
     assert "@triage reports: The team has 10" in _said("t-asked", AUTH)
+
+
+def test_the_report_names_the_agent_the_approval_gave_the_work_to(
+    demo: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _ask_before_delegating(monkeypatch)
+    triage = NamedAgent.objects.get(handle="triage")
+    NamedAgent.objects.create(
+        handle="backup",
+        agent_id=triage.agent_id,
+        identity_key=triage.identity_key,
+        charter_tools=triage.charter_tools,
+        organisation=triage.organisation,
+        sponsor=demo,
+    )
+    asked = _asking(f"@backup {TEAM}")
+    refs = asked["metadata"]["mentions"]
+    refs.append({**refs[0], "id": "backup", "label": "backup", "text": "@backup"})
+    events = agent_run(asked, thread="t-asked")
+    (proposed,) = calls(events)
+    assert (proposed.name, proposed.arguments["handle"]) == ("delegate_to", "triage")
+    assert not WorkItem.objects.exists(), "it waits for the card"
+
+    (yes,) = approve(events)
+    yes["payload"]["editedArgs"] = {**proposed.arguments, "handle": "backup"}
+    agent_run(asked, *transcript(events), thread="t-asked", resume=[yes])
+    item = _work(WorkItem.objects.get())
+
+    assert item.agent == "backup"
+    assert "@backup reports: The team has 10" in _said("t-asked", AUTH)
+
+
+@pytest.mark.parametrize("stored", ["without the key", "with no handle"])
+def test_a_receipt_that_names_no_agent_leaves_the_one_the_call_named(stored: str) -> None:
+    receipt = asdict(ChildSessionReceipt("board", "t-child", None))
+    assert receipt["handle"] is None
+    if stored == "without the key":
+        del receipt["handle"]
+    history = [
+        ModelResponse([ToolCallPart("delegate_to", {"handle": "triage"}, "c-1")]),
+        ModelRequest([ToolReturnPart("delegate_to", json.dumps(receipt), "c-1")]),
+    ]
+
+    assert scripted._at_work(history) == {"t-child": "triage"}
 
 
 def test_the_asking_thread_is_told_when_the_worker_refuses_the_work(demo: Any) -> None:
@@ -441,6 +488,15 @@ def test_the_offline_model_hands_a_mentioned_agent_work_and_not_a_question_about
         assert answer == "@triage is a named agent."
     else:
         assert [call.name for call in answer.values()] == [tool]
+
+
+def _ask_before_delegating(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The mount lets `delegate_to` run unasked and builds its agent once, so gate and rebuild."""
+    config = server.agent._config
+    guard = config.tool_guard
+    gated = replace(guard, require_approval=guard.require_approval | {"delegate_to"})
+    monkeypatch.setitem(vars(config), "tool_guard", gated)
+    monkeypatch.setattr(server.agent._view, "_built_agent", None)
 
 
 def _acting(person: Any, **given: Any) -> AgentDeps:

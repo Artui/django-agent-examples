@@ -1310,16 +1310,17 @@ def _read_turn(messages: Sequence[ModelMessage], attached: tuple[Attached, ...])
 
 
 def _at_work(messages: Sequence[ModelMessage]) -> dict[str, str]:
-    """Read from this thread's own `delegate_to` calls: a report names a mount, not an agent."""
+    """A report names a mount, not an agent: the receipt has the one an approval settled on."""
     handles: dict[str, str] = {}
     found: dict[str, str] = {}
     for part in (part for message in messages for part in message.parts):
         if isinstance(part, ToolCallPart) and part.tool_name == "delegate_to":
             handles[part.tool_call_id] = str(part.args_as_dict().get("handle"))
         elif isinstance(part, ToolReturnPart) and part.tool_call_id in handles:
-            thread = _receipt(part.content).get("thread_id")
+            receipt = _receipt(part.content)
+            thread = receipt.get("thread_id")
             if thread is not None:
-                found[str(thread)] = handles[part.tool_call_id]
+                found[str(thread)] = str(receipt.get("handle") or handles[part.tool_call_id])
     return found
 
 
