@@ -79,7 +79,7 @@ them. It takes them from the `strings` property (or a `data-strings` JSON
 attribute), merged over its English defaults:
 
 ```ts
-chat.strings = CHAT; // the keys on screen; the rest stay English
+chat.strings = CHAT; // the keys this app has German for; the rest stay English
 ```
 
 A partial map is legitimate, and that is the useful part: keys you omit keep the
