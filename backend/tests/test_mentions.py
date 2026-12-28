@@ -6,8 +6,12 @@ from typing import Any
 
 import pytest
 from django.contrib.auth import get_user_model
+from django.db import connection
 from django.test import Client, RequestFactory
+from django.test.utils import CaptureQueriesContext
 from django_ag_ui import MentionRef
+from django_ag_ui.constants import MAX_MENTION_MATCHES
+from django_spec_agents.contrib.store.models import StoredConversation
 
 from agent.conversations import conversations
 from agent.people import people as people_source
@@ -58,6 +62,59 @@ def test_the_menus_offer_colleagues_and_the_caller_s_own_conversations(
     assert _labels(AUTH, "conversations", "ON THE") == ["what is on the board?"]
     assert _labels(AUTH, "conversations", "busy") == []
     assert _labels(MEMBER_AUTH, "conversations") == ["how busy is my week?"]
+
+
+def test_the_open_conversation_is_not_offered(users: tuple[Any, Any]) -> None:
+    agent_run("what is on the board?", thread="t-earlier")
+    agent_run("who is on the board?", thread="t-open")
+    both = ["who is on the board?", "what is on the board?"]
+
+    assert _labels(AUTH, "conversations", thread="t-open") == ["what is on the board?"]
+    assert _labels(AUTH, "conversations", "on the", thread="t-open") == ["what is on the board?"]
+    assert _labels(AUTH, "conversations") == both
+    assert _labels(AUTH, "conversations", thread="t-nothing") == both
+
+
+def test_an_open_conversation_of_another_user_changes_nothing(users: tuple[Any, Any]) -> None:
+    agent_run("what is on the board?", thread="t-demo")
+    agent_run("how busy is my week?", thread="t-member", auth=MEMBER_AUTH)
+
+    assert _labels(AUTH, "conversations", thread="t-member") == ["what is on the board?"]
+
+
+def test_leaving_out_the_open_conversation_does_not_shorten_a_full_menu(
+    users: tuple[Any, Any],
+) -> None:
+    demo, _ = users
+    _store(demo, MAX_MENTION_MATCHES + 1)
+
+    offered = _labels(AUTH, "conversations", thread=f"t-{MAX_MENTION_MATCHES}")
+
+    assert len(offered) == MAX_MENTION_MATCHES and f"chat {MAX_MENTION_MATCHES}" not in offered
+
+
+def test_a_search_and_a_mention_read_no_more_as_the_conversations_grow(
+    users: tuple[Any, Any],
+) -> None:
+    """The reads are counted, and each one is also bounded: one unbounded read is one query too."""
+    demo, _ = users
+    asked = _mentioning("what was said in #chat 0?", _conversation("t-0", "chat 0"))
+
+    def reads() -> tuple[int, int]:
+        with CaptureQueriesContext(connection) as searched:
+            assert "chat 0" in _labels(AUTH, "conversations", "chat 0")
+        with CaptureQueriesContext(connection) as ran:
+            assert tool_calls(agent_run(asked, thread="t-run")) == ["read_conversation"]
+        for query in (*searched, *ran):
+            assert _bounded(query["sql"]), query["sql"]
+        return len(searched), len(ran)
+
+    _store(demo, 1)
+    agent_run("hello", thread="t-run")
+    few = reads()
+    _store(demo, 40, start=1)
+
+    assert reads() == few
 
 
 def test_the_model_gets_the_person_and_the_conversation_a_message_mentions(
@@ -280,8 +337,23 @@ def _get(auth: dict[str, str], **query: str) -> list[dict[str, Any]]:
     return json.loads(response.content)
 
 
-def _labels(auth: dict[str, str], trigger: str, query: str = "") -> list[str]:
-    return [row["label"] for row in _get(auth, trigger=trigger, q=query)]
+def _labels(auth: dict[str, str], trigger: str, query: str = "", **more: str) -> list[str]:
+    return [row["label"] for row in _get(auth, trigger=trigger, q=query, **more)]
+
+
+def _store(owner: Any, count: int, *, start: int = 0) -> None:
+    StoredConversation.objects.bulk_create(
+        StoredConversation(owner_id=str(owner.pk), thread_id=f"board:t-{n}", title=f"chat {n}")
+        for n in range(start, start + count)
+    )
+
+
+def _bounded(sql: str) -> bool:
+    """Whether a read of the conversations names its threads or has a limit."""
+    table = StoredConversation._meta.db_table
+    if not sql.startswith("SELECT") or f'FROM "{table}"' not in sql:
+        return True
+    return " LIMIT " in sql or f'"{table}"."thread_id" ' in sql.partition(" WHERE ")[2]
 
 
 def _person(user: Any) -> dict[str, str]:

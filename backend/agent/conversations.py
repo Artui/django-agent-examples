@@ -5,6 +5,7 @@ from typing import Any
 
 from django.http import HttpRequest
 from django_ag_ui import MentionMatch, MentionRef, MentionSource
+from django_ag_ui.constants import MAX_MENTION_MATCHES
 from django_spec_agents import AgentDeps, ScopedConversationStore
 from django_spec_agents.contrib.store.default_conversation_store import (
     DefaultConversationStore,
@@ -21,21 +22,24 @@ conversation_store = ScopedConversationStore(DefaultConversationStore(), scope="
 
 
 async def _search(request: HttpRequest, query: str) -> list[MentionMatch]:
-    """The store lists only the signed-in user's own threads, the newest first."""
+    """One more than the menu shows is read, since the one the browser says is open is left out."""
+    rows = await conversation_store.list_by_title(
+        query, request=request, limit=MAX_MENTION_MATCHES + 1
+    )
     return [
         MentionMatch(
             id=row.thread_id, kind=_KIND, label=row.title, description=row.preview or None
         )
-        for row in await conversation_store.list(request=request)
-        if query.casefold() in row.title.casefold()
+        for row in rows
+        if row.thread_id != request.GET.get("thread")
     ]
 
 
 async def _resolve(
     request: HttpRequest, refs: Sequence[MentionRef]
 ) -> dict[tuple[str, str], str]:
-    """The same list again: an id the browser sent is a claim, whoever's thread it names."""
-    own = await conversation_store.list(request=request)
+    """An id the browser sent is a claim: the store answers only for the user's own threads."""
+    own = await conversation_store.list_by_ids([ref.id for ref in refs], request=request)
     return {(_KIND, row.thread_id): row.title for row in own}
 
 
