@@ -8,22 +8,22 @@ from asgiref.sync import async_to_sync
 from django.http import HttpRequest
 from django_service_specs import SpecRegistry
 from django_spec_agents import ThreadRunStatus
-from django_spec_agents.headless.run_headless import run_headless
 from django_spec_agents.headless.types.firing_state import FiringState
 from django_spec_agents.routines import RoutineSweep
 from django_spec_agents.routines.run_agent_spec import run_agent_spec
 from django_spec_agents.work_items import WorkQueue
 from django_spec_agents.work_items.run_work_item import run_work_item
-from django_spec_rest.service_specs.drf_permission_check import DRFPermissionCheck
 from django_spec_tasks import TaskBinding, enqueue, state_of
 from django_spec_tasks.backends.django_tasks_backend import DjangoTasksBackend
-from rest_framework.permissions import IsAuthenticated
 
-from agent.child_sessions import inbound_queue, run_store, runner
+from agent.child_sessions import CHILD_TIMEOUT, inbound_queue, run_store, runner
 from board.models import Routine, WorkItem
 
-# Each firing's deadline. The lease outlasts it, or a slow firing loses its terminal write.
+# Each firing's deadline, and each work item's.
 ROUTINE_TIMEOUT = 300.0
+# A job also finishes the runs its own run started, and one may start as that run's time is up.
+# The lease outlasts both and the writes after them, or a slow job loses its terminal write.
+JOB_LEASE = timedelta(seconds=ROUTINE_TIMEOUT + CHILD_TIMEOUT + 60)
 
 registry = SpecRegistry()
 registry.register("run_routine", run_agent_spec(Routine, runner, timeout=ROUTINE_TIMEOUT))
@@ -32,14 +32,12 @@ registry.register(
     "run_work_item",
     run_work_item(WorkItem, runner, timeout=ROUTINE_TIMEOUT, queue=inbound_queue),
 )
-# The asking thread's reply to a named agent's report (`agent/reports.py`).
-registry.register("run_headless", run_headless(runner, permissions=[DRFPermissionCheck([IsAuthenticated])]))
 
 routines = TaskBinding(
     name="routines",
     registry=registry,
     backend=DjangoTasksBackend(),
-    lease=timedelta(seconds=ROUTINE_TIMEOUT * 2),
+    lease=JOB_LEASE,
 )
 
 _LAPSED = {"ABANDONED", "AUTHORIZATION_LAPSED", "SPEC_UNAVAILABLE"}
