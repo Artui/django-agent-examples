@@ -300,6 +300,10 @@ make worker     # db_worker: runs each queued firing, and the work named agents 
 make routines   # run_due_routines and sweep_spec_runs, once a minute; also stops unsponsored agents
 ```
 
+The worker and the backend share one SQLite file, so `demo/settings.py` sets
+`transaction_mode` to `IMMEDIATE`: a transaction takes the write lock as it begins and the
+next one waits for it, instead of failing with "database is locked".
+
 In a deployment, the second is a cron line or a systemd timer, not a shell loop:
 
 ```cron
