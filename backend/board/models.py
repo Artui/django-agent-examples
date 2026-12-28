@@ -113,6 +113,17 @@ class Skill(AbstractSkill):
 
     class Meta:
         ordering = ("organisation", "name", "pk")
+        # Two, because a null owner is never equal to another.
+        constraints = [
+            models.UniqueConstraint(
+                fields=("organisation", "owner", "name"), name="board_skill_personal_name"
+            ),
+            models.UniqueConstraint(
+                fields=("organisation", "name"),
+                condition=models.Q(owner__isnull=True),
+                name="board_skill_company_name",
+            ),
+        ]
 
     def __str__(self) -> str:
         scope = "company" if self.owner_id is None else f"personal to {self.owner}"
