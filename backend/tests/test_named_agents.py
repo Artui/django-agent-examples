@@ -204,7 +204,9 @@ def test_the_report_names_the_agent_the_approval_gave_the_work_to(
     item = _work(WorkItem.objects.get())
 
     assert item.agent == "backup"
-    assert "@backup reports: The team has 10" in _said("t-asked", AUTH)
+    said = _said("t-asked", AUTH)
+    assert "@backup has it" in said
+    assert "@backup reports: The team has 10" in said
 
 
 @pytest.mark.parametrize("stored", ["without the key", "with no handle"])

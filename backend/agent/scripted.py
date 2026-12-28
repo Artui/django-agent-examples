@@ -1078,9 +1078,12 @@ def _named_agent_script(turn: Turn, available: set[str], agent: Mentioned) -> li
     receipt = _receipt(turn.last)
     if receipt.get("thread_id") is None:
         return [f"{agent.said} could not take that: {receipt.get('reason')}"]
+    handle = receipt.get("handle")
+    taker = f"@{handle}" if handle else agent.said
     return [
-        f"{agent.said} has it, in a thread of its own that you will find in your history. "
-        "It may do only what both of you may. Its answer comes here: if this chat does not show it, open the chat again."
+        f"{taker} has it, in a thread of its own that you will find in your history. "
+        "It may do only what both of you may. The board's chat shows its answer here; in the "
+        "agents home, open this thread again to see it."
     ]
 
 
