@@ -130,6 +130,25 @@ def test_an_admin_cannot_write_into_another_organisation(seeded: None) -> None:
     assert not Skill.skill_policy().can_write(request, Skill(organisation=other, name="x"))
 
 
+def test_an_admin_cannot_write_a_colleagues_personal_skill(seeded: None) -> None:
+    request = RequestFactory().post("/")
+    request.user = get_user_model().objects.get(username="demo")
+    skill = _stored("fruit", owner="member", created_by="member")
+
+    assert not Skill.skill_policy().can_write(request, skill)
+
+
+def test_two_organisations_may_each_have_a_company_skill_of_one_name(seeded: None) -> None:
+    elsewhere = _join("chief", Organisation.objects.create(name="Elsewhere"), is_admin=True)
+
+    for admin in (AUTH, elsewhere):
+        response = _client(admin).post(
+            EDITOR, _skill("team-rules"), content_type="application/json"
+        )
+
+        assert response.status_code == 201, response.content
+
+
 def test_another_members_personal_skill_stays_theirs(seeded: None) -> None:
     organisation = Organisation.objects.get()
     colleague = get_user_model().objects.create(username="colleague")
@@ -382,6 +401,7 @@ def test_skills_that_already_clash_are_renamed_and_all_kept(unconstrained_schema
     store("off", "second of two off", enabled=False)
     store(longest, "long, reached")
     store(longest, "long, hidden")
+    written = dict(skills.values_list("pk", "updated_at"))
 
     executor = MigrationExecutor(connection)
     executor.migrate([key for key in executor.loader.graph.leaf_nodes() if key[0] == "board"])
@@ -399,3 +419,4 @@ def test_skills_that_already_clash_are_renamed_and_all_kept(unconstrained_schema
         "long, reached": longest,
         "long, hidden": f"{'a' * 61}-2",
     }
+    assert dict(Skill.objects.values_list("pk", "updated_at")) == written
