@@ -377,7 +377,11 @@ dependencies = [
     # Raised to the transport that runs a named agent: `agent_mention_source`, which
     # `agent/people.py` puts beside the people under `@`, and `work_items=` on the board
     # mount. Its routine routes read `requester`, which the runtime below renamed.
-    "django-ag-ui[specs,harness,mcp,connectors,a2ui]>=0.122.0",
+    #
+    # Raised to the transport whose worker job finishes the reply a named agent's report wakes
+    # in the thread that asked, where the reply was cancelled as the job returned.
+    # `test_named_agents.py` holds it.
+    "django-ag-ui[specs,harness,mcp,connectors,a2ui]>=0.124.0",
     # Declared because `connectors/` imports each directly; all four arrive under
     # the [connectors] extra above, which is rule 1's case.
     #
@@ -580,7 +584,11 @@ dependencies = [
     # Raised to the runtime that offers a run with a chain none of the tools that write a
     # skill, nor the bundled skill that asks for them, so a named agent's run here needs no
     # filter of its own. `test_named_agents.py` holds it.
-    "django-spec-agents>=0.65.0",
+    #
+    # Raised to the runtime whose worker job also finishes the reply to work the worker
+    # refused, and records an item's end before it waits for a reply, so a slow one cannot
+    # mark the item failed.
+    "django-spec-agents>=0.66.0",
     # The spec kernel, declared because both spec sets are written in it:
     # `board/specs.py` with DRF in its seats, and `agent/mcp_server.py` with the
     # kernel's own validator, presenters and permission checks, over the same

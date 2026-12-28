@@ -14,6 +14,7 @@ from django.test import Client, RequestFactory
 from django.utils import timezone
 from django_service_specs import ActingFor, NotPermitted, dispatch
 from django_spec_agents import AgentDeps
+from django_spec_agents.contrib.store.models import StoredThreadRun
 from django_spec_tasks.models import SpecRun
 from django_spec_tasks.worker.run_spec import run_spec
 from pydantic_ai import RunContext, ToolFailed
@@ -22,6 +23,7 @@ from pydantic_ai.usage import RunUsage
 
 from agent import scripted
 from agent.board_events import board_events
+from agent.child_sessions import inbound_queue
 from agent.conversations import read_conversation
 from board.models import (
     Event,
@@ -35,6 +37,7 @@ from board.models import (
 from board.named_agent_policy import OrganisationAgentPolicy
 from board.routine_policy import OwnRoutinesPolicy
 from board.services import UnknownEvent
+from board.spec_tasks import ROUTINE_TIMEOUT, routines
 from board.specs import (
     create_event_spec,
     list_events_spec,
@@ -78,11 +81,6 @@ def _work(item: WorkItem) -> WorkItem:
     run_spec(item.queue_run_id)
     item.refresh_from_db()
     return item
-
-
-def _run_what_is_queued() -> None:
-    for run_id in SpecRun.objects.filter(state="PENDING").values_list("pk", flat=True):
-        run_spec(str(run_id))
 
 
 def _thread(thread_id: str, auth: dict[str, str]) -> Any:
@@ -172,7 +170,6 @@ def test_the_agent_reads_the_team_for_somebody_who_may_and_not_for_somebody_who_
 
 def test_the_asking_thread_is_told_what_the_agent_did_and_by_whom(demo: Any) -> None:
     _work(_ask(TEAM, AUTH))
-    _run_what_is_queued()
 
     assert "@triage reports: The team has 10" in _said("t-asked", AUTH)
 
@@ -182,9 +179,15 @@ def test_the_asking_thread_is_told_when_the_worker_refuses_the_work(demo: Any) -
     get_user_model().objects.filter(pk=demo.pk).update(is_active=False)
 
     _work(item)
-    _run_what_is_queued()
 
+    assert item.state == "refused"
     assert f"@triage reports: {item.reason}" in _said("t-asked", MEMBER_AUTH)
+    assert StoredThreadRun.objects.get(thread_id="t-asked").status == "idle"
+    assert not SpecRun.objects.filter(state="PENDING").exists()
+
+
+def test_a_job_s_lease_outlasts_the_work_and_the_reply_it_wakes() -> None:
+    assert routines.lease.total_seconds() > ROUTINE_TIMEOUT + inbound_queue.timeout
 
 
 def test_the_agent_and_the_person_must_each_hold_the_permission(demo: Any) -> None:
@@ -397,8 +400,10 @@ def test_the_agent_is_not_lent_what_the_person_has_as_staff(
     respond = scripted._respond
 
     def spy(turn: Any, available: set[str], instructions: str = "") -> list[Any]:
-        offered.append(available)
-        told.append(instructions)
+        # The job also runs the asker's own reply to the report, with the asker's tools.
+        if "<task_output" not in turn.prompt:
+            offered.append(available)
+            told.append(instructions)
         return respond(turn, available, instructions)
 
     monkeypatch.setattr(scripted, "_respond", spy)

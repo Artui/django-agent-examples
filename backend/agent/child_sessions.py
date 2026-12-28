@@ -7,6 +7,7 @@ from django_spec_agents import (
     ChildSessionLimits,
     DrainInbound,
     ScopedConversationStore,
+    WakingInboundQueue,
 )
 from django_spec_agents.child_sessions.child_sessions_toolset import ChildSessionsToolset
 from django_spec_agents.contrib.store.default_child_session_index import (
@@ -18,8 +19,6 @@ from django_spec_agents.contrib.store.default_conversation_store import (
 from django_spec_agents.contrib.store.default_inbound_queue import DefaultInboundQueue
 from django_spec_agents.contrib.store.default_run_store import DefaultRunStore
 from django_spec_agents.work_items.delegation_toolset import DelegationToolset
-
-from agent.reports import WorkReportingQueue
 
 # Each child run's deadline, and each run a report or an answer wakes.
 CHILD_TIMEOUT = 300.0
@@ -34,8 +33,7 @@ index = DefaultChildSessionIndex(run_store)
 class MountsRunner:
     """The headless runner over both mounts, built on first use: both mounts import this module."""
 
-    def __init__(self, *, queued: bool = False) -> None:
-        self._queued = queued
+    def __init__(self) -> None:
         self._built: AGUIHeadlessRunner | None = None
 
     def __call__(self) -> AGUIHeadlessRunner:
@@ -43,12 +41,7 @@ class MountsRunner:
             from agent.mcp_server import agent as mcp
             from agent.server import agent as board
 
-            queue = None
-            if self._queued:
-                from board.spec_tasks import SpecTasksQueue
-
-                queue = SpecTasksQueue()
-            self._built = AGUIHeadlessRunner(board, mcp, index=index, queue=queue)
+            self._built = AGUIHeadlessRunner(board, mcp, index=index)
         return self._built
 
     def __getattr__(self, name: str) -> Any:
@@ -58,7 +51,7 @@ class MountsRunner:
 runner = MountsRunner()
 
 # Every message wakes its thread: a child's report starts the idle parent's next run.
-inbound_queue = WorkReportingQueue(
+inbound_queue = WakingInboundQueue(
     inbox,
     runner,
     run_store,
@@ -67,7 +60,6 @@ inbound_queue = WorkReportingQueue(
         "board": ScopedConversationStore(DefaultConversationStore(), scope="board"),
         "mcp": ScopedConversationStore(DefaultConversationStore(), scope="mcp"),
     },
-    on_worker=MountsRunner(queued=True),
 )
 
 
