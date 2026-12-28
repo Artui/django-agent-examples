@@ -23,6 +23,7 @@ from pydantic_ai.usage import RunUsage
 
 from agent import scripted
 from agent.board_events import board_events
+from agent.child_sessions import inbound_queue
 from agent.conversations import read_conversation
 from board.models import (
     Event,
@@ -36,6 +37,7 @@ from board.models import (
 from board.named_agent_policy import OrganisationAgentPolicy
 from board.routine_policy import OwnRoutinesPolicy
 from board.services import UnknownEvent
+from board.spec_tasks import ROUTINE_TIMEOUT, routines
 from board.specs import (
     create_event_spec,
     list_events_spec,
@@ -182,6 +184,10 @@ def test_the_asking_thread_is_told_when_the_worker_refuses_the_work(demo: Any) -
     assert f"@triage reports: {item.reason}" in _said("t-asked", MEMBER_AUTH)
     assert StoredThreadRun.objects.get(thread_id="t-asked").status == "idle"
     assert not SpecRun.objects.filter(state="PENDING").exists()
+
+
+def test_a_job_s_lease_outlasts_the_work_and_the_reply_it_wakes() -> None:
+    assert routines.lease.total_seconds() > ROUTINE_TIMEOUT + inbound_queue.timeout
 
 
 def test_the_agent_and_the_person_must_each_hold_the_permission(demo: Any) -> None:

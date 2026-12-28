@@ -585,8 +585,9 @@ dependencies = [
     # skill, nor the bundled skill that asks for them, so a named agent's run here needs no
     # filter of its own. `test_named_agents.py` holds it.
     #
-    # Raised to the runtime that does the same for the reply to work the worker refused, and
-    # records an item's end before that wait, so a slow reply cannot mark it failed.
+    # Raised to the runtime whose worker job also finishes the reply to work the worker
+    # refused, and records an item's end before it waits for a reply, so a slow one cannot
+    # mark the item failed.
     "django-spec-agents>=0.66.0",
     # The spec kernel, declared because both spec sets are written in it:
     # `board/specs.py` with DRF in its seats, and `agent/mcp_server.py` with the
