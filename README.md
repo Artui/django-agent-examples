@@ -327,7 +327,7 @@ scripted model instead, which checks the driver without a key.
 | Read the board's state | `read_page`, `read_board`, and the server's own `list_events` |
 | Gate a saving move behind a confirmation | `confirmPredicate`, in the browser |
 | Gate a server-side write behind an approval | the agent's own tool guard, over the wire |
-| Refetch after a write the page did not make | the component's `ag-ui-run-finished` event |
+| Refetch after a write the page did not make | the component's `ag-ui-run-finished` and `ag-ui-missed-calls` events |
 | Co-edit one object with the agent | AG-UI shared state, in the React app's week note |
 | Read a file the user attached | `attachment_store=` and the composer's `data-attachments-url` |
 | Mention a person with `@`, or one of your own conversations with `#` | `mentions=` and the composer's `data-mentions-url` ([Mentions](#a-mention-is-an-id-and-the-id-is-a-claim)) |
@@ -534,13 +534,15 @@ showing what it fetched on mount, because nothing told it otherwise. That gap is
 produced the component's `ag-ui-run-finished` event, and all four apps listen for it:
 
 ```js
-chat.addEventListener("ag-ui-run-finished", (event) => {
-  if (event.detail.tools.some((tool) => tool.side === "server")) void board.reload();
-});
+for (const heard of ["ag-ui-run-finished", "ag-ui-missed-calls"]) {
+  chat.addEventListener(heard, () => void board.reload());
+}
 ```
 
-Only `side === "server"` matters — a client tool ran in the app's own handler, which
-already knows what it did.
+They refetch after every run, whatever the event lists. Its `invalidated` is empty for a run
+the server started and finished between two of the chat's checks, so a page that waited for a
+key there would stay stale. `ag-ui-missed-calls` tells of the calls no finished run lists,
+such as one approved in another tab.
 
 ### A refused write says which kind of refusal it is
 
@@ -616,9 +618,8 @@ nothing else. Try *what was said in #…* after picking one, or *who is @member*
 goes on what it changes. Mention it and the board's agent hands your message on. The work is
 queued, runs in a thread of its own that you can open, and answers in the thread you asked
 from. The board's chat, left open on that thread, checks every five seconds for a run the
-server started, and follows one it finds running. A reply that starts and finishes between two checks, as the
-scripted model's does, can be missed: the history previews it, and the chat shows it when you
-open it again. The agents home's chat does not check, so open the thread again there.
+server started and shows its answer, also when the whole run fell between two checks. The
+agents home's chat does not check, so open the thread again there.
 
 **It may do only what both of you may.** Every permission is asked of the agent and of you, so
 handing work on never widens what you can reach. `seed_board` lets `triage` and `demo` read
@@ -703,6 +704,10 @@ pointing back, so neither spends the snapshot it came from.
 They differ in the conversation the run lands in. *Resume* continues the one on screen,
 so only its newest run offers it. *Fork* opens a new conversation from the run you
 picked, and the one it came from keeps every turn.
+
+**A run's log holds a copy of its conversation.** Every mount with a `run_store=` keeps one
+for each run, and deleting the thread does not delete it. A project schedules
+`manage.py agent_store_prune_run_logs`; the gallery has no schedule for it.
 
 What you do *not* get is stream resumability: if a connection drops mid-run, those
 events are gone and the run is lost — resume is a deliberate action afterwards, not a

@@ -88,6 +88,9 @@ export const CHAT: Partial<UiStrings> = {
   toolPayloadYes: "Ja",
   toolPayloadNo: "Nein",
   toolPayloadEmpty: "Keine",
+  toolPayloadEmptyText: "Leerer Text",
+  toolPayloadEmptyList: "Leere Liste",
+  toolPayloadEmptyObject: "Leeres Objekt",
   toolPayloadItems: "Einträge ({count})",
   toolPayloadFields: "Felder ({count})",
   toolPayloadItemOf: "{index} von {count}",
@@ -194,7 +197,7 @@ export const CHAT: Partial<UiStrings> = {
   // Screen-reader announcements of a run's progress.
   announceResponding: "Der Assistent antwortet",
   announceAnswerReady: "Der Assistent hat geantwortet",
-  announceAwaitingDecision: "{count} Aktion wartet auf deine Genehmigung",
+  announceAwaitingDecision: "Wartet auf deine Genehmigung: {count}",
   announceAwaitingAnswer: "Eine Frage wartet auf deine Antwort",
   announceFailed: "Die Antwort ist fehlgeschlagen",
   announceStopped: "Antwort angehalten",
@@ -292,6 +295,7 @@ export const CHAT: Partial<UiStrings> = {
   connectorProvenance: "Von {name} ({host}), dein Connector",
   connectorProvenanceShared: "Von {name} ({host}), ein geteilter Connector",
   approvalSharedAsks: "Jeder Aufruf eines geteilten Connectors fragt dich zuerst.",
+  approvalToolAsks: "Jeder Aufruf dieses Werkzeugs fragt dich zuerst.",
   approvalAlwaysAllow: "{tool} immer erlauben",
   approvalAlwaysAllowFailed:
     "„{tool} immer erlauben“ wurde nicht gespeichert, also wird beim nächsten Mal wieder gefragt.",
@@ -391,6 +395,9 @@ export const CHAT: Partial<UiStrings> = {
   connectorOn: "An",
   connectorMemberConnected: "Verbunden",
   connectorSignOut: "Abmelden",
+  connectorSignOutPrompt: "Alle von {name} abmelden?",
+  connectorSignOutShared:
+    "Die Verbindung fehlt dann allen, bis jemand mit Bearbeitungsrecht sie neu herstellt.",
   connectorTeamConnected: "Für das Team verbunden",
   connectorTeamNotConnected: "Nicht verbunden: frag eine Bearbeiterin oder einen Bearbeiter",
   connectorReadOnlyNotice:
