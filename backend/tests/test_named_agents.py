@@ -393,10 +393,12 @@ def test_the_agent_is_not_lent_what_the_person_has_as_staff(
     demo: Any, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     offered: list[set[str]] = []
+    told: list[str] = []
     respond = scripted._respond
 
     def spy(turn: Any, available: set[str], instructions: str = "") -> list[Any]:
         offered.append(available)
+        told.append(instructions)
         return respond(turn, available, instructions)
 
     monkeypatch.setattr(scripted, "_respond", spy)
@@ -404,11 +406,14 @@ def test_the_agent_is_not_lent_what_the_person_has_as_staff(
     item = _ask(TEAM, AUTH)
     lent = {"query_model", "create_skill", "update_skill", "enable_skill", "disable_skill"}
     assert lent <= offered[0], "the demo user is staff, and an admin of the organisation"
+    assert "create-skill" in told[0]
     offered.clear()
+    told.clear()
     _work(item)
 
     assert offered and "list_team_events" in offered[0]
     assert not any(lent & available for available in offered)
+    assert not any("create-skill" in instructions for instructions in told)
 
 
 @pytest.mark.parametrize(

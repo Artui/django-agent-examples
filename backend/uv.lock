@@ -62,7 +62,7 @@ requires-dist = [
     { name = "django-admin-agent", specifier = ">=0.78.0" },
     { name = "django-ag-ui", extras = ["specs", "harness", "mcp", "connectors", "a2ui"], specifier = ">=0.122.0" },
     { name = "django-service-specs", specifier = ">=0.50.0" },
-    { name = "django-spec-agents", specifier = ">=0.64.0" },
+    { name = "django-spec-agents", specifier = ">=0.65.0" },
     { name = "django-spec-cli", specifier = ">=0.9.0" },
     { name = "django-spec-html", specifier = ">=0.22.0" },
     { name = "django-spec-mcp", specifier = ">=0.25.0" },
@@ -493,7 +493,7 @@ wheels = [
 
 [[package]]
 name = "django-spec-agents"
-version = "0.64.0"
+version = "0.65.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "anyio" },
@@ -503,9 +503,9 @@ dependencies = [
     { name = "pydantic-ai-slim" },
     { name = "typing-extensions" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/d1/4b/3ec2437d6f4750f5a547c871b7bfbf11939f87a02829c94ec432a8ceb607/django_spec_agents-0.64.0.tar.gz", hash = "sha256:6a444c5fb008ab4cc4ffc765ad76ff08f2c129fbd384036a2407c7f177e760d1", size = 1354344, upload-time = "2026-12-24T11:27:42.677Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/35/cf/c0d90b3a8efc02532c07ad77b98742b1e8351ad90e8f82ce18f6e85c303a/django_spec_agents-0.65.0.tar.gz", hash = "sha256:7b97c75a73d6a76a66ea475d438b10038da83854d99e0b7a4028617d961d8218", size = 1356165, upload-time = "2026-12-24T15:27:30.999Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/83/e4/22bd2c0bf2837d0f8bd00ce8ac217ecc61ec62513725a7d9b45044d89403/django_spec_agents-0.64.0-py3-none-any.whl", hash = "sha256:68cba335c32ad7ad4152d8fd74febb17afad0b4efab251970de447982f45ee9c", size = 531731, upload-time = "2026-12-24T11:27:40.909Z" },
+    { url = "https://files.pythonhosted.org/packages/b4/31/a49c87a46bc16c2c0efa68d919fdc5bbdfa9bd347e656353259b47b9e1dd/django_spec_agents-0.65.0-py3-none-any.whl", hash = "sha256:94a21de4920770a660c0fb9f911eddd9058799c0af28ba5164c958b311466971", size = 532088, upload-time = "2026-12-24T15:27:29.092Z" },
 ]
 
 [package.optional-dependencies]
