@@ -38,21 +38,8 @@ def board_deps(request: HttpRequest) -> AgentDeps:
         user=request.user,
         principal=principal if impersonated else None,
         ip_address=request.META.get("REMOTE_ADDR"),
-        call_context={"request": _with_its_user_kept(request) if impersonated else request},
+        call_context={"request": request},
     )
-
-
-def _with_its_user_kept(request: HttpRequest) -> HttpRequest:
-    """A DRF check or presenter writes the subject onto the request, whose thread is the actor's."""
-
-    def kept(value: Any) -> property:
-        return property(lambda self: value, lambda self, replaced: None)
-
-    own = {name: getattr(request, name) for name in ("user", "auser") if hasattr(request, name)}
-    names = {name: kept(value) for name, value in own.items()}
-    copied = object.__new__(type("ActorsRequest", (type(request),), names))
-    copied.__dict__.update(request.__dict__)
-    return copied
 
 
 def answers_as_it_was_asked(request: HttpRequest) -> bool:
