@@ -146,7 +146,10 @@ def test_the_agent_books_on_the_asker_s_board_once_they_approve_and_the_record_n
 
 
 def test_the_slot_the_agent_books_is_checked_on_the_asker_s_board(demo: Any) -> None:
-    """The demo user has a retro on Friday at 16:00 and the member has nothing then."""
+    """The seed holds this week's Friday, which at a weekend is not the one the agent books."""
+    Event.objects.filter(owner=demo, title="Retro").update(
+        day=scripted._next_weekday("friday", datetime.date.today())
+    )
     busy = _work(_ask("@triage book a sync on Friday at 16:00", AUTH))
 
     assert "already held by 'Retro'" in text(_answer_the_card(busy, AUTH))
