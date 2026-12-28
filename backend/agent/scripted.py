@@ -1052,7 +1052,8 @@ def _child_session_script(turn: Turn, available: set[str]) -> list[Any]:
         return [f"{_CHILD_NAMES[agent]} could not take that: {getattr(receipt, 'reason', receipt)}"]
     return [
         f"{_CHILD_NAMES[agent]} has it, in a thread of its own; open it from the card to watch. "
-        "When it reports I answer here, which shows once this thread is opened again."
+        "When it reports, the board's chat shows my answer here; in the agents home, open this "
+        "thread again to see it."
     ]
 
 
@@ -1078,10 +1079,8 @@ def _named_agent_script(turn: Turn, available: set[str], agent: Mentioned) -> li
     receipt = _receipt(turn.last)
     if receipt.get("thread_id") is None:
         return [f"{agent.said} could not take that: {receipt.get('reason')}"]
-    handle = receipt.get("handle")
-    taker = f"@{handle}" if handle else agent.said
     return [
-        f"{taker} has it, in a thread of its own that you will find in your history. "
+        f"@{receipt['handle']} has it, in a thread of its own that you will find in your history. "
         "It may do only what both of you may. The board's chat shows its answer here; in the "
         "agents home, open this thread again to see it."
     ]

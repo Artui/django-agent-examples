@@ -709,9 +709,9 @@ picked, and the one it came from keeps every turn.
 for each run, and deleting the thread does not delete it. A project schedules
 `manage.py agent_store_prune_run_logs`; the gallery has no schedule for it.
 
-What you do *not* get is stream resumability: if a connection drops mid-run, those
-events are gone and the run is lost — resume is a deliberate action afterwards, not a
-reconnect.
+Neither is a reconnect. The board's chat sets `data-detach-runs`, so the server finishes a run
+whose connection dropped, and the chat draws it at its next check. The `?agent=mcp` chat does
+not set it, and there a dropped run is lost until somebody resumes it.
 
 ### The run list is readable, and has one rough edge left
 

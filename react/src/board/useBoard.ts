@@ -42,7 +42,8 @@ export function useBoard(): BoardState {
   const [events, setEvents] = useState<EventRow[]>([]);
   const [filter, setFilter] = useState<RoomFilter>("all");
   const [selection, select] = useState<number | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [refusal, setRefusal] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [loaded, setLoaded] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -51,9 +52,9 @@ export function useBoard(): BoardState {
     try {
       setEvents(await listEvents());
       setLoaded(true);
-      setError(null);
+      setLoadError(null);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : String(cause));
+      setLoadError(cause instanceof Error ? cause.message : String(cause));
     } finally {
       setLoading(false);
     }
@@ -65,7 +66,7 @@ export function useBoard(): BoardState {
 
   const persist = useCallback(
     async (operation: Promise<EventRow>) => {
-      let refusal: string | null = null;
+      let refused: string | null = null;
       setSaving(true);
       try {
         await operation;
@@ -73,13 +74,12 @@ export function useBoard(): BoardState {
         // The move was refused — a slot already taken, most likely. The page has
         // to say so itself: the agent's drag tool reports only that it dispatched
         // the drag, so this banner is how the refusal becomes visible.
-        refusal = cause instanceof Error ? cause.message : String(cause);
+        refused = cause instanceof Error ? cause.message : String(cause);
       }
-      // Reload first, then report: a reload clears the banner on success, so
-      // setting the message before it would wipe out the very thing we want to
-      // show.
+      // Kept apart from the load error: the board also reloads when a run ends,
+      // and that must not clear the refusal. The next move does.
+      setRefusal(refused);
       await reload();
-      setError(refusal);
       setSaving(false);
     },
     [reload],
@@ -99,7 +99,7 @@ export function useBoard(): BoardState {
     rooms: [...new Set(events.map((event) => event.room).filter(Boolean))].sort(),
     filter,
     selection,
-    error,
+    error: refusal ?? loadError,
     loading,
     loaded,
     saving,

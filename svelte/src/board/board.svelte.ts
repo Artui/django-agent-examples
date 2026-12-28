@@ -12,7 +12,9 @@ export class Board {
   all = $state<EventRow[]>([]);
   filter = $state<string>("all");
   selection = $state<number | null>(null);
-  error = $state<string | null>(null);
+  #loadError = $state<string | null>(null);
+  #refusal = $state<string | null>(null);
+  error = $derived(this.#refusal ?? this.#loadError);
   loading = $state(true);
   /** True while a move is saving; reported in the page map so an agent can wait. */
   saving = $state(false);
@@ -31,9 +33,9 @@ export class Board {
   async reload(): Promise<void> {
     try {
       this.all = await listEvents();
-      this.error = null;
+      this.#loadError = null;
     } catch (cause) {
-      this.error = cause instanceof Error ? cause.message : String(cause);
+      this.#loadError = cause instanceof Error ? cause.message : String(cause);
     } finally {
       this.loading = false;
     }
@@ -47,9 +49,9 @@ export class Board {
     } catch (cause) {
       refusal = cause instanceof Error ? cause.message : String(cause);
     }
-    // Reload first, then report: a reload clears the banner on success.
+    // Kept apart from the load error: a reload when a run ends must not clear it.
+    this.#refusal = refusal;
     await this.reload();
-    this.error = refusal;
     this.saving = false;
   }
 

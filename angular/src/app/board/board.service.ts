@@ -14,7 +14,9 @@ export class BoardService {
 
   readonly filter = signal<string>("all");
   readonly selection = signal<number | null>(null);
-  readonly error = signal<string | null>(null);
+  private readonly loadError = signal<string | null>(null);
+  private readonly refusal = signal<string | null>(null);
+  readonly error = computed(() => this.refusal() ?? this.loadError());
   readonly loading = signal(true);
   /** True while a move is saving; reported in the page map so an agent can wait. */
   readonly saving = signal(false);
@@ -36,9 +38,9 @@ export class BoardService {
   async reload(): Promise<void> {
     try {
       this.all.set(await listEvents());
-      this.error.set(null);
+      this.loadError.set(null);
     } catch (cause) {
-      this.error.set(cause instanceof Error ? cause.message : String(cause));
+      this.loadError.set(cause instanceof Error ? cause.message : String(cause));
     } finally {
       this.loading.set(false);
     }
@@ -52,9 +54,9 @@ export class BoardService {
     } catch (cause) {
       refusal = cause instanceof Error ? cause.message : String(cause);
     }
-    // Reload first, then report: a reload clears the banner on success.
+    // Kept apart from the load error: a reload when a run ends must not clear it.
+    this.refusal.set(refusal);
     await this.reload();
-    this.error.set(refusal);
     this.saving.set(false);
   }
 
