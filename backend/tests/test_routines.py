@@ -14,6 +14,7 @@ from django.core.management import call_command
 from django.test import Client, RequestFactory
 from django.utils import timezone
 from django_spec_agents import RunOutcome
+from django_spec_agents.headless.types.firing_state import FiringState
 from django_spec_tasks.models import SpecRun
 from django_spec_tasks.worker.run_spec import run_spec
 
@@ -379,6 +380,12 @@ def test_the_queue_names_an_outcome_for_a_finished_run_alone(
 @pytest.mark.parametrize("run_id", [str(uuid.uuid4()), "not-an-id"])
 def test_the_queue_names_no_outcome_for_a_run_it_does_not_hold(run_id: str) -> None:
     assert SpecTasksQueue().outcome(run_id) is None
+
+
+def test_a_run_pruned_while_it_is_read_has_no_outcome(db: Any, monkeypatch: Any) -> None:
+    monkeypatch.setattr(SpecTasksQueue, "state", lambda *_: FiringState.FINISHED)
+
+    assert SpecTasksQueue().outcome(str(uuid.uuid4())) is None
 
 
 AUTHORING = {"list_routines", "create_routine", "update_routine", "pause_routine"}
