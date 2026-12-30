@@ -285,7 +285,9 @@ thread instead, and the thread shows under "Needs you" in the agents home.
   duty has no requester; its sponsor sees and writes it.
 - `board/spec_tasks.py` binds the firing spec to django-spec-tasks on Django Tasks'
   database backend (`TASKS` in `demo/settings.py`), so a firing is a row in the same
-  SQLite file and no broker is involved.
+  SQLite file and no broker is involved. The queue's `outcome` method reads that row, which is
+  how the routines list says *Failed*, *Cancelled*, *Timed out* or *Waiting for an answer*
+  where it would otherwise say *Finished*.
 - The board mount serves the routines editor under `/agent/routines/`, and each row
   of `/agent/threads/` names the routine whose firing started it.
 - A firing can draw, from the catalog in `agent/board_catalog.py`: its thread shows the

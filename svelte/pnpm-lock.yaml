@@ -9,8 +9,8 @@ importers:
   .:
     dependencies:
       '@artooi/agents-web-components':
-        specifier: '>=0.78.0 <1.0.0'
-        version: 0.78.0(zod@4.6.7)
+        specifier: '>=0.83.0 <1.0.0'
+        version: 0.83.0(zod@4.6.7)
       svelte:
         specifier: ^5.61.1
         version: 5.61.1
@@ -53,8 +53,8 @@ packages:
     peerDependencies:
       zod: ^3.25.18 || ^4.0.0
 
-  '@artooi/agents-web-components@0.78.0':
-    resolution: {integrity: sha512-Ys3MCdug0697vymd9Pteqi/HRPFNJBQ9o5aBYDz4trm/esyU9A0zmO11Gb/NCrWvsieDtSH9VtOqofzzdqiecg==}
+  '@artooi/agents-web-components@0.83.0':
+    resolution: {integrity: sha512-tiduQ13GqKnUuTw3bCbj60Opt6L4UMheuIj5rWBfs/oP/MwGuLY/8f0uWu9Oz1kkongDWkFhyeGYIrA5yRX1Lg==}
     engines: {node: '>=22'}
     hasBin: true
 
@@ -355,8 +355,8 @@ packages:
   magic-string@0.30.21:
     resolution: {integrity: sha512-vd2F4YUyEXKGcLHoq+TEyCjxueSeHnFxyyjNp80yg0XV4vUhnDer/lvvlqM/arB5bXQN5K2/3oinyCRyx8T2CQ==}
 
-  marked@18.0.11:
-    resolution: {integrity: sha512-HnslJfsZkRPBDJRHvVtAaWlZHEpSu7u8LgQuJCELjRKuWR+hpq4A7sLq3p8HaI9ypVoXDXxV34CsQJEe1+J5Aw==}
+  marked@18.4.5:
+    resolution: {integrity: sha512-iabnNqolmUQPpe52I8bWvcPRrqf7Ytl5pxF1Yq3X0A1/+qiCQG0Oj4Pj63WwLuryY0E/Uc6hr852m0VfmKfjlA==}
     engines: {node: '>= 20'}
     hasBin: true
 
@@ -529,12 +529,12 @@ snapshots:
       '@bufbuild/protobuf': 2.14.0
       zod: 4.6.7
 
-  '@artooi/agents-web-components@0.78.0(zod@4.6.7)':
+  '@artooi/agents-web-components@0.83.0(zod@4.6.7)':
     dependencies:
       '@ag-ui/client': 1.0.7(zod@4.6.7)
       '@ag-ui/core': 1.0.7(zod@4.6.7)
       dompurify: 3.5.1
-      marked: 18.0.11
+      marked: 18.4.5
     transitivePeerDependencies:
       - zod
 
@@ -729,7 +729,7 @@ snapshots:
     dependencies:
       '@jridgewell/sourcemap-codec': 1.6.0
 
-  marked@18.0.11: {}
+  marked@18.4.5: {}
 
   mri@1.2.0: {}
 

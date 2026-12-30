@@ -386,7 +386,11 @@ dependencies = [
     # while the server holds it and only once, so a card answered after its thread moved on is
     # refused. A run's log now copies the conversation it began on, so a project with a
     # `run_store=` schedules `agent_store_prune_run_logs`.
-    "django-ag-ui[specs,harness,mcp,connectors,a2ui]>=0.134.0",
+    #
+    # Raised to the transport that says how a routine's newest firing ended, from the `outcome`
+    # method of `board/spec_tasks.py`. Below it, that method is never asked and a failed firing
+    # is listed as finished. `test_routines.py` holds it.
+    "django-ag-ui[specs,harness,mcp,connectors,a2ui]>=0.139.0",
     # Declared because `connectors/` imports each directly; all four arrive under
     # the [connectors] extra above, which is rule 1's case.
     #
@@ -597,7 +601,10 @@ dependencies = [
     # Raised to the runtime the transport requires, which lets one run alone claim an approval.
     # Its receipt of a delegated task names the agent the work went to, also where the person
     # changed the handle while approving.
-    "django-spec-agents>=0.69.0",
+    #
+    # Raised to the runtime the transport and the admin require. A connector turned off, or
+    # signed out of, stops the next call of a run already going.
+    "django-spec-agents>=0.74.0",
     # The spec kernel, declared because both spec sets are written in it:
     # `board/specs.py` with DRF in its seats, and `agent/mcp_server.py` with the
     # kernel's own validator, presenters and permission checks, over the same
@@ -940,7 +947,10 @@ dependencies = [
     #   - A release that re-vendored, so the frontends' ranges moved with it. A question asked
     #     before a page tool runs lists its arguments, and the buttons share three heights. The
     #     admin mount needs no setting for either.
-    "django-admin-agent>=0.79.0",
+    #   - A release that re-vendored, so the frontends' ranges moved with it: a routines list
+    #     that tells a failed, a cancelled and a waiting firing apart. The admin mount names no
+    #     `routine_model`, so the list is seen in the React app's agents home alone.
+    "django-admin-agent>=0.82.0",
     # Declared because `agent/tools.py` and `agent/scripted.py` import it
     # directly: `RunContext` and `ToolReturn` for the server-side tools, and
     # `FunctionModel` plus the message parts for the scripted stand-in. It arrives
