@@ -110,7 +110,6 @@ def test_a_search_and_a_mention_read_no_more_as_the_conversations_grow(
         return len(searched), len(ran)
 
     _store(demo, 1)
-    # Sent once before counting: sending a stored prompt again saves the thread once more.
     agent_run(asked, thread="t-run")
     few = reads()
     _store(demo, 40, start=1)
