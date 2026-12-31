@@ -618,12 +618,12 @@ dependencies = [
     # selector and service function. `board/services.py` raises its errors. It
     # arrives under every family package here as well, which is rule 1's case.
     #
-    # The floor is the highest any package here requires of it, which is
-    # django-spec-agents' [specs] extra at its floor; lower would be a floor no
-    # resolve reaches. The whole suite passes on it, and that is the claim worth
-    # checking here: the floor job pins every declared dependency at its floor,
-    # so declaring the kernel moves that job's kernel from the newest release to
-    # this one for every test, the board's included.
+    # The floor is the highest any package here requires of it, which is what
+    # django-spec-agents' [specs] extra, django-spec-html and django-spec-cli each ask at
+    # their own floors; lower would be a floor no resolve reaches. The whole suite passes on
+    # it, and that is the claim worth checking here: the floor job pins every declared
+    # dependency at its floor, so declaring the kernel moves that job's kernel from the
+    # newest release to this one for every test, the board's included.
     #
     # Raised to the kernel that warns when a provider is untyped at spec build and
     # whose output schema carries a choice's display as `oneOf` const and title.
@@ -639,7 +639,10 @@ dependencies = [
     #
     # Raised to the kernel that has `Impersonating`: the policy it asks on every call, a
     # spec's `allow_impersonation`, and the `impersonator` a service is handed to record.
-    "django-service-specs>=0.50.0",
+    #
+    # Raised with the pages and the commands below: the kernel whose `ServerArguments`
+    # can withhold a field inside a parameter. No spec here withholds one.
+    "django-service-specs>=0.53.0",
     # The MCP server `/mcp-agent/` bridges, declared because
     # `agent/mcp_server.py` builds one; the transport's [mcp] extra pulls it too.
     # The floor is the release that extra's bridge requires. `test_mcp_bridge.py`
@@ -669,10 +672,14 @@ dependencies = [
     # form at `/board/`, and `tests/test_spec_portability.py` mounts one registry on every
     # transport, this one included. The floor asks a page whom it runs as, and hands its
     # template the `impersonator` the banner names.
-    "django-spec-html>=0.22.0",
+    #
+    # Raised with the kernel: a page may leave out a field inside a parameter, one
+    # in each row of a formset included. The board's form is one event and withholds nothing.
+    "django-spec-html>=0.23.0",
     # The same specs as management commands, the CLI transport of that test.
-    # The floor takes an object parameter as one option holding JSON text.
-    "django-spec-cli>=0.9.0",
+    # The floor takes an object parameter as one option holding JSON text, and asks for
+    # the kernel above, so a command drops the same withheld fields a page does.
+    "django-spec-cli>=0.14.0",
     # The admin surface: the same board through django.contrib.admin, with the
     # agent in the admin sidebar and the vendored web-component bundle.
     #

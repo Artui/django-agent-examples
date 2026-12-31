@@ -336,6 +336,7 @@ scripted model instead, which checks the driver without a key.
 | Co-edit one object with the agent | AG-UI shared state, in the React app's week note |
 | Read a file the user attached | `attachment_store=` and the composer's `data-attachments-url` |
 | Mention a person with `@`, or one of your own conversations with `#` | `mentions=` and the composer's `data-mentions-url` ([Mentions](#a-mention-is-an-id-and-the-id-is-a-claim)) |
+| Mention a record in the admin with `@` | `DJANGO_ADMIN_AGENT["MENTION_MODELS"]` ([The admin surface](#the-admin-surface)) |
 | Ask the user a question mid-run | `askUser`, the component's built-in `ask_user` frontend tool |
 | Resume or fork a past run | `step_store=` and the ⭯ panel's `data-runs-url` |
 | Launch a prompt the page completes | a skill with a `{placeholder}`, filled from `skillContext` |
@@ -415,6 +416,10 @@ Ask it:
 - *rename Retro to Sprint retro* — find the row, open its form, type into the
   field, save: four tools across two full page reloads, with a confirmation at
   each write
+- *tell me about @…* — type `@` and pick an event or a skill; the agent reads that one
+  record by its id. *Open @…* goes to its form and *rename @… to Sprint retro* renames
+  that event and no other of the same name. After a reload, *what room is it in?* is
+  still about it
 - *ask the planner when Friday is free* — the same sub-agent the board mount
   delegates to, drawn in the sidebar on the `delegate_task` card
 
@@ -617,6 +622,11 @@ threads, reaches the model as *not found or not permitted*.
 The model is told a short text and the id, not what the conversation says. It reads that
 with `read_conversation`, a tool that asks the store for the caller's own thread and finds
 nothing else. Try *what was said in #…* after picking one, or *who is @member*.
+
+The admin's `@` is django-admin-agent's own source, over the models `MENTION_MODELS` lists
+in `demo/settings.py`. Each needs `search_fields` on its `ModelAdmin`, or the server refuses
+to start. It asks the `ModelAdmin` who may view what, so staff who are not superusers are
+offered their own events only, and nothing of a model they have no view permission for.
 
 ### An agent that is somebody
 

@@ -95,6 +95,8 @@ class Turn:
     names: tuple[str, ...] = ()
     attached: tuple[Attached, ...] = field(default_factory=tuple)
     mentioned: tuple[Mentioned, ...] = ()
+    recalled: tuple[Mentioned, ...] = ()
+    earlier: tuple[str, ...] = ()
     # Calls handed back to be tried again: not in `returns`, or a retry would advance `round`.
     retries: tuple[tuple[str, str], ...] = ()
     at_work: dict[str, str] = field(default_factory=dict)
@@ -132,6 +134,8 @@ class Turn:
             names=tuple(self.names[index] for index in keep),
             attached=self.attached,
             mentioned=self.mentioned,
+            recalled=self.recalled,
+            earlier=self.earlier,
             retries=self.retries,
             at_work=self.at_work,
         )
@@ -218,7 +222,8 @@ def _respond(turn: Turn, available: set[str], instructions: str = "") -> list[An
     if asked_of is not None:
         return _named_agent_script(turn, available, asked_of)
 
-    if turn.mentioned and _ABOUT_A_MENTION.search(_without_mentions(turn)):
+    on_admin = "open_changelist" in available
+    if turn.mentioned and not on_admin and _ABOUT_A_MENTION.search(_without_mentions(turn)):
         return _mention_script(turn, available)
 
     widget = "read_widget" in available and (turn.round == 0 or "read_widget" in turn.names)
@@ -227,8 +232,8 @@ def _respond(turn: Turn, available: set[str], instructions: str = "") -> list[An
     if widget and _ABOUT_THE_WIDGET.search(text):
         return _widget_script(turn)
 
-    if "open_changelist" in available:
-        return _admin_respond(turn, available, text)
+    if on_admin:
+        return _admin_respond(turn, available)
 
     if _CHILD.search(text):
         return _child_session_script(turn, available)
@@ -486,18 +491,41 @@ ADMIN_HELP = (
     "- *how many events are there?*\n"
     "- *rename standup to Morning standup*\n"
     "- *what is registered in the admin?*\n"
+    "- type @, pick an event or a skill, and say *tell me about* it, *open* it, or for an event"
+    " *rename* it *to Morning standup*\n"
     "- *ask the planner when Friday is free* (a sub-agent answers it)"
 )
 
 MODEL = {"app_label": "board", "model": "event"}
 
 
-def _admin_respond(turn: Turn, available: set[str], text: str) -> list[Any]:
+# A mention reads as "it" below, so that a record's own name matches no branch. "this" and
+# "that" point at it too, unless a word not listed here follows, as in "this week".
+_AFTER_THIS = r"(?:event|skill|record|one|it|about|at|in|on)\b"
+_POINTER = rf"(?:it\b|(?:this|that)\b(?!\s+(?!{_AFTER_THIS})\w))"
+_POINTS_BACK = re.compile(rf"\b(?:its\b|{_POINTER})")
+_OPENS_IT = re.compile(rf"\b(?:open|show|show me|go to) (?:the )?(?:event |skill )?{_POINTER}")
+_ABOUT_IT = re.compile(rf"\babout {_POINTER}")
+_IS_IT = re.compile(r"(the )?(event )?(it|this|that)( event)?", re.I)
+# The prompts about the admin as a whole, which a mention beside them does not change.
+_ABOUT_THE_ADMIN = re.compile(
+    r"\b(open|list|show|go to|how many|count)\b.*\bevents\b"
+    r"|\b(registered|models|admin|changelist)\b"
+)
+
+
+def _admin_respond(turn: Turn, available: set[str]) -> list[Any]:
+    text = _without_mentions(turn, "it").lower()
+    records = turn.mentioned or (turn.recalled[:1] if _POINTS_BACK.search(text) else ())
     # First: a planner question may hold any word the branches below match.
     if _PLANNER.search(text):
         return _delegate_script(turn, available)
     if re.search(r"\b(rename|retitle|call it|change the title)\b", text):
         return _rename_script(turn, available)
+    if records and _OPENS_IT.search(text):
+        return _open_record_script(turn, available, records[0])
+    if records and (_ABOUT_IT.search(text) or not _ABOUT_THE_ADMIN.search(text)):
+        return _record_script(turn, available, records)
     if re.search(r"\b(open|list|show|go to)\b", text) and "admin" not in text:
         return _changelist_script(turn, available)
     if re.search(r"\b(how many|count)\b", text):
@@ -537,19 +565,74 @@ def _admin_models_script(turn: Turn, available: set[str]) -> list[Any]:
     return ["Registered in this admin: " + (", ".join(names) if names else "nothing.")]
 
 
+def _record_script(
+    turn: Turn, available: set[str], records: Sequence[Mentioned]
+) -> list[Any]:
+    """Read each record by the id the server found, and answer with its fields."""
+    found = [one for one in records if one.told is not None]
+    if found and "get_model_instance" not in available:
+        return [_missing_tools("get_model_instance")]
+    if found and turn.round == 0:
+        return [_calls([("get_model_instance", _address(one)) for one in found])]
+    lines = []
+    for one, read in zip(found, turn.returns, strict=False):
+        row = _as_page(read)
+        if not row:
+            lines.append(f"I could not read {_named(one)}.")
+            continue
+        fields = [
+            f"- {name.replace('_', ' ')}: {'none' if value in (None, '') else value}"
+            for name, value in row.items()
+        ]
+        lines.append("\n".join([f"{_named(one)}:\n", *fields]))
+    return ["\n\n".join([*lines, *_not_found(records)])]
+
+
+def _open_record_script(turn: Turn, available: set[str], record: Mentioned) -> list[Any]:
+    """Open the record's own form; as with the changelist, the page landed on completes it."""
+    if record.told is None:
+        return _not_found([record])
+    if "open_changeform" not in available:
+        return [_missing_tools("open_changeform")]
+    if turn.round == 0:
+        return [_call("open_changeform", _address(record))]
+    landed = _as_page(turn.last)
+    return [f"Opened {landed.get('url') or landed.get('title') or _named(record)}."]
+
+
+def _address(record: Mentioned) -> dict[str, str]:
+    """The record as the admin's tools take it; a mention's kind is `app_label.model`."""
+    app_label, _, model = record.kind.partition(".")
+    return {"app_label": app_label, "model": model, "pk": record.id}
+
+
+def _named(record: Mentioned) -> str:
+    """The name the record has now, which the text in the message may no longer be."""
+    return (record.told or "").partition(", named ")[2] or record.said
+
+
 def _rename_script(turn: Turn, available: set[str]) -> list[Any]:
     """Find the row, open its form, type and save, across two page reloads."""
     needed = {"query_model", "open_changeform", "fill_field", "submit_form"}
     if not needed <= available:
         return [_missing_tools(", ".join(sorted(needed)))]
-    old, new = _rename_parts(turn.prompt)
+    old, new, named = _rename_parts(turn)
     if new is None:
         return ['Say it as *rename standup to "Morning standup"*.']
+    rows_wanted: dict[str, Any] = {"title__icontains": old}
+    records = named or turn.recalled[:1]
+    if records and _IS_IT.fullmatch(old):
+        record = records[0]
+        if record.told is None:
+            return _not_found([record])
+        if record.kind != "board.event":
+            return ["I can rename an event only."]
+        old, rows_wanted = _named(record), {"pk": record.id}
     if turn.round == 0:
         return [
             _call(
                 "query_model",
-                {**MODEL, "filter": {"title__icontains": old}, "fields": ["id", "title"], "limit": 1},
+                {**MODEL, "filter": rows_wanted, "fields": ["id", "title"], "limit": 1},
             )
         ]
     if turn.round == 1:
@@ -586,11 +669,21 @@ def _worded(errors: Any) -> str:
     return "; ".join(worded)
 
 
-def _rename_parts(prompt: str) -> tuple[str, str | None]:
-    match = re.search(r"rename\s+(.+?)\s+to\s+(.+?)\s*$", prompt, re.I)
+def _rename_parts(turn: Turn) -> tuple[str, str | None, list[Mentioned]]:
+    """The old name (a mention in it reads "it"), the new title, and the old name's mentions."""
+    marks = {f"\0{index}\0": one for index, one in enumerate(turn.mentioned)}
+    held = turn.prompt
+    for mark, one in marks.items():
+        held = held.replace(one.said, mark)
+    match = re.search(r"rename\s+(.+?)\s+to\s+(.+?)\s*$", held, re.I)
     if match is None:
-        return prompt, None
-    return match.group(1).strip(), match.group(2).strip().strip("\"'")
+        return "", None, []
+    old, new = match.group(1).strip(), match.group(2).strip().strip("\"'")
+    named = [one for mark, one in marks.items() if mark in old]
+    for mark, one in marks.items():
+        old = old.replace(mark, "it")
+        new = new.replace(mark, one.said.removeprefix("@"))
+    return old, new, named
 
 
 # --- the board surface --------------------------------------------------------
@@ -1300,7 +1393,7 @@ _ABOUT_A_MENTION = re.compile(r"\b(who is|who are|about|said|say|read|discuss\w*
 
 
 def _with_mentions(turn: Turn, instructions: str | None) -> Turn:
-    """What this utterance mentions, read from the lines the server adds to the instructions."""
+    """What this utterance mentions, and what the last one before it to mention anything did."""
     _, _, block = (instructions or "").partition(_MENTIONS_LABEL)
     listed: list[Mentioned] = []
     for line in block.splitlines()[2:]:
@@ -1311,14 +1404,24 @@ def _with_mentions(turn: Turn, instructions: str | None) -> Turn:
             listed.append(Mentioned(said=match["refused"]))
         else:
             listed.append(Mentioned(match["said"], match["kind"], match["id"], match["told"]))
-    return replace(turn, mentioned=tuple(one for one in listed if one.said in turn.prompt))
+    mentioned, *before = (
+        tuple(one for one in listed if one.said in prompt)
+        for prompt in (turn.prompt, *reversed(turn.earlier))
+    )
+    return replace(turn, mentioned=mentioned, recalled=next(filter(None, before), ()))
 
 
-def _without_mentions(turn: Turn) -> str:
+def _without_mentions(turn: Turn, instead: str = " ") -> str:
     said = turn.prompt
     for one in turn.mentioned:
-        said = said.replace(one.said, " ")
+        said = said.replace(one.said, instead)
     return said
+
+
+def _not_found(mentioned: Sequence[Mentioned]) -> list[str]:
+    """One sentence for all the server refused, in its own two reasons, or nothing."""
+    refused = [one.said for one in mentioned if one.told is None]
+    return [f"I could not find {_join(refused)}, or you may not see it."] if refused else []
 
 
 # A person and an agent are told of in a line; a conversation is read.
@@ -1333,14 +1436,11 @@ def _mention_script(turn: Turn, available: set[str]) -> list[Any]:
     lines = [f"{one.said} is {one.told}." for one in turn.mentioned if one.kind in _TOLD_OF]
     for one, read in zip(threads, turn.returns, strict=False):
         lines.append(f"In \"{one.told}\" this was said:\n\n{read}")
-    refused = [one.said for one in turn.mentioned if one.told is None]
-    if refused:
-        lines.append(f"I could not find {_join(refused)}, or you may not see it.")
-    return ["\n\n".join(lines)]
+    return ["\n\n".join([*lines, *_not_found(turn.mentioned)])]
 
 
 def _read_turn(messages: Sequence[ModelMessage], attached: tuple[Attached, ...]) -> Turn:
-    prompt = ""
+    prompts: list[str] = []
     returns: list[Any] = []
     outcomes: list[str] = []
     names: list[str] = []
@@ -1351,7 +1451,7 @@ def _read_turn(messages: Sequence[ModelMessage], attached: tuple[Attached, ...])
         for part in message.parts:
             if isinstance(part, UserPromptPart):
                 content = part.content
-                prompt = content if isinstance(content, str) else _flatten(content)
+                prompts.append(content if isinstance(content, str) else _flatten(content))
                 returns = []
                 outcomes = []
                 names = []
@@ -1364,7 +1464,8 @@ def _read_turn(messages: Sequence[ModelMessage], attached: tuple[Attached, ...])
                 outcomes.append(part.outcome)
                 names.append(part.tool_name)
     return Turn(
-        prompt=prompt,
+        prompt=prompts[-1] if prompts else "",
+        earlier=tuple(prompts[:-1]),
         returns=tuple(returns),
         outcomes=tuple(outcomes),
         names=tuple(names),

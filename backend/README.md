@@ -80,6 +80,7 @@ ASGI is not optional — the agent endpoint streams.
 | `POST /agent/transcribe/` | A clip in, a transcript out; scripted, so no provider. |
 | `/admin/` | The board through `django.contrib.admin`, with the agent in its chrome. |
 | `POST /admin-agent/` | The admin's own AG-UI endpoint: session principal, CSRF on. |
+| `GET /admin-agent/mentions/` | What `@` finds in the sidebar: the records of `MENTION_MODELS` that the signed-in user may view. |
 | `POST /mcp-agent/` | An AG-UI endpoint whose tools come from an MCP server, not the specs. |
 | `GET /mcp-agent/tools/` | Its label catalog, read off the server's registrations. |
 | `GET`, `POST /answers/answers/explain-event/` | The reader's own answer about one of their events; read tools only. |
