@@ -32,7 +32,7 @@ def drawing_for(prompt: str) -> Drawing | None:
 
 
 def drawing_of(operations: list[dict[str, Any]]) -> Drawing | None:
-    """The drawing a saved widget's operations came from, by the id of the surface they create."""
+    """The drawing a live widget's operations came from, by the id of the surface they create."""
     created = (one["createSurface"]["surfaceId"] for one in operations if "createSurface" in one)
     surface = _DRAWN_AS.get(next(created, ""))
     return next((drawing for _, drawing in _DRAWINGS if drawing.surface is surface), None)
@@ -284,8 +284,6 @@ _DRAWINGS: tuple[tuple[str, Drawing], ...] = (
 _DRAWN_AS: dict[str, Callable[[Any], dict[str, Any]]] = {
     "room-hours": room_hours,
     "room-chart": room_chart,
-    "week-days": week_days,
-    "room-seats": room_seats,
     "on-screen": on_screen,
     "longest-bookings": longest_bookings,
 }

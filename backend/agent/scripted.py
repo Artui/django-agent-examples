@@ -388,9 +388,12 @@ def _widget_script(turn: Turn) -> list[Any]:
 
 
 _CHANGES_THE_WIDGET = re.compile(
-    r"^(?:please |can you |could you )?(?:change|update|redraw|rename|retitle)\b.*\bwidget\b"
+    r"^(?:please |can you |could you )?(?:change|update(?! me\b)|redraw|rename|retitle)\b"
+    r".*\bwidget\b"
 )
-_NEW_HEADING = re.compile(r"\bwidget\b.*?\bto\s+(?P<heading>\S.*?)[\s.?!]*$", re.I | re.S)
+_NEW_HEADING = re.compile(
+    r"\b(?:rename|retitle|heading|title|name)\b.*?\bto\s+(?P<heading>\S.*?)[\s.?!]*$", re.I | re.S
+)
 
 
 def _change_widget_script(turn: Turn, available: set[str], instructions: str) -> list[Any]:
@@ -402,12 +405,20 @@ def _change_widget_script(turn: Turn, available: set[str], instructions: str) ->
         ]
     asked = _NEW_HEADING.search(turn.prompt)
     if asked is None:
-        return ["What should it say? Try *change this widget's heading to Busy rooms*."]
+        return [
+            "I can give it another heading. What should it say? Try *change this widget's heading "
+            "to Busy rooms*."
+        ]
     if turn.round == 0:
         return [_call("read_widget", {})]
     widget = _as_page(turn.answer_to("read_widget"))
     if not widget:
         return [f"I could not read it. {turn.last}"]
+    if widget["mode"] == "snapshot":
+        return [
+            "This widget is a snapshot, and drawing it again would replace the day it keeps with "
+            "today's. I left it as it was."
+        ]
     drawing = drawing_of(widget["operations"])
     if drawing is None:
         return ["I did not draw this widget, so I cannot draw it again."]

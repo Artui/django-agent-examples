@@ -16,7 +16,7 @@ from django.test import Client, RequestFactory
 from django.test.utils import CaptureQueriesContext
 from rest_framework.authtoken.models import Token
 
-from agent.scripted import Turn, _pressed_script
+from agent.scripted import Turn, _change_widget_script, _pressed_script
 from agent.scripted_compiler import _RECIPES, _rows
 from board.management.commands.seed_board import MEMBER_TOKEN
 from board.models import Event, Membership, Organisation, Widget
@@ -826,6 +826,73 @@ def test_a_change_with_no_new_heading_asks_for_one(people: Any) -> None:
     events = drive(user_message("Change this widget."))
 
     assert "What should it say?" in text(events) and tool_calls(events) == []
+
+
+@pytest.mark.parametrize(
+    ("asked", "tools", "said"),
+    [
+        ("Can you update me on this widget?", ["read_widget"], "is a live widget"),
+        ("change this widget's scope to shared", [], "What should it say?"),
+        ("change this widget to a chart", [], "What should it say?"),
+    ],
+)
+def test_a_request_that_names_no_heading_proposes_no_update(
+    people: Any, asked: str, tools: list[str], said: str
+) -> None:
+    events = async_to_sync(partial(run, context=[*POSTED, *_about(_saved(HOURS))]))(
+        user_message(asked)
+    )
+
+    assert (tool_calls(events), interrupts(events)) == (tools, [])
+    assert said in text(events), text(events)
+
+
+@pytest.mark.parametrize(
+    "asked",
+    ["Rename this widget to Busy rooms.", "please change the title of this widget to Busy rooms"],
+)
+def test_a_heading_may_be_asked_for_in_other_words(people: Any, asked: str) -> None:
+    _, events = _proposed(_saved(HOURS), asked)
+
+    assert json.loads(calls(events)[-1].raw_arguments)["title"] == "Busy rooms"
+
+
+@pytest.mark.parametrize("asked", [HOURS, "draw my week"])
+def test_a_snapshot_keeps_its_day_when_the_chat_is_asked_to_change_it(
+    people: Any, asked: str
+) -> None:
+    message_id, _ = _draw(asked)
+    url = f"{WIDGETS}{_save(message_id, mode='snapshot').json()['id']}/"
+    before = _client(AUTH).get(url).json()
+
+    events = async_to_sync(partial(run, context=[*POSTED, *_about(url)]))(user_message(RENAMED))
+
+    assert (tool_calls(events), interrupts(events)) == (["read_widget"], [])
+    assert "This widget is a snapshot" in text(events), text(events)
+    assert _client(AUTH).get(url).json() == before
+
+
+@pytest.mark.parametrize(
+    ("made", "outcome", "said"),
+    [
+        ("Refresh it later.", "success", "I could not read it. Refresh it later."),
+        ("somebody-else-s", "success", "I did not draw this widget"),
+        ("room-hours", "failed", "I could not draw it again: no such component"),
+    ],
+)
+def test_a_step_that_fails_before_the_card_proposes_nothing(
+    made: str, outcome: str, said: str
+) -> None:
+    drawn = {"operations": [{"createSurface": {"surfaceId": made}}], "mode": "live"}
+    steps = [("read_widget", made if " " in made else drawn, "success")]
+    if outcome == "failed":
+        steps += [("list_events", [], "success"), ("render_a2ui", "no such component", outcome)]
+    names, returns, outcomes = zip(*steps, strict=True)
+    turn = Turn(prompt=RENAMED, names=names, returns=returns, outcomes=outcomes)
+
+    (answer,) = _change_widget_script(turn, {"update_widget"}, "")
+
+    assert said in answer
 
 
 def _pressed(

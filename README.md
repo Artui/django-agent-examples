@@ -147,7 +147,8 @@ reads its data again, a snapshot keeps it as it was.
 - **The chat can change the widget.** After **Chat about this**, say *change this widget's
   heading to Busy rooms*. The agent reads the widget, reads its data again, draws it, and asks.
   Approving replaces the widget for good: its id, its pins and who sees it stay, and the old
-  drawing is not kept. An open page draws the new one at its next refresh.
+  drawing is not kept. An open page draws the new one at its next refresh. The offline script
+  leaves a snapshot alone, since drawing it again would replace the day it keeps.
 
 ## Connectors
 

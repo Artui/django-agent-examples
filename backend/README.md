@@ -389,6 +389,8 @@ it runs. Saving either live is a `400`.
   for a shared one. Nobody else is offered the tool. A shared widget that another admin updates
   still goes back to its `owner` when it is taken back, since that column is the gallery's own.
   The approval also works after a reload, when the chat no longer names the widget.
+  `update_widget` takes a snapshot too, and then today's data replaces the day it kept, so the
+  offline script declines one. A real model may still propose it, behind the same card.
 - **Once a minute.** One viewer refreshes one widget at most once in 60 seconds; sooner is a
   `429` with `Retry-After`. A button that worked lets one refresh through early. A chat
   about a widget reads it through the same allowance.
