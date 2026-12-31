@@ -168,3 +168,7 @@ CONNECTOR_REFRESH_LEEWAY_SECONDS = 60
 # Development only: lets a connector point at http://127.0.0.1, where
 # `manage.py run_oauth_mcp` serves an OAuth-protected MCP server to sign in to.
 CONNECTORS_ALLOW_LOOPBACK = DEBUG and os.environ.get("CONNECTORS_ALLOW_LOOPBACK", "1") == "1"
+
+# The admin sidebar's `@` menu: without this list it has none. Each model needs
+# `search_fields` on its `ModelAdmin`, or the admin's agent refuses to start.
+DJANGO_ADMIN_AGENT = {"MENTION_MODELS": ["board.Event", "board.Skill"]}

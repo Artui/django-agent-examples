@@ -41,6 +41,7 @@ async def run(
     context: list[dict[str, Any]] | None = None,
     forwarded: dict[str, Any] | None = None,
     run_id: str | None = None,
+    client: AsyncClient | None = None,
 ) -> list[dict[str, Any]]:
     """POST one `RunAgentInput` to the mount at `path` and collect the events it streams back."""
     payload: dict[str, Any] = {
@@ -54,7 +55,7 @@ async def run(
     }
     if resume is not None:
         payload["resume"] = resume
-    response = await AsyncClient().post(
+    response = await (client or AsyncClient()).post(
         path,
         data=json.dumps(payload),
         content_type="application/json",
