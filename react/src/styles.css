@@ -62,8 +62,9 @@
   --ag-ui-tool-fg: var(--accent);
   /* The component's own red is picked by the panel's scheme, which stays light
      here, so on the dark palette it was a dark red on a dark card. A red the
-     host sets gets white on its fills and on the launcher's badge, and white on
-     the dark palette's light red is about 2.3:1, so the text on it is set too. */
+     host sets gets white on some of its fills and on the launcher's badge, and
+     white on the dark palette's light red is about 2.3:1, so the text on it is
+     set too. */
   --ag-ui-danger: var(--danger);
   --ag-ui-on-danger: var(--on-danger);
   --ag-ui-badge-fg: var(--on-danger);

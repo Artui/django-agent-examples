@@ -102,6 +102,7 @@ export const CHAT: Partial<UiStrings> = {
   subAgentFailed: "Der Unteragent ist fehlgeschlagen",
   subAgentSteps: "Schritte des Unteragenten",
   // Stop on the planner's row, and what came of it.
+  subAgentControls: "Steuerung der Aufgabe",
   subAgentStop: "{agent} anhalten",
   subAgentCancelled: "{agent} wurde abgebrochen",
   subAgentControlStopping: "Der Unteragent wird schon angehalten.",
@@ -313,7 +314,7 @@ export const CHAT: Partial<UiStrings> = {
   skillShare: "Teilen",
   skillSharePrompt: "/{name} teilen?",
   skillShareWho:
-    "Alle, die hier die geteilten Skills sehen, können ihn nutzen und den Agenten seine Anleitung wiedergeben lassen.",
+    "Alle, die hier die geteilten Skills sehen, können ihn nutzen und sich vom Agenten die Anleitung des Skills wiedergeben lassen.",
   skillShareCheck: "Prüf die Anleitung vorher auf private Details.",
   skillShareAgent: "Der Agent darf ihn dann für jede dieser Personen auch selbst laden.",
   skillSharing: "Wird geteilt…",
