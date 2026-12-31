@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import datetime
 import json
+import uuid
 from io import StringIO
 from typing import Any
 
@@ -12,11 +13,15 @@ from django.contrib.auth.models import AnonymousUser
 from django.core.management import call_command
 from django.test import Client, RequestFactory
 from django.utils import timezone
+from django_spec_agents import RunOutcome
+from django_spec_agents.headless.types.firing_state import FiringState
+from django_spec_tasks.models import SpecRun
 from django_spec_tasks.worker.run_spec import run_spec
 
 from agent import scripted
 from board.models import Event, Membership, Organisation, Routine
 from board.routine_policy import OwnRoutinesPolicy
+from board.spec_tasks import SpecTasksQueue
 from tests.wire import (
     AUTH,
     approve,
@@ -299,6 +304,88 @@ def test_a_second_run_now_while_the_first_firing_is_pending_is_a_409() -> None:
     assert first.status_code == 202, first.content[:300]
     assert second.status_code == 409, second.content[:300]
     assert "not finished" in json.loads(second.content)["error"]
+
+
+def _last_run(routine: Routine) -> dict[str, Any]:
+    """The newest firing, as the routines list reads it."""
+    response = Client().get(f"/agent/routines/{routine.pk}/runs/", headers=AUTH)
+    return json.loads(response.content)["runs"][0]
+
+
+def _no_answer(*_: Any) -> Any:
+    raise RuntimeError("the model is down")
+
+
+@pytest.mark.django_db(transaction=True)
+def test_a_firing_whose_model_raised_is_listed_as_an_error(monkeypatch: Any) -> None:
+    routine = _seed()
+    monkeypatch.setattr(scripted, "_respond", _no_answer)
+
+    _fire_due()
+
+    last = _last_run(routine)
+    assert (last["state"], last.get("outcome")) == ("finished", "error")
+
+
+@pytest.mark.django_db(transaction=True)
+def test_a_firing_that_answered_is_listed_as_completed() -> None:
+    routine = _seed()
+
+    _fire_due()
+
+    last = _last_run(routine)
+    assert (last["state"], last.get("outcome")) == ("finished", "completed")
+
+
+@pytest.mark.django_db(transaction=True)
+def test_a_parked_firing_is_listed_as_waiting_until_it_is_answered() -> None:
+    routine = _seed()
+    Routine.objects.filter(pk=routine.pk).update(preapproved_tools=[])
+    _fire_due()
+    parked = _last_run(routine)
+    (held,) = _thread_row(parked["threadId"])["interrupts"]
+    yes = {"interruptId": held["id"], "status": "resolved", "payload": {"approved": True}}
+
+    async_to_sync(run)(*_messages(parked["threadId"]), resume=[yes], thread=parked["threadId"])
+
+    assert (parked["state"], parked.get("outcome")) == ("finished", "waiting")
+    assert Event.objects.filter(title="Week review").exists()
+    answered = _last_run(routine)
+    assert answered["state"] == "finished"
+    assert "outcome" not in answered
+
+
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.parametrize(
+    ("state", "outcome"),
+    [
+        ("FAILED", RunOutcome.ERROR),
+        ("OUTPUT_TOO_LARGE", RunOutcome.ERROR),
+        ("PENDING", None),
+        ("RUNNING", None),
+        ("ABANDONED", None),
+    ],
+)
+def test_the_queue_names_an_outcome_for_a_finished_run_alone(
+    state: str, outcome: RunOutcome | None
+) -> None:
+    row = SpecRun.objects.create(
+        binding="routines", spec_name="run_routine", params={}, state=state
+    )
+
+    assert SpecTasksQueue().outcome(str(row.pk)) is outcome
+
+
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.parametrize("run_id", [str(uuid.uuid4()), "not-an-id"])
+def test_the_queue_names_no_outcome_for_a_run_it_does_not_hold(run_id: str) -> None:
+    assert SpecTasksQueue().outcome(run_id) is None
+
+
+def test_a_run_pruned_while_it_is_read_has_no_outcome(db: Any, monkeypatch: Any) -> None:
+    monkeypatch.setattr(SpecTasksQueue, "state", lambda *_: FiringState.FINISHED)
+
+    assert SpecTasksQueue().outcome(str(uuid.uuid4())) is None
 
 
 AUTHORING = {"list_routines", "create_routine", "update_routine", "pause_routine"}

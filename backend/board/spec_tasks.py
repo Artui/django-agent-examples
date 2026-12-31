@@ -7,7 +7,7 @@ from typing import Any
 from asgiref.sync import async_to_sync
 from django.http import HttpRequest
 from django_service_specs import SpecRegistry
-from django_spec_agents import ThreadRunStatus
+from django_spec_agents import RunOutcome, ThreadRunStatus
 from django_spec_agents.headless.types.firing_state import FiringState
 from django_spec_agents.routines import RoutineSweep
 from django_spec_agents.routines.run_agent_spec import run_agent_spec
@@ -15,6 +15,7 @@ from django_spec_agents.work_items import WorkQueue
 from django_spec_agents.work_items.run_work_item import run_work_item
 from django_spec_tasks import TaskBinding, enqueue, state_of
 from django_spec_tasks.backends.django_tasks_backend import DjangoTasksBackend
+from django_spec_tasks.models import SpecRun
 
 from agent.child_sessions import CHILD_TIMEOUT, inbound_queue, run_store, runner
 from board.models import Routine, WorkItem
@@ -56,6 +57,15 @@ class SpecTasksQueue:
         if state in {"PENDING", "RUNNING"}:
             return FiringState.PENDING
         return FiringState.LAPSED if state in _LAPSED else FiringState.FINISHED
+
+    def outcome(self, run_id: str) -> RunOutcome | None:
+        # `state` answers `None` for a malformed id, which the query below would raise on.
+        if self.state(run_id) is not FiringState.FINISHED:
+            return None
+        run = SpecRun.objects.filter(pk=run_id).first()
+        if run is None:
+            return None
+        return RunOutcome(run.output["outcome"]) if run.state == "SUCCEEDED" else RunOutcome.ERROR
 
 
 routine_sweep = RoutineSweep(queue=SpecTasksQueue(), spec_name="run_routine")

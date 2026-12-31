@@ -110,7 +110,7 @@ def test_a_search_and_a_mention_read_no_more_as_the_conversations_grow(
         return len(searched), len(ran)
 
     _store(demo, 1)
-    agent_run("hello", thread="t-run")
+    agent_run(asked, thread="t-run")
     few = reads()
     _store(demo, 40, start=1)
 
