@@ -503,6 +503,7 @@ _AFTER_THIS = r"(?:event|skill|record|one|it|about|at|in|on)\b"
 _POINTER = rf"(?:it\b|(?:this|that)\b(?!\s+(?!{_AFTER_THIS})\w))"
 _POINTS_BACK = re.compile(rf"\b(?:its\b|{_POINTER})")
 _OPENS_IT = re.compile(rf"\b(?:open|show|show me|go to) (?:the )?(?:event |skill )?{_POINTER}")
+_ABOUT_IT = re.compile(rf"\babout {_POINTER}")
 _IS_IT = re.compile(r"(the )?(event )?(it|this|that)( event)?", re.I)
 # The prompts about the admin as a whole, which a mention beside them does not change.
 _ABOUT_THE_ADMIN = re.compile(
@@ -521,7 +522,7 @@ def _admin_respond(turn: Turn, available: set[str]) -> list[Any]:
         return _rename_script(turn, available)
     if records and _OPENS_IT.search(text):
         return _open_record_script(turn, available, records[0])
-    if records and not _ABOUT_THE_ADMIN.search(text):
+    if records and (_ABOUT_IT.search(text) or not _ABOUT_THE_ADMIN.search(text)):
         return _record_script(turn, available, records)
     if re.search(r"\b(open|list|show|go to)\b", text) and "admin" not in text:
         return _changelist_script(turn, available)

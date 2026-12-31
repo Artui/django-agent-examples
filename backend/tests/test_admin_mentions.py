@@ -82,7 +82,14 @@ def test_the_menu_offers_staff_their_own_events_only(board: tuple[Any, Event, Sk
 
 
 @pytest.mark.parametrize(
-    "asked", ["tell me about {}", "what room is {} in?", "how many hours is {}?", "{}"]
+    "asked",
+    [
+        "tell me about {}",
+        "tell me about {} in the admin",
+        "what room is {} in?",
+        "how many hours is {}?",
+        "{}",
+    ],
 )
 def test_a_question_about_a_record_is_answered_from_its_fields(
     board: tuple[Any, Event, Skill], asked: str
@@ -365,6 +372,7 @@ def test_an_earlier_mention_does_not_take_over_a_prompt_about_something_else(
         ("open that event", "open_changeform"),
         ("open the event this", "open_changeform"),
         ("open it in the admin", "open_changeform"),
+        ("tell me about it in this admin", READ),
         ("rename it to Sprint retro", "query_model"),
         ("rename this to Sprint retro", "query_model"),
     ],
