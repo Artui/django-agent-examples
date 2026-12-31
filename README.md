@@ -144,6 +144,10 @@ reads its data again, a snapshot keeps it as it was.
   be read.
 - **Chat about this** names the widget to the chat, which shows it as a chip. On the home the
   board agent comes to the front first, since it is the one that can read a widget.
+- **The chat can change the widget.** After **Chat about this**, say *change this widget's
+  heading to Busy rooms*. The agent reads the widget, reads its data again, draws it, and asks.
+  Approving replaces the widget for good: its id, its pins and who sees it stay, and the old
+  drawing is not kept. An open page draws the new one at its next refresh.
 
 ## Connectors
 

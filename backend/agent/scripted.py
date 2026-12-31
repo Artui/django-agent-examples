@@ -24,7 +24,7 @@ from pydantic_ai.messages import (
 )
 from pydantic_ai.models.function import AgentInfo, DeltaToolCall, FunctionModel
 
-from agent.surfaces import Drawing, drawing_for
+from agent.surfaces import Drawing, drawing_for, drawing_of
 
 # One backend serves all four frontends, so this list is read in all four -- and
 # the model cannot tell which one is asking. The tool catalogue is identical
@@ -204,6 +204,9 @@ def _respond(turn: Turn, available: set[str], instructions: str = "") -> list[An
     """One utterance and a round number in, one response out; the first matching branch wins."""
     text = turn.prompt.lower()
 
+    if turn.names[-1:] == ("update_widget",):
+        return _updated_script(turn)
+
     if text.startswith("<task_output"):
         return _report_script(turn)
 
@@ -219,6 +222,8 @@ def _respond(turn: Turn, available: set[str], instructions: str = "") -> list[An
         return _mention_script(turn, available)
 
     widget = "read_widget" in available and (turn.round == 0 or "read_widget" in turn.names)
+    if widget and _CHANGES_THE_WIDGET.search(text):
+        return _change_widget_script(turn, available, instructions)
     if widget and _ABOUT_THE_WIDGET.search(text):
         return _widget_script(turn)
 
@@ -380,6 +385,53 @@ def _widget_script(turn: Turn) -> list[Any]:
     if missing:
         return [f"{opening} Its values could not be read for you ({_join(sorted(missing))})."]
     return [f"{opening} It shows {_widget_values(widget['data'])}."]
+
+
+_CHANGES_THE_WIDGET = re.compile(
+    r"^(?:please |can you |could you )?(?:change|update|redraw|rename|retitle)\b.*\bwidget\b"
+)
+_NEW_HEADING = re.compile(r"\bwidget\b.*?\bto\s+(?P<heading>\S.*?)[\s.?!]*$", re.I | re.S)
+
+
+def _change_widget_script(turn: Turn, available: set[str], instructions: str) -> list[Any]:
+    """Read it, read its data again, draw it under a new heading, then ask to replace it."""
+    if "update_widget" not in available:
+        return [
+            "I cannot change this widget for you. Its owner can, or an admin of the organisation "
+            "it is shared with, in a chat that was given its look and not its data alone."
+        ]
+    asked = _NEW_HEADING.search(turn.prompt)
+    if asked is None:
+        return ["What should it say? Try *change this widget's heading to Busy rooms*."]
+    if turn.round == 0:
+        return [_call("read_widget", {})]
+    widget = _as_page(turn.answer_to("read_widget"))
+    if not widget:
+        return [f"I could not read it. {turn.last}"]
+    drawing = drawing_of(widget["operations"])
+    if drawing is None:
+        return ["I did not draw this widget, so I cannot draw it again."]
+    heading = asked["heading"]
+    drawn = turn.without("read_widget")
+    if drawn.round < 2:
+        return _surface_script(drawn, available, drawing.under(heading), instructions)
+    if drawn.last_outcome != "success":
+        return [f"I could not draw it again: {drawn.last}"]
+    read = {"widget_id": widget["id"], "version": widget["version"], "scope": widget["scope"]}
+    return [_call("update_widget", read | {"title": heading})]
+
+
+def _updated_script(turn: Turn) -> list[Any]:
+    """Asked first and by its name: a reload before the approval leaves no `read_widget` on offer."""
+    if turn.last_outcome == "denied":
+        return ["I left the widget as it was."]
+    updated = _as_page(turn.last)
+    if not updated:
+        return [f"The widget is as it was. {turn.last}"]
+    return [
+        f"The widget is now *{updated['title']}*. An open page draws it at its next refresh, or "
+        "once it is loaded again."
+    ]
 
 
 def _widget_values(writes: list[dict[str, Any]]) -> str:

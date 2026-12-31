@@ -390,7 +390,10 @@ dependencies = [
     # Raised to the transport that says how a routine's newest firing ended, from the `outcome`
     # method of `board/spec_tasks.py`. Below it, that method is never asked and a failed firing
     # is listed as finished. `test_routines.py` holds it.
-    "django-ag-ui[specs,harness,mcp,connectors,a2ui]>=0.139.0",
+    #
+    # Raised to the transport with `update_widget`, by which the chat about a saved widget
+    # replaces it once the person approves. `test_widgets.py` holds it.
+    "django-ag-ui[specs,harness,mcp,connectors,a2ui]>=0.140.0",
     # Declared because `connectors/` imports each directly; all four arrive under
     # the [connectors] extra above, which is rule 1's case.
     #
@@ -604,7 +607,11 @@ dependencies = [
     #
     # Raised to the runtime the transport and the admin require. A connector turned off, or
     # signed out of, stops the next call of a run already going.
-    "django-spec-agents>=0.74.0",
+    #
+    # Raised to the runtime that keeps the claim on an approved call in a table of its own, so
+    # deleting old tool effects cannot let the call run twice, and that deletes what a
+    # conversation's runs stored together with the conversation.
+    "django-spec-agents>=0.77.0",
     # The spec kernel, declared because both spec sets are written in it:
     # `board/specs.py` with DRF in its seats, and `agent/mcp_server.py` with the
     # kernel's own validator, presenters and permission checks, over the same
@@ -950,7 +957,10 @@ dependencies = [
     #   - A release that re-vendored, so the frontends' ranges moved with it: a routines list
     #     that tells a failed, a cancelled and a waiting firing apart. The admin mount names no
     #     `routine_model`, so the list is seen in the React app's agents home alone.
-    "django-admin-agent>=0.82.0",
+    #   - A release that carries the component it already did, over a transport that can update
+    #     a saved widget from the chat. The admin mount sets no saved widgets, so it is offered
+    #     none; the board's are in the React app.
+    "django-admin-agent>=0.83.0",
     # Declared because `agent/tools.py` and `agent/scripted.py` import it
     # directly: `RunContext` and `ToolReturn` for the server-side tools, and
     # `FunctionModel` plus the message parts for the scripted stand-in. It arrives
