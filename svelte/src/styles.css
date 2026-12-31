@@ -38,6 +38,12 @@
   --ag-ui-header-fg: light-dark(#ffffff, #14161b);
   --ag-ui-launcher-fg: light-dark(#ffffff, #14161b);
   --ag-ui-tool-fg: light-dark(#3d5afe, #8a9dff);
+  /* The page's `--danger` in each scheme, written the same way. A red the host
+     sets gets white on some of its fills and on the launcher's badge, and white
+     on the dark scheme's is about 2.3:1, so the text on it is set too. */
+  --ag-ui-danger: light-dark(#b3261e, #ff8a80);
+  --ag-ui-on-danger: light-dark(#ffffff, #14161b);
+  --ag-ui-badge-fg: light-dark(#ffffff, #14161b);
   /* Quiet sets a font stack of its own. `inherit` would not undo it: in a custom
      property it inherits the property, which nothing above sets, so the
      component falls back to its stack. The page's stack goes in by name. */

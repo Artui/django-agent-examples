@@ -102,11 +102,13 @@ export const CHAT: Partial<UiStrings> = {
   subAgentFailed: "Der Unteragent ist fehlgeschlagen",
   subAgentSteps: "Schritte des Unteragenten",
   // Stop on the planner's row, and what came of it.
+  subAgentControls: "Steuerung der Aufgabe",
   subAgentStop: "{agent} anhalten",
   subAgentCancelled: "{agent} wurde abgebrochen",
   subAgentControlStopping: "Der Unteragent wird schon angehalten.",
   subAgentControlFinished: "Der Unteragent ist schon fertig.",
   subAgentControlFailed: "Der Unteragent war nicht erreichbar. Versuch es noch einmal.",
+  subAgentControlUnavailable: "Diese Aufgabe lässt sich von hier aus nicht steuern.",
   // A delegated task's own conversation: the parent's card from it, and the links between them.
   childReport: "Bericht von {agent}",
   childReportMore: "Mehr anzeigen",
@@ -139,6 +141,8 @@ export const CHAT: Partial<UiStrings> = {
   runErrorNewChat: "Neues Gespräch beginnen",
   mcpAppConfirmMessage: "Diese App möchte diese Nachricht für dich senden:",
   mcpAppConfirmTool: "Diese App möchte „{tool}“ ausführen",
+  mcpAppUnsupported: "Eine App-Ansicht kann hier nicht gezeigt werden: {uri}",
+  mcpAppExitFullscreen: "Vollbild beenden",
   modelFileImage: "Vom Assistenten erstelltes Bild",
   modelFileDownload: "Herunterladen",
   modelFileDownloadLabel: "{name} herunterladen",
@@ -233,9 +237,15 @@ export const CHAT: Partial<UiStrings> = {
   approvalEditArgs: "Argumente vor dem Genehmigen bearbeiten",
   approvalArgsInvalid: "Das ist kein gültiges JSON, daher wurde nichts gesendet.",
   approvalArgsNotAnObject: "Die Argumente müssen ein JSON-Objekt sein.",
+  approvalEditFields: "Bearbeiten",
+  approvalEditJson: "Als JSON bearbeiten",
+  approvalFieldInvalid: "{field} braucht einen gültigen Wert, daher wurde nichts gesendet.",
   decisionApproved: "von dir genehmigt",
   decisionDeclined: "von dir abgelehnt",
   answeredByReviewer: "Von einem Prüfmodell genehmigt",
+  // A routine's firing: the card of a call it ran unasked, and its thread in the list.
+  answeredByRoutine: "Von einer Routine genehmigt",
+  routineBadge: "Von der Routine {name} ausgeführt",
   // A folded group's count of calls the reviewer cleared, and the model and sources of an answer.
   toolGroupPreApproved: "{count} vorab genehmigt",
   answeredByModel: "Beantwortet von {model}",
@@ -300,6 +310,25 @@ export const CHAT: Partial<UiStrings> = {
   // Whose skill a row is: this policy answers `personal` or `shared`.
   "skillScope:personal": "Persönlich",
   "skillScope:shared": "Firma",
+  // Sharing a skill from the editor, and taking it back.
+  skillShare: "Teilen",
+  skillSharePrompt: "/{name} teilen?",
+  skillShareWho:
+    "Alle, die hier die geteilten Skills sehen, können ihn nutzen und sich vom Agenten die Anleitung des Skills wiedergeben lassen.",
+  skillShareCheck: "Prüf die Anleitung vorher auf private Details.",
+  skillShareAgent: "Der Agent darf ihn dann für jede dieser Personen auch selbst laden.",
+  skillSharing: "Wird geteilt…",
+  skillShared: "/{name} ist geteilt",
+  skillShareFailed: "Der Skill konnte nicht geteilt werden.",
+  skillUnshare: "Nicht mehr teilen",
+  skillUnsharePrompt: "/{name} nicht mehr teilen?",
+  skillUnshareWho:
+    "Alle anderen verlieren ihn, und er geht an die Person zurück, die ihn erstellt hat. Wenn du das nicht bist, verschwindet er aus deiner Liste.",
+  skillUnsharing: "Wird zurückgenommen…",
+  skillUnshared: "/{name} ist nicht mehr geteilt",
+  skillUnshareFailed: "Der Skill konnte nicht zurückgenommen werden.",
+  skillMoveUnsaved:
+    "Speichere zuerst deine Änderungen. Das gilt für den Skill, wie er gespeichert ist.",
   // Connectors: the panel the board mount serves, and the lines a connector's
   // tool call and approval card carry.
   connectorProvenance: "Von {name} ({host}), dein Connector",
@@ -390,6 +419,9 @@ export const CHAT: Partial<UiStrings> = {
     "Jeder Aufruf fragt dich zuerst. „Immer erlauben“ überspringt die Frage nur für dieses Werkzeug.",
   connectorAlwaysForbidden:
     "Jeder Aufruf eines Connector-Werkzeugs fragt dich zuerst: „Immer erlauben“ ist hier abgeschaltet.",
+  connectorAlwaysSomeForbidden:
+    "Jeder Aufruf fragt dich zuerst. „Immer erlauben“ überspringt die Frage nur für dieses Werkzeug und ist hier für einige dieser Werkzeuge abgeschaltet.",
+  connectorCannotBeUsed: "Nicht nutzbar",
   connectorChangedNotice:
     "Die Werkzeuge des Servers sind nicht die, die du freigegeben hast. Die unveränderten laufen weiter, die übrigen bleiben außen vor, bis du sie freigibst.",
   connectorToolNew: "Neu",
@@ -402,6 +434,11 @@ export const CHAT: Partial<UiStrings> = {
   connectorSignedIn: "Bei {name} angemeldet; wähle seine Werkzeuge",
   connectorIsOff: "{name} ist aus; Anmeldung und Werkzeuge bleiben erhalten",
   connectorRemoved: "{name} entfernt und abgemeldet",
+  connectorRemovePrompt: "{name} entfernen?",
+  connectorRemoveBody: "Seine Anmeldung und Werkzeugauswahl werden mitgelöscht.",
+  connectorRemoveSharedPrompt: "{name} für alle entfernen?",
+  connectorRemoveSharedBody:
+    "Alle verlieren den Connector, und seine Anmeldung und Werkzeugauswahl werden mitgelöscht.",
   connectorOn: "An",
   connectorMemberConnected: "Verbunden",
   connectorSignOut: "Abmelden",
