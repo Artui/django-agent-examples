@@ -318,7 +318,174 @@ def test_the_same_prompts_answer_so_with_a_mention_in_them(
     assert tool_calls(_run(demo, _mentioning(said, event)))[0] == tool
 
 
+@pytest.mark.parametrize(
+    ("said", "tool"),
+    [
+        ("what can you do in this admin?", "list_admin_models"),
+        ("how many are there in this admin?", "count_model"),
+        ("list everything that is in the admin", "list_admin_models"),
+        ("open the changelist, I want more", "open_changelist"),
+        ("how many more?", "count_model"),
+        ("what is this page?", "list_admin_models"),
+        ("show me this week", "open_changelist"),
+        ("what is it that I can do in this admin?", "list_admin_models"),
+        ("open the changelist for it", "open_changelist"),
+    ],
+)
+def test_an_earlier_mention_does_not_take_over_a_prompt_about_something_else(
+    board: tuple[Any, Event, Skill], said: str, tool: str
+) -> None:
+    demo, event, _ = board
+
+    alone = _run(demo, user_message(said))
+    after = _run(demo, _mentioning("tell me about {}", event), user_message(said))
+
+    assert tool_calls(alone)[0] == tool
+    assert [(call.name, call.arguments) for call in calls(after)] == [
+        (call.name, call.arguments) for call in calls(alone)
+    ]
+
+
+@pytest.mark.parametrize(
+    ("said", "tool"),
+    [
+        ("how long is it?", READ),
+        ("what is its room?", READ),
+        ("tell me about this", READ),
+        ("tell me about this, please", READ),
+        ("what about this ?", READ),
+        ("is that event booked?", READ),
+        ("is that record booked?", READ),
+        ("and that one?", READ),
+        ("what room is that in?", READ),
+        ("what day is that on?", READ),
+        ("what time is that at?", READ),
+        ("what is that about?", READ),
+        ("open it", "open_changeform"),
+        ("open that event", "open_changeform"),
+        ("open the event this", "open_changeform"),
+        ("open it in the admin", "open_changeform"),
+        ("rename it to Sprint retro", "query_model"),
+        ("rename this to Sprint retro", "query_model"),
+    ],
+)
+def test_words_that_point_back_are_about_the_earlier_mention(
+    board: tuple[Any, Event, Skill], said: str, tool: str
+) -> None:
+    demo, event, _ = board
+
+    events = _run(demo, _mentioning("tell me about {}", event), user_message(said))
+
+    assert tool_calls(events)[0] == tool
+    if tool == "query_model":
+        assert calls(events)[1].arguments["pk"] == event.pk
+    else:
+        assert calls(events)[0].arguments["pk"] == str(event.pk)
+
+
+@pytest.mark.parametrize("said", ["what is that skill?", "open that skill", "go to that skill"])
+def test_an_earlier_skill_is_pointed_back_to_by_its_noun(
+    board: tuple[Any, Event, Skill], said: str
+) -> None:
+    demo, _, skill = board
+
+    events = _run(demo, _mentioning("tell me about {}", skill), user_message(said))
+
+    assert [call.arguments["pk"] for call in calls(events)] == [str(skill.pk)]
+
+
+@pytest.mark.parametrize(
+    "asked", ["open the event {}", "open event {}", "open this {}", "show me the event {}"]
+)
+def test_an_event_named_with_its_noun_is_opened(
+    board: tuple[Any, Event, Skill], asked: str
+) -> None:
+    demo, event, _ = board
+
+    assert tool_calls(_run(demo, _mentioning(asked, event))) == ["open_changeform"]
+
+
+@pytest.mark.parametrize("asked", ["open the skill {}", "open skill {}"])
+def test_a_skill_named_with_its_noun_is_opened(
+    board: tuple[Any, Event, Skill], asked: str
+) -> None:
+    demo, _, skill = board
+
+    events = _run(demo, _mentioning(asked, skill))
+
+    assert [(call.name, call.arguments["model"]) for call in calls(events)] == [
+        ("open_changeform", "skill")
+    ]
+
+
+def test_this_week_beside_a_mention_does_not_open_its_form(
+    board: tuple[Any, Event, Skill],
+) -> None:
+    demo, event, _ = board
+
+    assert tool_calls(_run(demo, _mentioning("show me this week of {}", event))) == [READ]
+
+
+@pytest.mark.parametrize(
+    ("asked", "title"),
+    [
+        ("rename {0} to Sprint retro", "Sprint retro"),
+        ("rename Lab to {0} v2", "{0} v2"),
+        ('rename Lab to "{0}"', "{0}"),
+        ("rename {0} to Notes on {0}", "Notes on {0}"),
+        ("rename {0} to Notes on {1}", "Notes on {1}"),
+        ("rename Lab to Do it with {0}", "Do it with {0}"),
+    ],
+)
+def test_the_new_title_is_typed_with_each_mention_s_own_words(
+    board: tuple[Any, Event, Skill], asked: str, title: str
+) -> None:
+    demo, event, _ = board
+    other = Event.objects.create(owner=demo, title="Lab")
+    message = _mentioning(asked, *[one for n, one in enumerate((event, other)) if f"{{{n}}}" in asked])
+
+    opened, typed = _renaming(demo, message)
+
+    assert calls(opened)[1].arguments["pk"] == (other if "Lab" in asked else event).pk
+    assert typed == title.format(event, other)
+
+
+def test_a_mention_that_holds_to_is_still_the_old_name(board: tuple[Any, Event, Skill]) -> None:
+    demo, _, _ = board
+    notes = Event.objects.create(owner=demo, title="Notes to self")
+
+    opened, typed = _renaming(demo, _mentioning("rename {} to Journal", notes))
+
+    assert calls(opened)[1].arguments["pk"] == notes.pk and typed == "Journal"
+
+
+def test_it_is_the_earlier_mention_when_the_new_title_holds_another(
+    board: tuple[Any, Event, Skill],
+) -> None:
+    demo, event, _ = board
+    lab = Event.objects.create(owner=demo, title="Lab")
+
+    opened, typed = _renaming(
+        demo,
+        _mentioning("tell me about {}", lab),
+        _mentioning("rename it to {} v2", event),
+    )
+
+    assert calls(opened)[1].arguments["pk"] == lab.pk
+    assert typed == f"{event} v2"
+
+
 # --- helpers -------------------------------------------------------------------
+
+
+def _renaming(user: Any, *messages: dict[str, Any]) -> tuple[list[dict[str, Any]], str]:
+    """A rename as far as the typing: the run that opens the form, and what is typed there."""
+    opened = _run(user, *messages)
+    assert tool_calls(opened) == ["query_model", "open_changeform"]
+    events = _run(user, *answered(list(messages), opened, {"url": "/admin/board/event/1/change/"}))
+    [typed] = calls(events)
+    assert (typed.name, typed.arguments["field_name"]) == ("fill_field", "title")
+    return opened, typed.arguments["value"]
 
 
 def _staff(username: str, *permissions: str) -> Any:

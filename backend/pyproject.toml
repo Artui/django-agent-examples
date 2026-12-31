@@ -619,11 +619,11 @@ dependencies = [
     # arrives under every family package here as well, which is rule 1's case.
     #
     # The floor is the highest any package here requires of it, which is what
-    # django-spec-agents' [specs] extra, django-spec-html and django-spec-cli each
-    # ask at their own floors; lower would be a floor no resolve reaches. The whole suite passes on it, and that is the claim worth
-    # checking here: the floor job pins every declared dependency at its floor,
-    # so declaring the kernel moves that job's kernel from the newest release to
-    # this one for every test, the board's included.
+    # django-spec-agents' [specs] extra, django-spec-html and django-spec-cli each ask at
+    # their own floors; lower would be a floor no resolve reaches. The whole suite passes on
+    # it, and that is the claim worth checking here: the floor job pins every declared
+    # dependency at its floor, so declaring the kernel moves that job's kernel from the
+    # newest release to this one for every test, the board's included.
     #
     # Raised to the kernel that warns when a provider is untyped at spec build and
     # whose output schema carries a choice's display as `oneOf` const and title.

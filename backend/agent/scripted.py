@@ -497,28 +497,31 @@ ADMIN_HELP = (
 MODEL = {"app_label": "board", "model": "event"}
 
 
-# A mention reads as "it" below, so that a record's own name matches no branch.
-_POINTS_BACK = re.compile(r"\b(it|its|this|that|more)\b")
-_OPENS_IT = re.compile(r"\b(open|show|show me|go to) (it|this|that)\b")
+# A mention reads as "it" below, so that a record's own name matches no branch. "this" and
+# "that" point at it too, unless a word not listed here follows, as in "this week".
+_AFTER_THIS = r"(?:event|skill|record|one|it|about|at|in|on)\b"
+_POINTER = rf"(?:it\b|(?:this|that)\b(?!\s+(?!{_AFTER_THIS})\w))"
+_POINTS_BACK = re.compile(rf"\b(?:its\b|{_POINTER})")
+_OPENS_IT = re.compile(rf"\b(?:open|show|show me|go to) (?:the )?(?:event |skill )?{_POINTER}")
 _IS_IT = re.compile(r"(the )?(event )?(it|this|that)( event)?", re.I)
 # The prompts about the admin as a whole, which a mention beside them does not change.
 _ABOUT_THE_ADMIN = re.compile(
-    r"\b(open|list|show|go to|how many|count)\b.*\bevents\b|\b(registered|models)\b"
+    r"\b(open|list|show|go to|how many|count)\b.*\bevents\b"
+    r"|\b(registered|models|admin|changelist)\b"
 )
 
 
 def _admin_respond(turn: Turn, available: set[str]) -> list[Any]:
-    said = _without_mentions(turn, "it")
-    text = said.lower()
+    text = _without_mentions(turn, "it").lower()
     records = turn.mentioned or (turn.recalled[:1] if _POINTS_BACK.search(text) else ())
     # First: a planner question may hold any word the branches below match.
     if _PLANNER.search(text):
         return _delegate_script(turn, available)
     if re.search(r"\b(rename|retitle|call it|change the title)\b", text):
-        return _rename_script(turn, available, said, records)
+        return _rename_script(turn, available)
+    if records and _OPENS_IT.search(text):
+        return _open_record_script(turn, available, records[0])
     if records and not _ABOUT_THE_ADMIN.search(text):
-        if _OPENS_IT.search(text):
-            return _open_record_script(turn, available, records[0])
         return _record_script(turn, available, records)
     if re.search(r"\b(open|list|show|go to)\b", text) and "admin" not in text:
         return _changelist_script(turn, available)
@@ -605,17 +608,16 @@ def _named(record: Mentioned) -> str:
     return (record.told or "").partition(", named ")[2] or record.said
 
 
-def _rename_script(
-    turn: Turn, available: set[str], said: str, records: Sequence[Mentioned]
-) -> list[Any]:
+def _rename_script(turn: Turn, available: set[str]) -> list[Any]:
     """Find the row, open its form, type and save, across two page reloads."""
     needed = {"query_model", "open_changeform", "fill_field", "submit_form"}
     if not needed <= available:
         return [_missing_tools(", ".join(sorted(needed)))]
-    old, new = _rename_parts(said)
+    old, new, named = _rename_parts(turn)
     if new is None:
         return ['Say it as *rename standup to "Morning standup"*.']
     rows_wanted: dict[str, Any] = {"title__icontains": old}
+    records = named or turn.recalled[:1]
     if records and _IS_IT.fullmatch(old):
         record = records[0]
         if record.told is None:
@@ -664,11 +666,21 @@ def _worded(errors: Any) -> str:
     return "; ".join(worded)
 
 
-def _rename_parts(prompt: str) -> tuple[str, str | None]:
-    match = re.search(r"rename\s+(.+?)\s+to\s+(.+?)\s*$", prompt, re.I)
+def _rename_parts(turn: Turn) -> tuple[str, str | None, list[Mentioned]]:
+    """The old name (a mention in it reads "it"), the new title, and the old name's mentions."""
+    marks = {f"\0{index}\0": one for index, one in enumerate(turn.mentioned)}
+    held = turn.prompt
+    for mark, one in marks.items():
+        held = held.replace(one.said, mark)
+    match = re.search(r"rename\s+(.+?)\s+to\s+(.+?)\s*$", held, re.I)
     if match is None:
-        return prompt, None
-    return match.group(1).strip(), match.group(2).strip().strip("\"'")
+        return "", None, []
+    old, new = match.group(1).strip(), match.group(2).strip().strip("\"'")
+    named = [one for mark, one in marks.items() if mark in old]
+    for mark, one in marks.items():
+        old = old.replace(mark, "it")
+        new = new.replace(mark, one.said.removeprefix("@"))
+    return old, new, named
 
 
 # --- the board surface --------------------------------------------------------
