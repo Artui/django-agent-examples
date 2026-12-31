@@ -382,6 +382,15 @@ it runs. Saving either live is a `400`.
 - **The button.** "To backlog" on a booking calls `move_event`, bound in `agent/widgets.py`,
   so no model decides what it does. Every press shows the question first. Pressed in the
   chat, before anything is saved, the agent makes the same call behind the same approval.
+- **Updated from the chat.** In a chat about a widget, *change this widget's heading to Busy
+  rooms* ends in django-ag-ui's `update_widget`, which asks and then replaces the drawing, the
+  recipe and the title. It is final, and the card says so. Who may is `can_write` in
+  `board/widget_policy.py`: the owner of a personal widget, and any admin of the organisation
+  for a shared one. Nobody else is offered the tool. A shared widget that another admin updates
+  still goes back to its `owner` when it is taken back, since that column is the gallery's own.
+  The approval also works after a reload, when the chat no longer names the widget.
+  `update_widget` takes a snapshot too, and then today's data replaces the day it kept, so the
+  offline script declines one. A real model may still propose it, behind the same card.
 - **Once a minute.** One viewer refreshes one widget at most once in 60 seconds; sooner is a
   `429` with `Retry-After`. A button that worked lets one refresh through early. A chat
   about a widget reads it through the same allowance.

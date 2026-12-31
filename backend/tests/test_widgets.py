@@ -16,10 +16,10 @@ from django.test import Client, RequestFactory
 from django.test.utils import CaptureQueriesContext
 from rest_framework.authtoken.models import Token
 
-from agent.scripted import Turn, _pressed_script
+from agent.scripted import Turn, _change_widget_script, _pressed_script
 from agent.scripted_compiler import _RECIPES, _rows
 from board.management.commands.seed_board import MEMBER_TOKEN
-from board.models import Event, Membership, Organisation
+from board.models import Event, Membership, Organisation, Widget
 from tests.connectors_server import free_port, rooms_server
 from tests.test_checkpoints import _continue, _runs
 from tests.test_connector_views import (  # noqa: F401
@@ -688,6 +688,211 @@ def test_a_chat_about_nothing_is_not_offered_the_tool(people: Any) -> None:
     events = async_to_sync(run)(user_message("what is on the board?"))
 
     assert tool_calls(events) == ["list_events"]
+
+
+RENAMED = "change this widget's heading to Busy rooms"
+
+
+def _proposed(
+    url: str, asked: str = RENAMED, *, auth: dict[str, str] = AUTH, page: Any = None
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """The chat about the widget up to the card: the messages so far, and the run that asked."""
+    tools = None if page is None else [READ_BOARD]
+    drive = async_to_sync(
+        partial(
+            run, context=[*POSTED, *_about(url)], auth=auth, tools=tools, thread="thread-about"
+        )
+    )
+    history = [user_message(asked)]
+    events = drive(*history)
+    if page is not None:
+        history = answered(history, events, page)
+        events = drive(*history)
+    assert tool_calls(events)[-1] == "update_widget", text(events)
+    return history, events
+
+
+def _answer(
+    history: list[dict[str, Any]],
+    events: list[dict[str, Any]],
+    resume: list[dict[str, Any]],
+    *,
+    context: list[dict[str, Any]] | None = None,
+) -> list[dict[str, Any]]:
+    """The card's answer; with no `context`, as from a page loaded again, whose chip is gone."""
+    drive = async_to_sync(partial(run, context=context, thread="thread-about"))
+    return drive(*history, *transcript(events), resume=resume)
+
+
+@pytest.mark.parametrize(
+    ("asked", "tool", "page"),
+    [
+        (HOURS, "list_events", None),
+        (CHART, "list_events", None),
+        (LONGEST, "query_model", None),
+        (SCREEN, "read_board", PAGE),
+    ],
+)
+def test_a_chat_about_a_widget_replaces_it_once_the_person_approves(
+    people: Any, asked: str, tool: str, page: Any
+) -> None:
+    url = _saved(asked, page=page)
+    assert _client(AUTH).put(f"{url}pin/").status_code == 204
+    before = _client(AUTH).get(url).json()
+
+    history, events = _proposed(url, page=page)
+
+    made = [call["function"]["name"] for one in history for call in one.get("toolCalls", [])]
+    assert [*made, *tool_calls(events)] == ["read_widget", tool, "render_a2ui", "update_widget"]
+    (card,) = interrupts(events)
+    assert "This is final" in json.dumps(card)
+    assert _client(AUTH).get(url).json()["version"] == 1, "nothing is written before the answer"
+    settled = _answer(history, events, approve(events), context=[*POSTED, *_about(url)])
+    assert "now *Busy rooms*" in text(settled), text(settled)
+    after = _client(AUTH).get(url).json()
+    assert (before["version"], after["version"], after["title"]) == (1, 2, "Busy rooms")
+    assert "Busy rooms" in json.dumps(after["operations"])
+    assert after["paths"] == before["paths"], "each value is still read again at a refresh"
+    assert Widget.objects.count() == 1
+    assert after["pinned"] is True
+    if page is None:
+        cache.clear()  # Reading the widget spent this minute's refresh.
+        assert _refreshed(url) == _data(before["operations"])
+
+
+def test_an_approval_answered_after_a_reload_still_replaces_the_widget(people: Any) -> None:
+    url = _saved(HOURS)
+    history, events = _proposed(url)
+
+    settled = _answer(history, events, approve(events))
+
+    assert "now *Busy rooms*" in text(settled), text(settled)
+    assert tool_calls(settled) == []
+    after = _client(AUTH).get(url).json()
+    assert (after["version"], after["title"]) == (2, "Busy rooms")
+
+
+@pytest.mark.parametrize("reloaded", [False, True])
+def test_a_refused_update_leaves_the_widget_as_it_was(people: Any, reloaded: bool) -> None:
+    url = _saved(HOURS)
+    before = _client(AUTH).get(url).json()
+    history, events = _proposed(url)
+
+    context = None if reloaded else [*POSTED, *_about(url)]
+    settled = _answer(history, events, deny(events), context=context)
+
+    assert "left the widget as it was" in text(settled), text(settled)
+    assert _client(AUTH).get(url).json() == before
+
+
+def test_an_update_of_a_widget_shared_while_the_card_waited_says_so(people: Any) -> None:
+    url = _saved(HOURS)
+    history, events = _proposed(url)
+    assert _move(url, "shared").status_code == 200
+
+    settled = _answer(history, events, approve(events))
+
+    assert "The widget is as it was. The widget changed after you read it" in text(settled)
+    assert _client(AUTH).get(url).json()["version"] == 1
+
+
+def test_an_admin_updates_a_shared_widget_and_its_owner_keeps_it(people: Any) -> None:
+    """The member shared it while an admin, and is one no longer."""
+    membership = Membership.objects.filter(user=people["member"])
+    membership.update(is_admin=True)
+    url = _saved(HOURS, auth=MEMBER, scope="shared")
+    membership.update(is_admin=False)
+
+    refused = async_to_sync(partial(run, context=[*POSTED, *_about(url)], auth=MEMBER))(
+        user_message(RENAMED)
+    )
+    assert "I cannot change this widget" in text(refused) and tool_calls(refused) == []
+
+    history, events = _proposed(url)
+    (card,) = interrupts(events)
+    assert "everyone who sees it" in json.dumps(card)
+    assert "it will be yours" not in json.dumps(card)
+    _answer(history, events, approve(events), context=[*POSTED, *_about(url)])
+
+    widget = Widget.objects.get()
+    assert (widget.version, widget.scope, widget.owner) == (2, "shared", people["member"])
+    assert _move(url, "personal").status_code == 200
+    assert (_listed(MEMBER), _listed(AUTH)) == ({"Busy rooms": []}, {})
+
+
+def test_a_change_with_no_new_heading_asks_for_one(people: Any) -> None:
+    drive = async_to_sync(partial(run, context=[*POSTED, *_about(_saved(HOURS))]))
+
+    events = drive(user_message("Change this widget."))
+
+    assert "What should it say?" in text(events) and tool_calls(events) == []
+
+
+@pytest.mark.parametrize(
+    ("asked", "tools", "said"),
+    [
+        ("Can you update me on this widget?", ["read_widget"], "is a live widget"),
+        ("change this widget's scope to shared", [], "What should it say?"),
+        ("change this widget to a chart", [], "What should it say?"),
+    ],
+)
+def test_a_request_that_names_no_heading_proposes_no_update(
+    people: Any, asked: str, tools: list[str], said: str
+) -> None:
+    events = async_to_sync(partial(run, context=[*POSTED, *_about(_saved(HOURS))]))(
+        user_message(asked)
+    )
+
+    assert (tool_calls(events), interrupts(events)) == (tools, [])
+    assert said in text(events), text(events)
+
+
+@pytest.mark.parametrize(
+    "asked",
+    ["Rename this widget to Busy rooms.", "please change the title of this widget to Busy rooms"],
+)
+def test_a_heading_may_be_asked_for_in_other_words(people: Any, asked: str) -> None:
+    _, events = _proposed(_saved(HOURS), asked)
+
+    assert json.loads(calls(events)[-1].raw_arguments)["title"] == "Busy rooms"
+
+
+@pytest.mark.parametrize("asked", [HOURS, "draw my week"])
+def test_a_snapshot_keeps_its_day_when_the_chat_is_asked_to_change_it(
+    people: Any, asked: str
+) -> None:
+    message_id, _ = _draw(asked)
+    url = f"{WIDGETS}{_save(message_id, mode='snapshot').json()['id']}/"
+    before = _client(AUTH).get(url).json()
+
+    events = async_to_sync(partial(run, context=[*POSTED, *_about(url)]))(user_message(RENAMED))
+
+    assert (tool_calls(events), interrupts(events)) == (["read_widget"], [])
+    assert "This widget is a snapshot" in text(events), text(events)
+    assert _client(AUTH).get(url).json() == before
+
+
+@pytest.mark.parametrize(
+    ("made", "outcome", "said"),
+    [
+        ("Refresh it later.", "success", "I could not read it. Refresh it later."),
+        ("somebody-else-s", "success", "I did not draw this widget"),
+        ("room-hours", "failed", "I could not draw it again: no such component"),
+    ],
+)
+def test_a_step_that_fails_before_the_card_proposes_nothing(
+    made: str, outcome: str, said: str
+) -> None:
+    drawn = {"operations": [{"createSurface": {"surfaceId": made}}], "mode": "live"}
+    steps = [("read_widget", made if " " in made else drawn, "success")]
+    if outcome == "failed":
+        steps += [("list_events", [], "success"), ("render_a2ui", "no such component", outcome)]
+    names, returns, outcomes = zip(*steps, strict=True)
+    turn = Turn(prompt=RENAMED, names=names, returns=returns, outcomes=outcomes)
+
+    (answer,) = _change_widget_script(turn, {"update_widget"}, "")
+
+    assert said in answer
 
 
 def _pressed(

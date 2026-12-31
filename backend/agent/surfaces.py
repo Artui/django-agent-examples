@@ -3,7 +3,7 @@ from __future__ import annotations
 import re
 from collections import Counter
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any
 
 _COUNTED = re.compile(r"(\d{4}-\d{2}-\d{2}): (\d+)")
@@ -18,6 +18,10 @@ class Drawing:
     arguments: dict[str, Any]
     surface: Callable[[Any], dict[str, Any]]
 
+    def under(self, heading: str) -> Drawing:
+        """The same drawing with another heading: the data and every path to it stay."""
+        return replace(self, surface=lambda content: _headed(self.surface(content), heading))
+
 
 def drawing_for(prompt: str) -> Drawing | None:
     """The drawing a prompt opening with "draw" names; the board itself is the MCP view's."""
@@ -25,6 +29,26 @@ def drawing_for(prompt: str) -> Drawing | None:
     if re.match(r"draw\b(?! the board\b)", text) is None:
         return None
     return next((drawing for cue, drawing in _DRAWINGS if re.search(cue, text)), None)
+
+
+def drawing_of(operations: list[dict[str, Any]]) -> Drawing | None:
+    """The drawing a live widget's operations came from, by the id of the surface they create."""
+    created = (one["createSurface"]["surfaceId"] for one in operations if "createSurface" in one)
+    surface = _DRAWN_AS.get(next(created, ""))
+    return next((drawing for _, drawing in _DRAWINGS if drawing.surface is surface), None)
+
+
+def _headed(surface: dict[str, Any], heading: str) -> dict[str, Any]:
+    """Each surface has one heading: a chart's own title, or the text with the id `title`."""
+    components = [
+        one | {"title": heading}
+        if one["component"] == "Chart"
+        else one | {"text": f"**{heading}**"}
+        if one["id"] == "title"
+        else one
+        for one in surface["components"]
+    ]
+    return surface | {"components": components}
 
 
 def room_hours(content: Any) -> dict[str, Any]:
@@ -256,3 +280,10 @@ _DRAWINGS: tuple[tuple[str, Drawing], ...] = (
     (r"\bhours\b|\brooms?\b", Drawing("list_events", {"limit": 1000}, room_hours)),
     (r"\bweek\b|\bdays?\b", Drawing("week_overview", {}, week_days)),
 )
+
+_DRAWN_AS: dict[str, Callable[[Any], dict[str, Any]]] = {
+    "room-hours": room_hours,
+    "room-chart": room_chart,
+    "on-screen": on_screen,
+    "longest-bookings": longest_bookings,
+}
