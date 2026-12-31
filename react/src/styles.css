@@ -22,6 +22,7 @@
   --accent-soft: #e8ecff;
   --on-accent: #ffffff;
   --danger: #b3261e;
+  --on-danger: #ffffff;
   --radius: 10px;
   --font-ui: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
 
@@ -59,6 +60,13 @@
   --ag-ui-launcher-bg: var(--accent);
   --ag-ui-launcher-fg: var(--on-accent);
   --ag-ui-tool-fg: var(--accent);
+  /* The component's own red is picked by the panel's scheme, which stays light
+     here, so on the dark palette it was a dark red on a dark card. A red the
+     host sets gets white on its fills and on the launcher's badge, and white on
+     the dark palette's light red is about 2.3:1, so the text on it is set too. */
+  --ag-ui-danger: var(--danger);
+  --ag-ui-on-danger: var(--on-danger);
+  --ag-ui-badge-fg: var(--on-danger);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -73,6 +81,7 @@
     /* White on this accent is about 2.5:1. */
     --on-accent: #14161b;
     --danger: #ff8a80;
+    --on-danger: #14161b;
   }
 }
 
