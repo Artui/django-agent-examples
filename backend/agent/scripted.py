@@ -96,6 +96,7 @@ class Turn:
     attached: tuple[Attached, ...] = field(default_factory=tuple)
     mentioned: tuple[Mentioned, ...] = ()
     recalled: tuple[Mentioned, ...] = ()
+    earlier: tuple[str, ...] = ()
     # Calls handed back to be tried again: not in `returns`, or a retry would advance `round`.
     retries: tuple[tuple[str, str], ...] = ()
     at_work: dict[str, str] = field(default_factory=dict)
@@ -134,6 +135,7 @@ class Turn:
             attached=self.attached,
             mentioned=self.mentioned,
             recalled=self.recalled,
+            earlier=self.earlier,
             retries=self.retries,
             at_work=self.at_work,
         )
@@ -1391,7 +1393,7 @@ _ABOUT_A_MENTION = re.compile(r"\b(who is|who are|about|said|say|read|discuss\w*
 
 
 def _with_mentions(turn: Turn, instructions: str | None) -> Turn:
-    """What this utterance and earlier ones mention, from the server's lines, newest first."""
+    """What this utterance mentions, and what the last one before it to mention anything did."""
     _, _, block = (instructions or "").partition(_MENTIONS_LABEL)
     listed: list[Mentioned] = []
     for line in block.splitlines()[2:]:
@@ -1402,11 +1404,11 @@ def _with_mentions(turn: Turn, instructions: str | None) -> Turn:
             listed.append(Mentioned(said=match["refused"]))
         else:
             listed.append(Mentioned(match["said"], match["kind"], match["id"], match["told"]))
-    return replace(
-        turn,
-        mentioned=tuple(one for one in listed if one.said in turn.prompt),
-        recalled=tuple(one for one in listed if one.said not in turn.prompt),
+    mentioned, *before = (
+        tuple(one for one in listed if one.said in prompt)
+        for prompt in (turn.prompt, *reversed(turn.earlier))
     )
+    return replace(turn, mentioned=mentioned, recalled=next(filter(None, before), ()))
 
 
 def _without_mentions(turn: Turn, instead: str = " ") -> str:
@@ -1438,7 +1440,7 @@ def _mention_script(turn: Turn, available: set[str]) -> list[Any]:
 
 
 def _read_turn(messages: Sequence[ModelMessage], attached: tuple[Attached, ...]) -> Turn:
-    prompt = ""
+    prompts: list[str] = []
     returns: list[Any] = []
     outcomes: list[str] = []
     names: list[str] = []
@@ -1449,7 +1451,7 @@ def _read_turn(messages: Sequence[ModelMessage], attached: tuple[Attached, ...])
         for part in message.parts:
             if isinstance(part, UserPromptPart):
                 content = part.content
-                prompt = content if isinstance(content, str) else _flatten(content)
+                prompts.append(content if isinstance(content, str) else _flatten(content))
                 returns = []
                 outcomes = []
                 names = []
@@ -1462,7 +1464,8 @@ def _read_turn(messages: Sequence[ModelMessage], attached: tuple[Attached, ...])
                 outcomes.append(part.outcome)
                 names.append(part.tool_name)
     return Turn(
-        prompt=prompt,
+        prompt=prompts[-1] if prompts else "",
+        earlier=tuple(prompts[:-1]),
         returns=tuple(returns),
         outcomes=tuple(outcomes),
         names=tuple(names),

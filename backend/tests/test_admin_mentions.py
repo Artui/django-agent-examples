@@ -483,6 +483,42 @@ def test_it_is_the_earlier_mention_when_the_new_title_holds_another(
     assert typed == f"{event} v2"
 
 
+@pytest.mark.parametrize("before", [[], ["Lab"], ["Retro", "Lab"]])
+def test_it_is_the_newest_earlier_mention_when_the_new_title_holds_that_one_too(
+    board: tuple[Any, Event, Skill], before: list[str]
+) -> None:
+    """Beside an event that a search for the word "it" finds, and whichever was mentioned first."""
+    demo, event, _ = board
+    Event.objects.create(owner=demo, title="Audit", day="2026-08-01", start_hour=9)
+    named = {"Retro": event, "Lab": Event.objects.create(owner=demo, title="Lab")}
+
+    opened, typed = _renaming(
+        demo,
+        *(_mentioning("tell me about {}", named[one]) for one in before),
+        _mentioning("tell me about {}", event),
+        _mentioning("rename it to {} v2", event),
+    )
+
+    assert calls(opened)[1].arguments["pk"] == event.pk
+    assert typed == f"{event} v2"
+
+
+def test_it_is_a_record_mentioned_again_and_not_the_one_mentioned_between(
+    board: tuple[Any, Event, Skill],
+) -> None:
+    demo, event, skill = board
+
+    events = _run(
+        demo,
+        _mentioning("tell me about {}", event),
+        _mentioning("tell me about {}", skill),
+        _mentioning("tell me about {}", event),
+        user_message("open it"),
+    )
+
+    assert [call.arguments["pk"] for call in calls(events)] == [str(event.pk)]
+
+
 # --- helpers -------------------------------------------------------------------
 
 
