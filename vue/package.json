@@ -12,12 +12,12 @@
   "dependencies": {
     "@artooi/agents-web-components": ">=0.83.0 <1.0.0",
     "vue": "^3.5.48",
-    "vue-router": "^5.7.6"
+    "vue-router": "^5.7.7"
   },
   "devDependencies": {
     "@vitejs/plugin-vue": "^6.1.2",
     "typescript": "^5.9.3",
-    "vite": "^8.4.4",
-    "vue-tsc": "^3.4.3"
+    "vite": "^8.4.6",
+    "vue-tsc": "^3.4.4"
   }
 }
